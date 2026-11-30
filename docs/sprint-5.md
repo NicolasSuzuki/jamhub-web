@@ -14,7 +14,7 @@ Em 30/11/2026, o Product Owner confirmou o Premium ativo e concluiu duas leitura
 1. No [Spotify Developer Dashboard](https://developer.spotify.com/dashboard), crie **JamHub** em sua conta Premium e selecione **Web API**. Website `https://jamhub-web.pages.dev/`. Mantenha em Development Mode e autorize o usuário de teste na lista do app quando exigido.
 2. Cadastre `http://127.0.0.1:5173/callback` e `https://jamhub-web.pages.dev/callback` exatamente. Abra o ambiente local por `127.0.0.1`, pois `localhost` e HTTP no IP da rede não são callbacks elegíveis. [Regras de redirect URI](https://developer.spotify.com/documentation/web-api/concepts/redirect_uri)
 3. Copie apenas o **Client ID**, identificador público, para `VITE_SPOTIFY_CLIENT_ID` em `.env.local`, usando `.env.example` como referência. Rode `npm run dev -- --host 127.0.0.1 --port 5173 --strictPort` e abra `http://127.0.0.1:5173/spotify`. O Client Secret fica fora do app.
-4. Após autorização de publicação, configure o mesmo Client ID como variável de repositório no GitHub para o build. O arquivo `public/_redirects` serve a SPA em `/callback` e `/spotify` no Cloudflare Pages. O piloto fica acessível em **Backup e importação → Testar leitura do Spotify** quando o build possui o Client ID.
+4. Configure o mesmo Client ID como variável de repositório no GitHub para o build. A publicação usa o fallback de SPA do Cloudflare Pages, sem `404.html` na raiz, para servir `/callback` e `/spotify` mantendo o endereço. O piloto fica acessível em **Backup e importação → Testar leitura do Spotify** quando o build possui o Client ID. [Roteamento de SPA no Pages](https://developers.cloudflare.com/pages/configuration/serving-pages/#single-page-application-spa-rendering)
 
 ## Decisões técnicas
 

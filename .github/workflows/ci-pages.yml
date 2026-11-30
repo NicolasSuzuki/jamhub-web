@@ -81,8 +81,9 @@ jobs:
             if page=$(curl --fail --silent --show-error --max-time 10 \
               "https://jamhub-web.pages.dev/?build=$GITHUB_SHA&attempt=$attempt") \
               && grep -Fq "$asset" <<< "$page" \
-              && callback=$(curl --fail --silent --show-error --max-time 10 \
+              && callback=$(curl --fail --silent --show-error --max-time 10 --write-out $'\n%{http_code}' \
                 "https://jamhub-web.pages.dev/callback?build=$GITHUB_SHA&attempt=$attempt") \
+              && [[ "${callback##*$'\n'}" == 200 ]] \
               && grep -Fq "$asset" <<< "$callback" \
               && grep -Fq 'href="/manifest.webmanifest"' <<< "$page" \
               && curl --fail --silent --show-error --max-time 10 "https://jamhub-web.pages.dev/manifest.webmanifest?build=$GITHUB_SHA&attempt=$attempt" | cmp -s dist/manifest.webmanifest - \
