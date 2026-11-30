@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
-import {GROUPS, STATUSES, filterSongs, importCsv, links, mergeSongs, newSong, safeFavorite, suggest, type Group, type Song, type Status} from './domain';
+import {GROUPS, STATUSES, filterSongs, importCsv, mergeSongs, newSong, safeFavorite, sourceLinks, suggest, type Group, type Song, type Status} from './domain';
 import {loadSongs, saveSongs} from './storage';
 
 const labels = {cifra: 'Cifra Club', ultimate: 'Ultimate Guitar', youtube: 'YouTube', spotify: 'Spotify'};
@@ -139,10 +139,12 @@ export default function App() {
     setOnlySavedCharts(false);
   }
 
-  const sourceLinks = links(active?.title ?? title, active?.artist ?? artist);
-  const searchLinks = <div className="sources">{Object.entries(sourceLinks).map(([key, href]) =>
-    <a key={key} href={href} target="_blank" rel="noopener noreferrer">{labels[key as keyof typeof labels]} ↗</a>
-  )}</div>;
+  const sources = sourceLinks(active?.title ?? title, active?.artist ?? artist);
+  const sourceButtons = <div className="sources">{(Object.keys(labels) as (keyof typeof labels)[]).map(key => {
+    const {href, direct} = sources[key];
+    const action = key === 'cifra' || key === 'ultimate' ? (direct ? 'Abrir ' : 'Buscar no ') : '';
+    return <a key={key} href={href} target="_blank" rel="noopener noreferrer">{action}{labels[key]} ↗</a>;
+  })}</div>;
 
   return <div className="shell">
     <aside>
@@ -183,22 +185,20 @@ export default function App() {
       </section>}
       {tab === 'search' && <section className="panel">
         <h2>Não está no repertório?</h2>
-        <p>Cadastre uma música ou abra uma busca externa com título e artista preenchidos.</p>
+        <p>Preencha música e artista para cadastrar ou acessar as fontes.</p>
         <form className="controls" onSubmit={e => {e.preventDefault(); add();}}>
           <input aria-label="Música" aria-invalid={Boolean(addError) && !title.trim()} aria-describedby={addError ? 'add-error' : undefined} placeholder="Música" value={title} onChange={e => {setTitle(e.target.value); setSelected(undefined); setAddError('');}} />
           <input aria-label="Artista" aria-invalid={Boolean(addError) && !artist.trim()} aria-describedby={addError ? 'add-error' : undefined} placeholder="Artista" value={artist} onChange={e => {setArtist(e.target.value); setSelected(undefined); setAddError('');}} />
           <button type="submit" className="primary">Salvar música</button>
         </form>
         {addError && <p id="add-error" role="alert" className="form-feedback error">{addError}</p>}
-        {!active && title.trim() && artist.trim() && searchLinks}
-        <p className="muted">Os atalhos abrem pesquisas externas; ainda não há resultados de cifras agregados.</p>
+        {!active && title.trim() && artist.trim() && sourceButtons}
       </section>}
       {active && <section className="panel selected">
         <p className="eyebrow">MÚSICA SELECIONADA</p>
         <h2 ref={selectedHeading} tabIndex={-1}>{active.title}</h2><p>{active.artist}</p>
         {active.favoriteUrl && <a className="saved-chart" href={active.favoriteUrl} target="_blank" rel="noopener noreferrer">Minha cifra ↗</a>}
-        {searchLinks}
-        <p className="muted">Buscas externas; a disponibilidade de cifras depende de cada fonte.</p>
+        {sourceButtons}
         <form className="controls" onSubmit={e => {e.preventDefault(); saveFavorite();}}>
           <input aria-label="Link favorito" aria-invalid={favoriteError} aria-describedby={favoriteFeedback ? 'favorite-help favorite-feedback' : 'favorite-help'} inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="Cole o link da cifra favorita" value={url} onChange={e => {setUrl(e.target.value); setFavoriteFeedback(''); setFavoriteError(false);}} />
           <button type="submit">Salvar link</button>

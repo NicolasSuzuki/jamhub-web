@@ -199,3 +199,9 @@ Validação no navegador próprio do Codex:
 - [x] Reimportação do CSV pessoal após as mudanças adicionou 0 faixas e manteve o total 39.
 
 Captura do importador no Network e medição controlada estão registradas acima. Leitor de tela completo e tempo humano até tocar continuam pendentes; as verificações acima não substituem esses testes.
+
+## Atalhos diretos — Sprint 1
+
+- 28 testes passaram. Typecheck e build concluídos sem erros. Os novos casos cobrem abertura nas duas fontes, correspondência normalizada e busca alternativa para outra fonte, artista ou versão.
+- No navegador do Codex, Cedo ou Tarde abriu no Cifra Club e no Ultimate Guitar. Doomed abriu no Ultimate Guitar e acionou a busca preenchida no atalho do Cifra Club. Um favorito existente na biblioteca de teste continuou acessível após recarga.
+- O piloto em Android físico foi aceito pelo Product Owner com sete aprovações em oito cenários. A busca do Cifra Club para Doomed abriu e não apresentou cifra útil. O teste de regressão compara a query decodificada e o destino direto do Ultimate Guitar. A abertura no app nativo e as métricas de tempo e toques não foram informadas. [Piloto e LIM-001](sprint-1.md).

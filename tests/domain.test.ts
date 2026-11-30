@@ -1,7 +1,34 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {importCsv,parseCsv,mergeSongs,newSong,safeFavorite,links,suggest,matches,filterSongs,type SongFilters} from '../src/domain.ts';
+import {importCsv,parseCsv,mergeSongs,newSong,safeFavorite,links,sourceLinks,suggest,matches,filterSongs,type SongFilters} from '../src/domain.ts';
+
+test('uma faixa com links nas duas fontes abre as versões verificadas', () => {
+  const sources = sourceLinks(' cedo ou TARDE ', 'NX  Zero');
+  assert.deepEqual(sources.cifra, {direct: true, href: 'https://www.cifraclub.com.br/nx-zero/cedo-ou-tarde/'});
+  assert.deepEqual(sources.ultimate, {direct: true, href: 'https://tabs.ultimate-guitar.com/tab/nx-zero/cedo-ou-tarde-chords-3779402'});
+});
+
+test('a busca continua disponível por fonte e para outras versões ou artistas', () => {
+  const sources = sourceLinks('Alguem Que Te Faz Sorrir', 'Fresno');
+  assert.equal(sources.cifra.direct, true);
+  assert.equal(sources.ultimate.direct, false);
+  assert.equal(sources.ultimate.href, links('Alguem Que Te Faz Sorrir', 'Fresno').ultimate);
+  assert.equal(sourceLinks('Cedo ou Tarde', 'Outro artista').cifra.direct, false);
+  assert.equal(sourceLinks('Cedo ou Tarde - Ao Vivo', 'NX Zero').ultimate.direct, false);
+});
+
+test('Doomed busca no domínio do Cifra Club e mantém a cifra direta do Ultimate Guitar', () => {
+  const sources = sourceLinks('Doomed', 'Bring Me The Horizon');
+  const search = new URL(sources.cifra.href);
+  assert.equal(sources.cifra.direct, false);
+  assert.equal(search.origin + search.pathname, 'https://www.google.com/search');
+  assert.equal(search.searchParams.get('q'), 'site:cifraclub.com.br Doomed Bring Me The Horizon');
+  assert.deepEqual(sources.ultimate, {
+    direct: true,
+    href: 'https://tabs.ultimate-guitar.com/tab/bring-me-the-horizon/doomed-chords-1766049',
+  });
+});
 test('CSV Spotify, BOM, aspas e duplicatas',()=>{const r=importCsv('\uFEFFTrack Name,Artist Name(s)\r\n"Olá, Mundo",Artista\r\n"Ola, Mundo",ARTISTA\r\n,Ausente','P');assert.equal(r.songs.length,1);assert.equal(r.skipped,1);assert.equal(r.songs[0].title,'Olá, Mundo');});
 test('CSV ponto e vírgula, aspas escapadas e nova linha',()=>{assert.deepEqual(parseCsv('Título;Artista\n"A ""B""\nC";D'),[['Título','Artista'],['A "B"\nC','D']]);});
 test('CSV inválido sinaliza erro',()=>{assert.throws(()=>importCsv('x,y\n1,2','P'));assert.throws(()=>parseCsv('"abc'));});

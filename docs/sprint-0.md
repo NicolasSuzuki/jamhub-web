@@ -13,7 +13,7 @@ Objetivo: importar uma playlist real, encontrar uma música, abrir a fonte sem r
 | S0-05 | Acesso às fontes | Testar 5 nacionais e 5 internacionais em Cifra Club/UG; registrar cliques e falhas | 20 buscas verificadas; 4 cifras abertas pelos resultados e 1 por favorito; medição controlada de busca pessoal e favorito registrada; tempo humano e aceite de menor atrito pendentes |
 | S0-06 | Biblioteca e recomendações | Status, grupo, favorito e sugestões funcionam e persistem | Validado com dados de teste na UI e unitários, incluindo prioridade após prática |
 | S0-07 | Responsividade | Testar desktop e celular de verdade | Desktop e 5 larguras simuladas validados; overflow corrigido; teste básico no celular aceito pelo usuário, com nove faixas e painel selecionado visíveis |
-| S0-08 | Go/no-go | Registrar atritos e decisão sobre busca agregada | GO para piloto pessoal; Sprint 0 encerrada a pedido do usuário |
+| S0-08 | Go/no-go | Registrar atritos e decisão sobre busca agregada | GO para piloto pessoal; Sprint 0 encerrada a pedido do usuário; abertura direta priorizada na Sprint 1 |
 
 Evidências e limitações em [testing.md](testing.md). `npm install`, 25 testes, typecheck e build concluídos sem erros; testes, tipos e build repetidos nesta rodada com sucesso. Network do DevTools sem novas requisições nas importações do demo pelo importador do build real, com entrega do arquivo por botão de ensaio. Nenhuma API, cobrança, autenticação, backend ou dependência nova declarada. Commit inicial e push autorizados realizados; nenhum deploy. CSV pessoal excluído do Git e bloqueado no servidor de desenvolvimento.
 
@@ -27,10 +27,18 @@ Captura de rede concluída para o importador no ensaio de produção: demo impor
 
 O usuário escolheu essa frente em 30/11/2026. Implementação local: filtro por playlist e cifra salva, combinação com texto/grupo/domínio, sugestões no mesmo conjunto, atalho direto da cifra na biblioteca, foco no painel ao selecionar/sugerir e formulários com Enter/avisos próximos ao campo. Validado no navegador do Codex com dados pessoais preservados e dados sintéticos para alterações de teste. Detalhes em [testing.md](testing.md).
 
-Esta entrega inicia a frente de jornada da Sprint 1, sem declarar encerrada a Sprint 0 ou acrescentar busca agregada, API, autenticação ou backup.
+A melhoria de filtros e favoritos já está disponível e serve de base para a Sprint 1.
 
-## Próximas sprints (proposta)
-Sprint 1: colher aceite da jornada implementada e medir atrito de busca/favoritos; avaliar busca agregada somente após evidência de necessidade e viabilidade de custo. Aceite: abrir uma fonte sem nova digitação e recuperar a favorita com uma ação.
-Sprint 2: backup/exportação e importação de biblioteca, edição de grupos, filtros informados de dificuldade/afinação. Aceite: recuperar dados de backup sem perdas. Estimativa 4–7h.
+## Sprints seguintes
+
+### Sprint 1 — Abertura direta de cifras
+
+- **S1-01 — Avaliar viabilidade. Concluída.** A amostra para abertura direta tem cinco links verificados na Sprint 0. A descoberta automática fica adiada até identificar uma fonte autorizada que caiba no orçamento. [Decisão e amostra](sprint-1-discovery.md).
+- **S1-02 — Abrir a cifra compatível. Implementada para o catálogo local.** Cinco links em quatro faixas, com correspondência por título, artista e fonte. A interface distingue Abrir de Buscar. Minha cifra continua independente.
+- **S1-03 — Piloto Android. Aceito funcionalmente.** Sete de oito cenários aprovados pelo Product Owner. LIM-001 documentada. Tempo e cliques em uso seguem pendentes. [Aceite e roteiro](sprint-1.md).
+
+### Depois da Sprint 1
+
+Sprint 2: [exportação, restauração e migração para hospedagem estática](sprint-2-plan.md). Edição de grupos e filtros de dificuldade e afinação ficam para reavaliação após a migração.
 Sprint 3: personalizar recomendações, priorizar revisões e modo roda; usar playlists como universo de músicas, não dados de popularidade inventados. Aceite: sugestão útil em cada grupo. Estimativa 4–6h.
-Sprint 4 opcional: PWA, deploy estático e OAuth Spotify se elegível. Reavaliar custo e políticas antes.
+Sprint 4 opcional: PWA e OAuth Spotify se elegível. Reavaliar custo e políticas antes.

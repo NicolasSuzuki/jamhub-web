@@ -7,6 +7,34 @@ export type SongFilters = { query: string; group: Group | 'Todos'; status: Statu
 export type Provider = 'cifra' | 'ultimate' | 'youtube' | 'spotify';
 const normalize = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().trim().replace(/\s+/g,' ');
 export const songKey = (title: string, artist: string) => JSON.stringify([normalize(title), normalize(artist)]);
+
+type ChartProvider = 'cifra' | 'ultimate';
+const knownCharts = new Map<string, Readonly<Partial<Record<ChartProvider, string>>>>([
+  [songKey('Pontes Indestrutíveis', 'Charlie Brown Jr.'), {
+    cifra: 'https://www.cifraclub.com.br/charlie-brown-jr/pontes-indestrutiveis/',
+  }],
+  [songKey('Cedo ou Tarde', 'NX Zero'), {
+    cifra: 'https://www.cifraclub.com.br/nx-zero/cedo-ou-tarde/',
+    ultimate: 'https://tabs.ultimate-guitar.com/tab/nx-zero/cedo-ou-tarde-chords-3779402',
+  }],
+  [songKey('Alguém Que Te Faz Sorrir', 'Fresno'), {
+    cifra: 'https://www.cifraclub.com.br/fresno/alguem-que-te-faz-sorrir/simplificada.html',
+  }],
+  [songKey('Doomed', 'Bring Me The Horizon'), {
+    ultimate: 'https://tabs.ultimate-guitar.com/tab/bring-me-the-horizon/doomed-chords-1766049',
+  }],
+]);
+
+export function sourceLinks(title: string, artist: string) {
+  const searches = links(title, artist);
+  const charts = knownCharts.get(songKey(title, artist));
+  return {
+    cifra: {href: charts?.cifra ?? searches.cifra, direct: Boolean(charts?.cifra)},
+    ultimate: {href: charts?.ultimate ?? searches.ultimate, direct: Boolean(charts?.ultimate)},
+    youtube: {href: searches.youtube, direct: false},
+    spotify: {href: searches.spotify, direct: false},
+  };
+}
 export const newSong = (title: string, artist: string, playlist: string): Song => ({ id:songKey(title,artist), title:title.trim(), artist:artist.trim(), playlists:[playlist], groups:[], status:'Quero tocar', lastPlayed:null });
 // RFC 4180-style CSV, also accepts semicolon delimiter and BOM. Quoted newlines are preserved.
 export function parseCsv(text: string): string[][] {
