@@ -65,11 +65,11 @@ export default function BackupPanel({songs, onRestore}: Props) {
 
   return <section className="panel" id="repertoire-backup" tabIndex={-1} aria-labelledby="backup-heading">
     <h2 id="backup-heading">Backup do repertório</h2>
-    <p>Exporte um arquivo com suas músicas, playlists, favoritos e progresso. Para trocar de navegador ou endereço, restaure o arquivo na biblioteca de destino.</p>
-    <div className="controls backup-controls">
+    <p>Leve suas músicas, favoritos e progresso para outro navegador ou dispositivo.</p>
+    <div className="backup-controls">
       <button onClick={downloadBackup}>Exportar backup</button>
-      <label>Arquivo de backup
-        <input type="file" accept=".json,application/json" disabled={reading} onChange={event => {
+      <label className="file-action">Escolher backup
+        <input aria-label="Arquivo de backup" type="file" accept=".json,application/json" disabled={reading} onChange={event => {
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = '';
           if (file) void readBackup(file);

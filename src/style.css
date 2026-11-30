@@ -17,8 +17,21 @@
 .form-feedback{margin-top:8px;color:#a4f4be}
 .form-feedback.error{color:#ffb4b4}
 input[aria-invalid=true]{border-color:#ffb4b4}
-.backup-controls label{flex-wrap:wrap;min-width:0;max-width:100%}
-.backup-controls input[type=file]{min-width:0}
+.backup-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,156px),1fr));gap:8px;max-width:430px}
+.backup-controls button,.file-action{min-height:44px}
+.file-action{position:relative;display:flex;align-items:center;justify-content:center;padding:10px 14px;border:1px solid #494949;border-radius:9px;background:#292929;color:#fff;font-weight:600;text-align:center}
+.file-action:hover{background:#3b3b3b}
+.file-action input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer;font-size:16px}
+.file-action:has(input:focus-visible){outline:2px solid var(--green);outline-offset:4px}
+.file-action:has(input:disabled){opacity:.65}
+.file-action.primary-file-action{background:var(--green);color:#121212;border-color:var(--green)}
+.file-action.primary-file-action:hover{background:#2ee773}
+.import-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;max-width:430px}
+.import-fields > label:not(.file-action){font-size:14px}
+.import-fields > label span{color:var(--muted)}
+.import-fields input:not([type=file]){width:100%;min-height:44px}
+.import-spotify{margin-top:6px}
+.app-version{display:block;margin-top:6px}
 .backup-review{margin-top:14px;padding:12px;border:1px solid #494949;border-radius:8px}
 .disclosure{border:1px solid #434343;border-radius:9px}
 .disclosure summary{padding:11px 12px;min-height:44px;cursor:pointer;line-height:20px}
@@ -54,11 +67,13 @@ input[aria-invalid=true]{border-color:#ffb4b4}
 .chart-actions .saved-chart{border-color:var(--green);background:#24392c;color:#b4f4c7}
 #repertoire-backup,#playlist-import{scroll-margin-top:14px}
 .nav-icon{display:none}
-.data-tools-content{display:grid;gap:12px;padding:12px}
+.data-tools-content{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:12px}
 .data-tools.onboarding-tools{border:0}
 .onboarding-tools > summary{display:none}
 .onboarding-tools > .data-tools-content{padding:0}
 @media(max-width:700px){
+  .data-tools-content{padding:8px}
+  .data-tools-content > .panel{padding:12px}
   .chart-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   .chart-actions .saved-chart{grid-column:1/-1;justify-content:space-between;min-height:48px}
   .performance-actions.in-roda{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}

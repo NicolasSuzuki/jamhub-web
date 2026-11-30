@@ -44,3 +44,9 @@ A captura no Android mostrou dois botões de sessão com destaque parecido antes
 Próxima música recebe o destaque principal da roda. Toquei hoje fica ao lado e muda para Tocada hoje após registrar a prática. Encerrar roda fica separado das ações frequentes. Na última faixa, Concluir roda ocupa a ação principal. Domínio, grupos, links para ouvir e edição do favorito ficam em Detalhes da faixa.
 
 Na prévia do navegador do Codex, Tempo Perdido na quarta posição exibiu as duas buscas e as ações da roda acima da barra inferior em 320 e 390 px, sem rolagem horizontal. Foram verificados o registro pelo teclado, a persistência após recarga, a abertura dos detalhes e a conclusão na nona faixa. A inspeção foi emulada e as alterações estão no workspace local.
+
+## Backup e importação no Android
+
+A captura do PWA mostrou campos de arquivo vazando do painel. Na revisão local, o nome opcional passou a ter rótulo fixo acima do campo, e os seletores receberam ações próprias para CSV e backup. Os alvos mantêm o seletor nativo, com foco visível. O build do CI inclui a revisão abreviada no rodapé para ajudar a distinguir a versão aberta no celular.
+
+No navegador do Codex, o painel aberto coube nas larguras de 320, 390 e 1366 px. Selecionar novamente o CSV demo preservou as nove faixas, com zero novas. A exportação de backup acionou o download, a seleção abriu a prévia e Cancelar fechou a restauração. Reteste no PWA físico pendente após publicação.

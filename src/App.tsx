@@ -376,16 +376,24 @@ export default function App() {
         <div className="data-tools-content">
           {(tab === 'library' || isEmptyHome) && <BackupPanel songs={songs} onRestore={restoreBackup} />}
           <section className="panel import" id="playlist-import" tabIndex={-1} aria-labelledby="playlist-import-heading">
-            <h2 id="playlist-import-heading">Importar playlist</h2><p>Selecione um CSV com título e artista. O arquivo não é enviado a servidores.</p>
-            {Boolean(import.meta.env.VITE_SPOTIFY_CLIENT_ID?.trim()) && <p><a className="spotify-action" href="/spotify">Testar leitura do Spotify ↗</a></p>}
-            <div className="controls">
-              <input aria-label="Nome da playlist" placeholder="Nome da playlist (opcional)" value={playlist} onChange={e => setPlaylist(e.target.value)} />
-              <input ref={file} aria-label="Arquivo CSV da playlist" type="file" accept=".csv,text/csv" onChange={e => {const f = e.target.files?.[0]; if (f) void handleFile(f);}} />
+            <h2 id="playlist-import-heading">Importar playlist</h2>
+            <p>Use um CSV com título e artista. O arquivo fica no dispositivo.</p>
+            <div className="import-fields">
+              <label htmlFor="playlist-name">Nome da playlist <span>(opcional)</span></label>
+              <input id="playlist-name" value={playlist} onChange={e => setPlaylist(e.target.value)} />
+              <label className="file-action primary-file-action">
+                Escolher CSV
+                <input ref={file} aria-label="Arquivo CSV da playlist" type="file" accept=".csv,text/csv" onChange={e => {const f = e.target.files?.[0]; if (f) void handleFile(f);}} />
+              </label>
             </div>
+            {Boolean(import.meta.env.VITE_SPOTIFY_CLIENT_ID?.trim()) && <a className="spotify-action import-spotify" href="/spotify">Testar leitura do Spotify ↗</a>}
           </section>
         </div>
       </details>
-      <footer>Projeto pessoal · Cifras hospedadas em suas fontes originais · Não afiliado ao Spotify, Cifra Club ou Ultimate Guitar.</footer>
+      <footer>
+        Projeto pessoal · Cifras hospedadas em suas fontes originais · Não afiliado ao Spotify, Cifra Club ou Ultimate Guitar.
+        {import.meta.env.VITE_JAMHUB_REVISION && <span className="app-version">Versão {import.meta.env.VITE_JAMHUB_REVISION.slice(0, 7)}</span>}
+      </footer>
     </main>
   </div>;
 }
