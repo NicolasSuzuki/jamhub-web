@@ -11,7 +11,7 @@ Windows, Node 22.17.0, npm 10.9.2, Vite 7.3.8, React 19.3.1 e TypeScript 5.9.3. 
 | `npm run typecheck` | OK: TypeScript estrito, sem erros |
 | `npm run build` | OK: build de produção em `dist/` |
 | Typecheck estrito da página de testes | OK: compilação avulsa de `tests/browser-harness.tsx` com as opções estritas do projeto |
-| Isolamento do build | OK: `dist/` contém somente entrada e assets do app; página/controles sintéticos ausentes |
+| Isolamento do build limpo | OK: após `npm run build`, `dist/` contém somente entrada e assets do app; página/controles sintéticos ausentes |
 | Console no navegador | Nenhum erro/aviso capturado ao fim do fluxo |
 
 O Node emitiu somente o aviso de que a remoção de tipos é experimental. O servidor no sandbox não ficou acessível; a validação funcionou com Vite fora do sandbox, restrito a loopback. Isso não é deploy.
@@ -87,7 +87,8 @@ Páginas originais verificadas, sem copiar cifras para o app:
 - [x] Favorito de [Pontes Indestrutíveis](https://www.cifraclub.com.br/charlie-brown-jr/pontes-indestrutiveis/) salvo, persistido e aberto diretamente com uma ação; página correta do Cifra Club confirmada.
 - [x] Campo vazio remove favorito; URL válida pode ser salva novamente.
 - [x] Host enganoso `cifraclub.com.br.evil.com` rejeitado na UI; protocolos, credenciais e portas indevidos rejeitados nos testes.
-- [ ] Medir tempo até cifra utilizável e cliques na playlist real, incluindo versões, anúncios e bloqueios.
+- [x] Medição automatizada de cliques e tempo em uma busca da playlist pessoal e no favorito existente; resultados e limites abaixo. A busca pessoal não chegou a uma cifra útil nessa tentativa.
+- [ ] Medir tempo humano até cifra utilizável e confirmar redução de atrito, incluindo escolha de versão, anúncios e bloqueios.
 
 ## Responsividade e acessibilidade
 
@@ -100,7 +101,7 @@ Páginas originais verificadas, sem copiar cifras para o app:
 ## Privacidade e limites
 
 - [x] Código revisado: CSV lido por `File.text()`, sem upload, telemetria, iframe ou incorporação de cifras/letras. Apenas metadados e progresso persistidos localmente.
-- [ ] Confirmar ausência de envio do CSV pelo Network do DevTools; revisão do código não substitui captura de rede.
+- [x] Captura no Network do DevTools: nenhuma nova requisição na importação/reimportação do demo pelo importador do build, inclusive após recarga. Arquivo entregue ao campo por botão de ensaio; seletor nativo validado separadamente no Codex. Detalhes e limites abaixo.
 - [x] Nenhuma dependência nova declarada, backend, autenticação, API paga ou credencial introduzida.
 - [x] Git local em main, origin configurado. Remoto inicialmente vazio; commit 94d7c01 enviado com autorização do usuário. CSV pessoal fora do Git e nenhum deploy.
 
@@ -135,11 +136,48 @@ Abra `http://127.0.0.1:5180/tests/browser-harness.html` e use apenas o CSV demo.
 | Reimportação após concorrência | Escolher demo novamente | 0 novas faixas, total 11; nenhum erro de console |
 | Chamadas de rede da importação | Instrumentar fetch, XMLHttpRequest e sendBeacon e executar os fluxos acima | 0 tentativas registradas, inclusive importação e reimportação |
 
-Essa instrumentação começa após carregar os módulos do App e observa chamadas dessas três APIs. Não captura navegações, recursos HTML/CSS, WebSocket, workers, extensões ou tráfego anterior. Portanto, é evidência de execução complementar à revisão de código; a captura completa no painel Network do DevTools continua pendente. Nenhum dado pessoal foi usado nessa instrumentação.
+Essa instrumentação começa após carregar os módulos do App e observa chamadas dessas três APIs. Não captura navegações, recursos HTML/CSS, WebSocket, workers, extensões ou tráfego anterior. É evidência complementar à revisão de código e à captura posterior no painel Network descrita abaixo. Nenhum dado pessoal foi usado nessa instrumentação.
+
+## Captura no Network — build de produção
+
+Executada no Chrome porque o navegador próprio do Codex não expõe o painel Network nessa sessão. Gravação ativa, filtro All, campo de filtro vazio, log limpo depois de carregar o ensaio. O carregamento capturou HTML, JS e CSS locais; o drawer What's New do próprio DevTools também carregou recursos. Nenhuma dessas requisições foi atribuída à importação.
+
+O controle do seletor nativo ficou bloqueado pela ferramenta de navegador. Para manter a captura reproduzível, `tests/prepare-network-validation.mjs` usa apenas módulos Node já disponíveis, lê `dist/index.html` e `examples/playlist-demo.csv` e gera uma página temporária. O botão cria um File, preenche o input de arquivo do App real via DataTransfer e dispara change. Não substitui o parser, o merge nem a persistência; o CSV fica embutido no ensaio, sem requisição durante o clique. Não usa dados pessoais nem altera `src/`.
+
+```bash
+npm run build
+node tests/prepare-network-validation.mjs
+node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 5182 --strictPort
+```
+
+Abra `http://127.0.0.1:5182/sprint-0-network.html`. No DevTools, selecione Network → All, mantenha a gravação ativa e limpe o log antes de clicar em Importar CSV demo no ensaio. Use uma biblioteca de teste nessa origem; os dados do navegador do Codex em 5173 ficam separados.
+
+| Rodada | Resultado do App | Network após limpar o log |
+|---|---|---|
+| Primeira importação | 9 novas músicas, 0 linhas descartadas | Sem linhas de requisição; painel Currently recording network activity |
+| Reimportação | 0 novas, 9 únicas no arquivo | Nenhuma nova requisição |
+| Recarga e nova reimportação | 9 músicas recuperadas; 0 novas na importação | Nenhuma nova requisição após limpar o carregamento |
+
+A captura cobre o importador executado com o demo nessa sessão. Não foi uma captura do seletor nativo nem do CSV pessoal; ambos já foram testados funcionalmente no Codex. O resultado não representa uma auditoria de todo o tráfego do sistema ou garantia sobre extensões. Não foram exportados HAR ou dados de navegação pessoais. `dist/` é ignorada pelo Git; execute `npm run build` novamente ao terminar para remover o ensaio. O build limpo repetido nesta rodada gerou apenas a entrada e os dois assets do app.
+
+## Tempo e cliques — medição controlada
+
+Medição no navegador do Codex, com biblioteca de 39 faixas já carregada. Relógio da automação iniciado imediatamente antes do primeiro clique e encerrado após inspecionar o destino. Inclui esperas e chamadas da ferramenta; não mede latência isolada do app nem velocidade humana. Não houve nova digitação de título/artista.
+
+| Jornada | Cliques | Tempo observado | Resultado |
+|---|---|---|---|
+| Selecionar faixa da playlist pessoal → Cifra Club → inspecionar primeira página | 2 | 16,991 s | Termos corretos na pesquisa; nenhuma cifra útil identificada na primeira página. Tempo até cifra utilizável não obtido |
+| Minha cifra na linha de uma faixa conhecida já favorita → verificar fonte | 1 | 11,642 s | URL, título da música/artista e menu de versões corretos no Cifra Club; sem etapa de login ou pagamento para abrir |
+
+O favorito medido pertence a uma faixa de exemplo já existente no repertório, não a um novo favorito da playlist pessoal. As 20 buscas anteriores não foram repetidas; a medição pessoal acrescenta uma observação da mesma limitação já registrada. Não há evidência suficiente para declarar atingida a meta humana de escolher em até 20 s ou afirmar redução de atrito aceita pelo usuário.
 
 ## Aceite e próximos passos
 
-CSV pessoal, persistência, concorrência e falhas controladas foram validados. Sprint 0 permanece aberta até celular físico, captura no Network e medição/confirmação da redução de atrito na jornada real. Busca externa apresentou resultados irregulares nesta execução; não há evidência para contratar API ou ampliar escopo.
+CSV pessoal, persistência, concorrência, falhas controladas e Network do importador no ensaio de produção foram validados. Sprint 0 permanece aberta até celular físico e medição/confirmação humana da redução de atrito. Busca externa apresentou resultados irregulares nesta execução; não há evidência para contratar API ou ampliar escopo.
+
+Teste físico preparado com preview temporário do build na rede local, sem CSV pessoal, deploy ou alteração no firewall. Endereço abriu no navegador do computador; isso não comprova acesso pelo celular. Usuário informou que vai testar; aguardar resultado de toque, teclado, rolagem, retorno da fonte e persistência. Para repetir, execute `node node_modules/vite/bin/vite.js preview --host IP-DO-PC --port 5184 --strictPort` e abra `http://IP-DO-PC:5184/` na mesma rede. Bibliotecas são distintas por dispositivo e origem.
+
+Para facilitar a escolha de arquivo no celular, uma cópia idêntica de `examples/playlist-demo.csv` foi colocada temporariamente em `dist/playlist-demo.csv`; download local retornou HTTP 200 com tipo text/csv. Nenhum CSV pessoal foi disponibilizado. Para reproduzir no PowerShell, após o build use `Copy-Item examples/playlist-demo.csv dist/playlist-demo.csv`, baixe `http://IP-DO-PC:5184/playlist-demo.csv` no celular e selecione o arquivo em Importar playlist. Um novo `npm run build` remove essa cópia e qualquer ensaio; gere um build limpo antes de eventual distribuição autorizada.
 
 No piloto, registrar música, utilidade da sugestão, tempo, cliques, trocas de app e pesquisas repetidas. O registro de 7 dias proposto no produto pode orientar a próxima sprint. Backup/exportação continua no backlog, sem implementação nesta sprint.
 
@@ -159,4 +197,4 @@ Validação no navegador próprio do Codex:
 - [x] Cadastro incompleto exibiu erro junto ao formulário, identificando campo inválido. Nenhum erro/aviso de console capturado ao fim do teste.
 - [x] Reimportação do CSV pessoal após as mudanças adicionou 0 faixas e manteve o total 39.
 
-Captura completa de rede, leitor de tela completo, celular físico e tempo até tocar continuam pendentes; as verificações acima não substituem esses aceites.
+Captura do importador no Network e medição controlada estão registradas acima. Leitor de tela completo, celular físico e tempo humano até tocar continuam pendentes; as verificações acima não substituem esses testes.

@@ -16,6 +16,7 @@ CSV local --> parser --> merge/dedup --> localStorage
 - tests/storage.test.ts: persistência v1, recuperação e falhas de armazenamento com armazenamento simulado.
 - tests/dev-server.test.ts: política real do Vite para bloquear playlists privadas e segredos, mantendo app/demo acessíveis; usa apenas as dependências já instaladas.
 - tests/browser-harness.html e tests/browser-harness.tsx: App real com controles de falha e leitura atrasada, restritos à origem sintética `http://127.0.0.1:5180`; não fazem parte da entrada de produção.
+- tests/prepare-network-validation.mjs: gera ensaio temporário em `dist/`, somente para `http://127.0.0.1:5182`, com o bundle de produção e CSV demo embutido. Serve para observar o importador no Network sem HMR ou seletor nativo. Um novo build remove o ensaio; não é uma funcionalidade do app.
 
 A importação mescla o CSV com a biblioteca mais recente após terminar a leitura assíncrona, preservando alterações feitas durante a leitura. A chave `jamhub:v1:songs` e o formato persistido foram mantidos; não houve migração.
 
