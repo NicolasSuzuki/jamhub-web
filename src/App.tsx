@@ -31,6 +31,8 @@ export default function App() {
   const [playlistFilter, setPlaylistFilter] = useState('');
   const [onlySavedCharts, setOnlySavedCharts] = useState(false);
   const [selected, setSelected] = useState<string>();
+  const [suggestionMode, setSuggestionMode] = useState<SuggestionMode>();
+  const [suggestionNotice, setSuggestionNotice] = useState('');
   const [selectionRequest, setSelectionRequest] = useState(0);
   const [title, setTitle] = useState('');
   const [artist, setArtist] = useState('');
@@ -86,6 +88,8 @@ export default function App() {
   function choose(song: Song, inRoda = false) {
     if (!inRoda) setRoda(undefined);
     setRodaNotice('');
+    setSuggestionMode(undefined);
+    setSuggestionNotice('');
     setSelected(song.id);
     setUrl(song.favoriteUrl ?? '');
     setFavoriteFeedback('');
@@ -115,21 +119,28 @@ export default function App() {
     }
   }
 
-  function recommend(mode: SuggestionMode) {
+  function recommend(mode: SuggestionMode, fromCard = false) {
     const scope = JSON.stringify(filters);
     const previous = suggestionRounds.current.get(mode);
     const shown = previous?.scope === scope ? previous.shown : new Set<string>();
     suggestionRounds.current.set(mode, {scope, shown});
     const song = suggest(visible, group, mode, selected, undefined, shown);
+    if (fromCard && song?.id === selected) {
+      setSuggestionNotice('Esta é a única faixa elegível. Ajuste os filtros para ver outras opções.');
+      return;
+    }
     if (song) {
       if (shown.has(song.id)) shown.clear();
       shown.add(song.id);
       choose(song);
+      setSuggestionMode(mode);
       setMessage('');
     } else {
       const target = group === 'Todos' ? 'nos filtros atuais' : `no grupo ${group} com os filtros atuais`;
       const eligible = mode === 'review' ? ' em Aprendendo ou Dominada' : mode === 'discover' ? ' para aprender' : '';
-      setMessage(`Nenhuma música${eligible} ${target}. Ajuste os filtros ou classifique seu repertório.`);
+      const notice = `Nenhuma música${eligible} ${target}. Ajuste os filtros ou classifique seu repertório.`;
+      if (fromCard) setSuggestionNotice(notice);
+      else setMessage(notice);
     }
   }
 
@@ -218,6 +229,8 @@ export default function App() {
       return 'Não foi possível gravar o backup. Verifique o armazenamento do navegador.';
     }
     setSelected(undefined);
+    setSuggestionMode(undefined);
+    setSuggestionNotice('');
     setUrl('');
     setFavoriteFeedback('');
     setFavoriteError(false);
@@ -243,16 +256,20 @@ export default function App() {
 
   const currentRoda = roda && roda.ids[roda.index] === active?.id ? roda : undefined;
   const lastInRoda = currentRoda && currentRoda.index + 1 === currentRoda.ids.length;
-  const trackPanel = active && <section className="panel selected">
+  const canSuggestAnother = tab === 'home' && suggestionMode !== undefined && !currentRoda;
+  const trackPanel = active && <section className="panel selected" aria-labelledby="selected-track-title">
     {currentRoda ? <div className="roda-progress">
       <p role="status">
         <span><strong>Modo roda</strong> · {currentRoda.label}</span>
         <strong>{currentRoda.index + 1} de {currentRoda.ids.length}</strong>
       </p>
       <progress value={currentRoda.index + 1} max={currentRoda.ids.length} aria-label="Posição na roda" />
-    </div> : <p className="eyebrow">MÚSICA SELECIONADA</p>}
-    <h2 ref={selectedHeading} tabIndex={-1}>{active.title}</h2>
-    <p className="selected-artist">{active.artist}</p>
+    </div> : null}
+    <div className="selected-meta">
+      <h2 id="selected-track-title" ref={selectedHeading} tabIndex={-1}>{active.title}</h2>
+      <p className="selected-artist">{active.artist}</p>
+      <span className="tag">{active.status}</span>
+    </div>
     <div className="sources chart-actions" role="group" aria-label="Cifras">
       {active.favoriteUrl && <a className="saved-chart" href={active.favoriteUrl} target="_blank" rel="noopener noreferrer">Minha cifra <span aria-hidden="true">↗</span></a>}
       {chartButtons}
@@ -266,13 +283,15 @@ export default function App() {
       {currentRoda && <button className="primary" onClick={advanceRoda}>
         {lastInRoda ? 'Concluir roda' : 'Próxima música'} {!lastInRoda && <span aria-hidden="true">→</span>}
       </button>}
+      {canSuggestAnother && <button onClick={() => recommend(suggestionMode, true)}>Sugerir outra</button>}
     </div>
+    {canSuggestAnother && suggestionNotice && <p className="form-feedback" role="status">{suggestionNotice}</p>}
     <p className="muted practice-date" aria-live="polite">{Number.isFinite(lastPractice) ? `Última prática: ${practiceDate.format(lastPractice)}` : 'Nenhuma prática registrada.'}</p>
     {rodaNotice && <p className="form-feedback" role="status">{rodaNotice}</p>}
     {import.meta.env.DEV && import.meta.env.MODE === 'chart-pilot' && location.hostname === '127.0.0.1' && !currentRoda && chartSearchDemo.has(active.id) &&
       <ChartSearchPilot key={active.id} song={active} onSave={saveFavorite} />}
     <details className="disclosure track-extras" key={active.id}>
-      <summary>Detalhes da faixa</summary>
+      <summary>Editar faixa e ouvir</summary>
       <div className="controls">
         <label>Domínio <select value={active.status} onChange={e => update({status: e.target.value as Status})}>{STATUSES.map(s => <option key={s}>{s}</option>)}</select></label>
       </div>
@@ -289,16 +308,22 @@ export default function App() {
   </section>;
 
   const results = <section aria-label="Resultados do repertório">
-    <h2>Biblioteca</h2>
+    {tab !== 'library' && <h2>{tab === 'search' ? 'Resultados do repertório' : 'Biblioteca'}</h2>}
     {visible.length === 0 ? <p className="muted empty">{songs.length ? 'Nenhuma música neste filtro. Ajuste a busca ou use Limpar filtros.' : 'Seu repertório está vazio. Importe um CSV ou cadastre uma música em Buscar.'}</p> :
       <div className="tracks">{visible.map(s => <Fragment key={s.id}>
         <div className="track-row">
           <button className={'track ' + (s.id === selected ? 'chosen' : '')} aria-pressed={s.id === selected} onClick={() => choose(s)}>
-            <span className="art">♫</span><span className="track-text"><strong>{s.title}</strong><small>{s.artist} · {s.playlists.join(', ')}</small></span><span className="tag">{s.status}</span>
+            <span className="art" aria-hidden="true">♫</span>
+            <span className="track-text">
+              <strong>{s.title}</strong>
+              <small>{s.artist}</small>
+              {s.playlists.length > 0 && <small className="track-playlists">{s.playlists.join(' · ')}</small>}
+            </span>
+            <span className="tag">{s.status}</span>
           </button>
           {s.favoriteUrl && <a className="track-favorite" href={s.favoriteUrl} target="_blank" rel="noopener noreferrer" aria-label={`Abrir Minha cifra de ${s.title} — ${s.artist}`}><span className="favorite-prefix">Minha </span>cifra ↗</a>}
         </div>
-        {tab === 'library' && s.id === selected && trackPanel}
+        {tab !== 'home' && s.id === selected && trackPanel}
       </Fragment>)}</div>}
   </section>;
 
@@ -318,7 +343,7 @@ export default function App() {
     </aside>
     <main>
       <header>
-        <div><p className="eyebrow">SEU PRÓXIMO SOM</p><h1>{tab === 'home' ? 'O que vamos tocar hoje?' : tab === 'search' ? 'Busque seu próximo som' : 'Meu repertório'}</h1></div>
+        <div>{tab === 'home' && <p className="eyebrow">SEU PRÓXIMO SOM</p>}<h1>{tab === 'home' ? 'O que vamos tocar hoje?' : tab === 'search' ? 'Buscar música' : 'Meu repertório'}</h1></div>
         <span className="pill">{songCount(songs.length)}</span>
       </header>
       {message && <div role="status" className="message">{message}<button aria-label="Fechar aviso" onClick={() => setMessage('')}>×</button></div>}
@@ -328,13 +353,23 @@ export default function App() {
           <a className="primary-action" href="#repertoire-backup">Restaurar backup</a>
           <a href="#playlist-import">Importar CSV</a>
         </div>
-      </section> : <section className="hero">
-        <h2>Violão na mão?</h2>
-        <div className="controls"><button className="primary" onClick={() => recommend('any')}>Sugerir música</button><button onClick={() => recommend('discover')}>Quero aprender</button><button onClick={() => recommend('review')}>Quero revisar</button><button onClick={startRoda}>Modo roda</button></div>
+      </section> : <section className="home-actions" aria-label="Escolher o que tocar">
+        <button className="home-action home-action-play" onClick={() => recommend('any')}>
+          <strong>Tocar agora</strong><span>Sugerir uma música</span>
+        </button>
+        <button className="home-action home-action-learn" onClick={() => recommend('discover')}>
+          <strong>Quero aprender</strong><span>Faixas ainda não dominadas</span>
+        </button>
+        <button className="home-action home-action-review" onClick={() => recommend('review')}>
+          <strong>Revisar</strong><span>Faixas em estudo ou dominadas</span>
+        </button>
+        <button className="home-action home-action-roda" onClick={startRoda}>
+          <strong>Modo roda</strong><span>Tocar a lista em ordem</span>
+        </button>
       </section>)}
       {songs.length > 0 && <section className="library-filters" aria-label="Filtros do repertório">
         <label className="search-label">Buscar no repertório
-          <input className="filter-input" aria-label="Filtrar biblioteca" placeholder="Música, artista ou playlist…" value={query} onChange={e => setQuery(e.target.value)} />
+          <input className="filter-input" type="search" aria-label="Filtrar biblioteca" placeholder="Música, artista ou playlist…" value={query} onChange={e => setQuery(e.target.value)} />
         </label>
         <details className="disclosure">
           <summary>Filtros avançados{advancedFilterCount > 0 && <span className="filter-badge">{advancedFilterCount} {advancedFilterCount === 1 ? 'ativo' : 'ativos'}</span>}</summary>
@@ -356,20 +391,23 @@ export default function App() {
           {hasFilters && <button className="clear-filters" onClick={clearFilters}>Limpar filtros</button>}
         </div>
       </section>}
-      {tab === 'search' && <section className="panel">
-        <h2>Não está no repertório?</h2>
-        <p>Preencha música e artista para cadastrar ou acessar as fontes.</p>
-        <form className="controls" onSubmit={e => {e.preventDefault(); add();}}>
-          <input aria-label="Música" aria-invalid={Boolean(addError) && !title.trim()} aria-describedby={addError ? 'add-error' : undefined} placeholder="Música" value={title} onChange={e => {setTitle(e.target.value); setSelected(undefined); setAddError('');}} />
-          <input aria-label="Artista" aria-invalid={Boolean(addError) && !artist.trim()} aria-describedby={addError ? 'add-error' : undefined} placeholder="Artista" value={artist} onChange={e => {setArtist(e.target.value); setSelected(undefined); setAddError('');}} />
-          <button type="submit" className="primary">Salvar música</button>
-        </form>
-        {addError && <p id="add-error" role="alert" className="form-feedback error">{addError}</p>}
-        {!active && title.trim() && artist.trim() && <div className="sources">{chartButtons}{listeningButtons}</div>}
-      </section>}
-      {tab === 'library' && results}
-      {(tab !== 'library' || !visible.some(song => song.id === selected)) && trackPanel}
-      {tab !== 'library' && !isEmptyHome && results}
+      {(tab === 'home' || !visible.some(song => song.id === selected)) && trackPanel}
+      {tab === 'search' && <details className="disclosure add-track" open={songs.length === 0 || undefined}>
+        <summary>Buscar cifras para outra música</summary>
+        <div className="add-track-content">
+          <form className="add-track-form" onSubmit={e => {e.preventDefault(); add();}}>
+            <label>Música<input aria-invalid={Boolean(addError) && !title.trim()} aria-describedby={addError ? 'add-error' : undefined} value={title} onChange={e => {setTitle(e.target.value); setSelected(undefined); setAddError('');}} /></label>
+            <label>Artista<input aria-invalid={Boolean(addError) && !artist.trim()} aria-describedby={addError ? 'add-error' : undefined} value={artist} onChange={e => {setArtist(e.target.value); setSelected(undefined); setAddError('');}} /></label>
+            <button type="submit" className="primary">Salvar música</button>
+          </form>
+          {addError && <p id="add-error" role="alert" className="form-feedback error">{addError}</p>}
+          {!active && title.trim() && artist.trim() && <>
+            <div className="sources chart-actions" role="group" aria-label="Cifras">{chartButtons}</div>
+            <div className="sources" role="group" aria-label="Ouvir música">{listeningButtons}</div>
+          </>}
+        </div>
+      </details>}
+      {!isEmptyHome && results}
       <details className={'disclosure data-tools' + (isEmptyHome ? ' onboarding-tools' : '')} open={isEmptyHome || dataToolsOpen}
         onToggle={event => {if (!isEmptyHome) setDataToolsOpen(event.currentTarget.open);}}>
         <summary>{tab === 'library' || isEmptyHome ? 'Backup e importação' : 'Importar playlist'}</summary>

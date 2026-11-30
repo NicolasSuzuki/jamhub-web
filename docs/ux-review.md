@@ -50,3 +50,21 @@ Na prévia do navegador do Codex, Tempo Perdido na quarta posição exibiu as du
 A captura do PWA mostrou campos de arquivo vazando do painel. Na revisão local, o nome opcional passou a ter rótulo fixo acima do campo, e os seletores receberam ações próprias para CSV e backup. Os alvos mantêm o seletor nativo, com foco visível. O build do CI inclui a revisão abreviada no rodapé para ajudar a distinguir a versão aberta no celular.
 
 No navegador do Codex, o painel aberto coube nas larguras de 320, 390 e 1366 px. Selecionar novamente o CSV demo preservou as nove faixas, com zero novas. A exportação de backup acionou o download, a seleção abriu a prévia e Cancelar fechou a restauração. Reteste no PWA físico pendente após publicação.
+
+## Início · primeiro incremento da atualização visual
+
+As ações Tocar agora, Quero aprender, Revisar e Modo roda ganharam cartões com as cores do Design System. A grade usa duas colunas no celular e quatro no desktop. Os filtros continuam valendo para as sugestões e para a fila inicial da roda. O estado vazio continua com importação e restauração em destaque.
+
+Na prévia do Codex, 320, 390 e 1366 px ficaram sem rolagem horizontal. Com o filtro Doomed, Enter em Tocar agora selecionou a faixa, e o Modo roda abriu com posição 1 de 1. Catálogo e layout das demais telas seguem para as próximas rodadas.
+
+## Buscar, Biblioteca e faixa · segundo incremento
+
+Buscar começa pelo filtro do repertório. A opção **Buscar cifras para outra música** abre um formulário com rótulos fixos, acesso às fontes e salvamento manual. Em Buscar e Biblioteca, a faixa selecionada expande abaixo da própria linha. A lista distingue título, artista, playlist e domínio. O cartão mostra o domínio junto ao cabeçalho, prioriza Minha cifra e as duas fontes, e reúne ajustes e links de escuta em **Editar faixa e ouvir**.
+
+Na prévia do navegador do Codex, a busca por Doomed abriu o cartão inline pelo teclado, com Minha cifra visível. O formulário recolhível mostrou corretamente o atalho de Cedo ou Tarde antes do cadastro. A troca para Biblioteca preservou o filtro. O layout ficou sem rolagem horizontal em 320, 390 e 1366 px. Passaram 44 testes, typecheck e build. As mudanças estão locais.
+
+## Cartão da recomendação
+
+O cartão aberto por uma recomendação no Início permite **Sugerir outra** sem voltar aos atalhos do topo. A ação usa o mesmo modo, os filtros atuais e a rodada já iniciada. Quando só há uma faixa elegível, o aviso fica junto do botão. O Modo roda continua usando seus próprios controles de avanço.
+
+No navegador do Codex, Enter em Sugerir outra trocou a faixa, o caso de uma única elegível mostrou um aviso e o botão ficou ausente no Modo roda. A 320 px, a tela ficou sem rolagem horizontal. Passaram 44 testes, typecheck e build.
