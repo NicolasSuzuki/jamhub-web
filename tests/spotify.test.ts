@@ -72,8 +72,25 @@ test('Spotify preview separates readable tracks from local, unavailable and epis
   }));
   const reader = new SpotifyReader('client', {accessToken: 'initial', refreshToken: 'refresh', expiresAt: now + 300_000});
   assert.deepEqual(await reader.playlistPreview('test', new AbortController().signal, count => assert.equal(count, 4)), {
-    processed: 4, valid: 1, skipped: 3,
+    processed: 4, valid: 1, skipped: 3, duplicates: 0, comparison: undefined,
   });
+});
+
+test('Spotify preview compares normalized tracks across pages without returning metadata', async t => {
+  const {songKey} = await import('../src/domain.ts');
+  const entry = (name: string, id: string) => ({item: {type: 'track', name, artists: [{name: 'Artista'}],
+    external_urls: {spotify: `https://open.spotify.com/track/${id}`}}});
+  t.mock.method(globalThis, 'fetch', async (url: string) => new URL(url).searchParams.has('offset')
+    ? Response.json({items: [entry('Cancao', 'id2'), entry('Outra', 'id3'), entry(' ', 'id4')], next: null})
+    : Response.json({items: [entry('Canção', 'id1')], next: '/v1/playlists/test/items?offset=1'}));
+  const reader = new SpotifyReader('client', {accessToken: 'initial', refreshToken: 'refresh', expiresAt: now + 300_000});
+  const library = new Set([songKey('Canção', 'Artista')]);
+  const counts: number[] = [];
+  const preview = await reader.playlistPreview('test', new AbortController().signal, count => counts.push(count), library);
+  assert.deepEqual(preview, {processed: 4, valid: 3, skipped: 1, duplicates: 1,
+    comparison: {matchedIds: [songKey('Canção', 'Artista')], alreadyInLibrary: 1, newTracks: 1}});
+  assert.deepEqual(counts, [1, 4]);
+  assert.equal(library.size, 1);
 });
 
 test('Spotify disconnect cancels an in-flight token refresh before another API call', async t => {

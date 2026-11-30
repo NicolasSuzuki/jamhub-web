@@ -1,3 +1,5 @@
+import {songKey} from './domain.ts';
+
 const accounts = 'https://accounts.spotify.com';
 const api = 'https://api.spotify.com';
 const pendingKey = 'jamhub:spotify:oauth';
@@ -179,21 +181,29 @@ export class SpotifyReader {
     return ids;
   }
 
-  async playlistPreview(id: string, signal: AbortSignal, onProgress: (count: number) => void) {
+  async playlistPreview(id: string, signal: AbortSignal, onProgress: (count: number) => void, libraryIds?: ReadonlySet<string>) {
     let processed = 0;
     let valid = 0;
+    const trackKeys = new Set<string>();
     await this.readPages<PlaylistItem | null>(`/v1/playlists/${encodeURIComponent(id)}/items`, page => {
       for (const entry of page) {
         processed++;
         const track = entry?.item;
         const url = track?.external_urls?.spotify;
-        const artist = track?.artists?.map(value => value.name).filter(Boolean).join(', ');
-        if (entry?.is_local || track?.type !== 'track' || !track.name || !artist || !url ||
+        const artist = Array.isArray(track?.artists) ? track.artists.flatMap(value =>
+          typeof value?.name === 'string' && value.name.trim() ? [value.name.trim()] : []).join(', ') : '';
+        if (entry?.is_local || track?.type !== 'track' || typeof track.name !== 'string' || !track.name.trim() ||
+            !artist || typeof url !== 'string' ||
             !/^https:\/\/open\.spotify\.com\/track\/[a-zA-Z0-9]+$/.test(url)) continue;
         valid++;
+        trackKeys.add(songKey(track.name, artist));
       }
       onProgress(processed);
     }, signal);
-    return {processed, valid, skipped: processed - valid};
+    const matchedIds = libraryIds ? [...trackKeys].filter(key => libraryIds.has(key)) : undefined;
+    return {
+      processed, valid, skipped: processed - valid, duplicates: valid - trackKeys.size,
+      comparison: matchedIds ? {matchedIds, alreadyInLibrary: matchedIds.length, newTracks: trackKeys.size - matchedIds.length} : undefined,
+    };
   }
 }

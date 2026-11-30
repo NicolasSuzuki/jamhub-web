@@ -77,3 +77,15 @@ Com autorização do Product Owner, a consulta foi publicada em inglês no fóru
 - `npm test` passou com 41 testes, seis novos para o piloto. Entre os cenários estão estado inválido, transação expirada, destino de paginação inválido, renovação após 401, paginação e descarte de itens não suportados. Os testes de rede do piloto usam respostas sintéticas.
 - `npm run typecheck` e `npm run build` passaram. O build contém as rotas do Pages, o manifesto e os ícones. O callback do domínio hospedado será verificado no workflow após publicação autorizada.
 - Navegador integrado do Codex, prévia local, sem overflow horizontal a 320, 390 e 1366 px. Um callback sintético inválido mostrou mensagem de erro e deixou a URL em `/spotify`, sem query. O CSV demo adicionou nove faixas, persistiu após recarga e adicionou zero faixas na reimportação. A origem local cadastrável em `127.0.0.1:5173` exibiu o botão de conexão.
+
+## Prévia de importação direta
+
+O piloto local ganhou **Prévia da importação**. O navegador compara título e artista pela mesma normalização do CSV e informa faixas novas, já no repertório, repetidas na playlist e itens ignorados. A comparação usa uma cópia em memória das identidades locais no início da leitura. Os dados da API não são gravados no repertório ou incluídos no backup. Se a biblioteca estiver ilegível, a consulta ainda informa os totais da playlist e indica que a comparação não está disponível.
+
+O teste automatizado cobre duplicatas em páginas diferentes, comparação sem acentos e descarte de título em branco. Os 46 testes, typecheck e build passaram. A tela inicial da prévia abriu no navegador do Codex. A comparação com uma playlist real ainda precisa ser repetida nesta versão. A discussão no fórum continuava sem resposta quando foi conferida nesta etapa.
+
+## Repertório temporário da playlist
+
+A prévia permite abrir, sem CSV, uma lista temporária com as músicas da playlist que já estão no JamHub. A lista usa os registros locais e mantém os atalhos para Cifra Club, Ultimate Guitar e a cifra favorita. As músicas novas aparecem na contagem da prévia. A lista fica em memória e é descartada ao desconectar, sair ou recarregar a tela.
+
+No navegador do Codex, uma resposta sintética com uma faixa nova e uma faixa cadastrada confirmou a contagem, a presença da faixa cadastrada com seus três atalhos e o descarte da lista ao desconectar. A validação desta etapa com uma playlist real e no Android está pendente.

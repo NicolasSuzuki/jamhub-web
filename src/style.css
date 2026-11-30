@@ -168,3 +168,7 @@ input[aria-invalid=true]{border-color:#ffb4b4}
 .spotify-error { margin: 0; color: var(--danger); }
 .chart-search-pilot button { min-height: 44px; }
 .chart-search-pilot [role="status"]:empty { display: none; }
+.spotify-session-tracks{display:grid;gap:8px;width:100%;margin:0;padding:0;list-style-position:inside}
+.spotify-session-tracks li{min-width:0;padding:12px;background:#252525;border-radius:8px;overflow-wrap:anywhere}
+.spotify-session-tracks .sources{margin:8px 0 0}
+.spotify-session-tracks .sources a{display:inline-flex;align-items:center;min-height:44px}

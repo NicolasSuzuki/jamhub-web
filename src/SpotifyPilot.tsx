@@ -1,5 +1,7 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {spotifyPlaylistId, startSpotify, type SpotifyReader} from './spotify';
+import {loadSongs} from './storage';
+import {sourceLinks, type Song} from './domain';
 
 type Result = Awaited<ReturnType<SpotifyReader['playlistPreview']>>;
 const message = (error: unknown) => error instanceof Error ? error.message : 'A leitura do Spotify falhou.';
@@ -12,6 +14,7 @@ export default function SpotifyPilot({clientId, connection}: {
   const [playlists, setPlaylists] = useState<Set<string>>();
   const [selected, setSelected] = useState('');
   const [result, setResult] = useState<{read: Result; listed: boolean}>();
+  const [sessionTracks, setSessionTracks] = useState<Song[]>([]);
   const [notice, setNotice] = useState(connection ? 'Conectando ao Spotify…' : '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(Boolean(connection));
@@ -57,6 +60,7 @@ export default function SpotifyPilot({clientId, connection}: {
     request.current = controller;
     setBusy(true);
     setResult(undefined);
+    setSessionTracks([]);
     setError('');
     setNotice(label);
     try { await action(controller.signal); } catch (failure) {
@@ -82,6 +86,7 @@ export default function SpotifyPilot({clientId, connection}: {
     setPlaylists(undefined);
     setSelected('');
     setResult(undefined);
+    setSessionTracks([]);
     setError('');
     setNotice('Spotify desconectado.');
     setBusy(false);
@@ -104,11 +109,30 @@ export default function SpotifyPilot({clientId, connection}: {
     };
   }, [disconnect]);
 
+  function importSession() {
+    const matchedIds = result?.read.comparison?.matchedIds;
+    if (!reader?.connected || !matchedIds?.length) return;
+    const library = loadSongs();
+    if (library.error) {
+      setError(library.error);
+      return;
+    }
+    const libraryById = new Map(library.songs.map(song => [song.id, song]));
+    const tracks = matchedIds.flatMap(id => {
+      const song = libraryById.get(id);
+      return song ? [song] : [];
+    });
+    setSessionTracks(tracks);
+    setError('');
+    setNotice(tracks.length ? `${tracks.length} ${tracks.length === 1 ? 'faixa disponível' : 'faixas disponíveis'} nesta sessão.`
+      : 'As faixas já não estão no repertório. Consulte a playlist novamente.');
+  }
+
   return <main className="spotify-pilot">
     <a className="spotify-action" href="/">Voltar ao JamHub · Importar CSV</a>
     <section className="spotify-panel" aria-labelledby="spotify-pilot-title">
       <h1 id="spotify-pilot-title">Conectar Spotify</h1>
-      <p>Teste a leitura de uma playlist do Spotify. O resultado mostra os totais e fica apenas nesta sessão.</p>
+      <p>Consulte uma playlist do Spotify e organize as faixas que você já tem em uma lista temporária, sem CSV.</p>
       <details className="disclosure">
         <summary>Privacidade do piloto</summary>
         <p>O navegador usa a autorização para consultar suas playlists nos servidores do Spotify. A sessão e os resultados ficam em memória. O JamHub mantém o repertório e o backup separados e não coleta telemetria. Use Desconectar para apagar a sessão ou gerencie a permissão nos apps da sua conta Spotify.</p>
@@ -135,23 +159,47 @@ export default function SpotifyPilot({clientId, connection}: {
       if (!selected || busy) return;
       void run('Consultando faixas…', async signal => {
         const id = spotifyPlaylistId(selected);
-        const read = await reader.playlistPreview(id, signal, count => setNotice(`${count} itens lidos…`));
+        const library = loadSongs();
+        const libraryIds = library.error ? undefined : new Set(library.songs.map(song => song.id));
+        const read = await reader.playlistPreview(id, signal, count => setNotice(`${count} itens lidos…`), libraryIds);
         setResult({read, listed: playlists.has(id)});
-        setNotice('Consulta concluída.');
+        setNotice('Prévia concluída.');
       });
     }}>
       <label htmlFor="spotify-playlist">Link de uma playlist sua ou colaborativa</label>
       <input id="spotify-playlist" type="url" inputMode="url" placeholder="https://open.spotify.com/playlist/…" disabled={busy} value={selected} onChange={event => {
-        setSelected(event.target.value); setResult(undefined); setNotice(''); setError('');
+        setSelected(event.target.value); setResult(undefined); setSessionTracks([]); setNotice(''); setError('');
       }} />
-      <button className="primary spotify-action" disabled={busy || !selected}>Consultar faixas</button>
+      <button className="primary spotify-action" disabled={busy || !selected}>Prévia da importação</button>
     </form>}
     <div aria-live="polite" role="status" className="spotify-status">{notice}</div>
     {error && <p role="alert" className="spotify-error">{error}</p>}
     {result && <section className="spotify-panel" aria-labelledby="spotify-result">
-      <h2 id="spotify-result">Resultado da leitura</h2>
+      <h2 id="spotify-result">Resumo da playlist</h2>
       <p>{result.read.processed} itens lidos · {result.read.valid} faixas com metadados · {result.read.skipped} itens ignorados</p>
+      {result.read.comparison ? <p>{result.read.comparison.newTracks} faixas novas · {result.read.comparison.alreadyInLibrary} já no repertório · {result.read.duplicates} repetidas na playlist</p>
+        : <p>Biblioteca indisponível para comparar. {result.read.duplicates} repetidas na playlist.</p>}
       <p>{result.listed ? 'A playlist aparece na listagem da conta.' : 'A playlist foi consultada por link.'}</p>
+      <p>Você pode usar nesta sessão as faixas que já tem no JamHub. As faixas novas ficam na prévia.</p>
+      {Boolean(result.read.comparison?.matchedIds.length) && sessionTracks.length === 0 &&
+        <button className="primary spotify-action" onClick={importSession}>Importar faixas do repertório para a sessão</button>}
+    </section>}
+    {sessionTracks.length > 0 && <section className="spotify-panel" aria-labelledby="spotify-session-tracks">
+      <h2 id="spotify-session-tracks">Repertório desta sessão</h2>
+      <ol className="spotify-session-tracks">
+        {sessionTracks.map(song => {
+          const charts = sourceLinks(song.title, song.artist);
+          return <li key={song.id}>
+            <strong>{song.title}</strong>
+            <p>{song.artist}</p>
+            <div className="sources">
+              {song.favoriteUrl && <a className="favorite" href={song.favoriteUrl} target="_blank" rel="noreferrer">Minha cifra ↗</a>}
+              <a href={charts.cifra.href} target="_blank" rel="noreferrer">Cifra Club ↗</a>
+              <a href={charts.ultimate.href} target="_blank" rel="noreferrer">Ultimate Guitar ↗</a>
+            </div>
+          </li>;
+        })}
+      </ol>
     </section>}
   </main>;
 }
