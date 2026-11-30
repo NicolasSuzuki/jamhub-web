@@ -26,7 +26,7 @@ npm run preview
 1. Importe `examples/playlist-demo.csv` ou um CSV de uma playlist sua. O arquivo de exemplo é curado e não representa seus dados reais.
 2. Selecione uma faixa, defina seu nível, marque um ou mais grupos e abra uma fonte externa.
 3. Copie a URL da versão preferida da cifra e salve em Minha cifra. Depois, abra diretamente por esse atalho.
-4. Use Sugerir música, Quero aprender ou Quero revisar. As sugestões usam somente as músicas cadastradas e grupos classificados manualmente.
+4. Filtre por música/artista, playlist, grupo, domínio ou Só com cifra salva. Sugerir música, Quero aprender e Quero revisar usam o mesmo conjunto filtrado. Os grupos são classificados manualmente.
 5. Recarregue a página; confirme a persistência. Reimporte o mesmo CSV e confira que o progresso não foi perdido.
 
 ## CSV
@@ -43,14 +43,15 @@ React + TypeScript + Vite, CSS puro, localStorage, funções de domínio puras. 
 
 ## Status e limitações
 
-- Validação em 30/11/2026: `npm install` concluído, `package-lock.json` gerado, 20 testes passaram (domínio, armazenamento e bloqueio de arquivos privados no servidor), `npm run typecheck` e `npm run build` sem erros. Node 22.17.0, npm 10.9.2; instalação reportou zero vulnerabilidades.
+- Validação em 30/11/2026: `npm install` concluído, `package-lock.json` gerado, 25 testes passaram (domínio, armazenamento e bloqueio de arquivos privados no servidor), `npm run typecheck` e `npm run build` sem erros. Node 22.17.0, npm 10.9.2; instalação reportou zero vulnerabilidades.
 - Navegador próprio do Codex: CSV demo com 9 faixas, reimportação sem duplicação/perda de progresso, busca sem acentos, grupos, sugestões, revisão após prática, favoritos e erros de CSV/tamanho validados. Overflow mobile corrigido; sem overflow nas larguras de 320, 390, 700, 701 e 1440 px.
 - Testadas 20 buscas externas (5 músicas nacionais e 5 internacionais, duas fontes por música). Quatro cifras abertas pelos resultados e uma pelo favorito. Várias buscas não exibiram resultado da fonte esperada na primeira página; isso não prova ausência de cifra. Detalhes em [testes](docs/testing.md).
 - CSV pessoal obtido da playlist fornecida via conexão do Spotify no Codex e validado localmente: 30 músicas, 0 linhas descartadas, 29 novas e 1 já existente; biblioteca ficou com 39 faixas. Reimportação após recarga não duplicou músicas nem perdeu progresso. Arquivo em `private-playlists/`, ignorado pelo Git. Não foi adicionada integração Spotify ao app.
 - O servidor de desenvolvimento também bloqueia `private-playlists/`: acesso HTTP ao CSV retorna 403, inclusive por `/@fs/` e `?raw`. A importação pelo seletor local continua funcionando. Mantenha arquivos pessoais nessa pasta, fora de `public/`.
 - Validações complementares no navegador do Codex: quota excedida, leitura bloqueada, dados corrompidos e alterações durante leitura atrasada de CSV preservaram os dados. A importação/reimportação sintética registrou 0 chamadas de fetch/XHR/sendBeacon; isso é instrumentação de teste, não captura completa de rede. Reprodução em [tests/browser-harness.html](tests/browser-harness.html), somente em `http://127.0.0.1:5180`.
 - Sprint 0 com aceite pessoal pendente: celular físico, medir tempo/cliques da jornada real e confirmar redução de atrito. Captura pelo Network do DevTools ainda pendente. Não declarar encerramento antes desses aceites.
-- Git local inicializado em `main`, com `origin` apontando para [NicolasSuzuki/jamhub-web](https://github.com/NicolasSuzuki/jamhub-web). O remoto informado está público e vazio (sem referências), verificado em 30/11/2026. Nenhum repositório remoto foi criado; commit e push dependem de solicitação explícita. Não há histórico anterior para comparação.
+- Commit inicial `94d7c01` enviado, com autorização do usuário, para `main` em [NicolasSuzuki/jamhub-web](https://github.com/NicolasSuzuki/jamhub-web). CSV pessoal continua excluído do versionamento. Nenhum deploy realizado.
+- Jornada de busca e favoritos: filtros combinados e contador de resultados no topo, preservados ao trocar de aba; Minha cifra abre direto pela linha da biblioteca; seleção e sugestão levam foco ao painel; formulários aceitam Enter e mostram avisos próximos aos campos. Busca agregada e backup continuam fora desta entrega.
 - Busca real agregada, OAuth Spotify, classificação automática de dificuldade/afinação, backup, sincronização e PWA ainda não implementados.
 
 ## Documentação

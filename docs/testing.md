@@ -7,7 +7,7 @@ Windows, Node 22.17.0, npm 10.9.2, Vite 7.3.8, React 19.3.1 e TypeScript 5.9.3. 
 | Verificação | Resultado |
 |---|---|
 | `npm install` | OK: 69 pacotes adicionados; lockfile v3 gerado; auditoria reportou zero vulnerabilidades |
-| `npm test` | OK: 20 testes, zero falhas (15 de domínio, 4 de armazenamento e 1 da política de acesso do Vite) |
+| `npm test` | OK: 25 testes, zero falhas (20 de domínio, 4 de armazenamento e 1 da política de acesso do Vite) |
 | `npm run typecheck` | OK: TypeScript estrito, sem erros |
 | `npm run build` | OK: build de produção em `dist/` |
 | Typecheck estrito da página de testes | OK: compilação avulsa de `tests/browser-harness.tsx` com as opções estritas do projeto |
@@ -102,7 +102,7 @@ Páginas originais verificadas, sem copiar cifras para o app:
 - [x] Código revisado: CSV lido por `File.text()`, sem upload, telemetria, iframe ou incorporação de cifras/letras. Apenas metadados e progresso persistidos localmente.
 - [ ] Confirmar ausência de envio do CSV pelo Network do DevTools; revisão do código não substitui captura de rede.
 - [x] Nenhuma dependência nova declarada, backend, autenticação, API paga ou credencial introduzida.
-- [x] Git local inicializado em main, origin configurado para o repositório fornecido. `git ls-remote` retornou sem referências; API GitHub confirmou visibilidade pública e remoto vazio. Nenhum deploy, commit ou push. Sem histórico anterior para comparação.
+- [x] Git local em main, origin configurado. Remoto inicialmente vazio; commit 94d7c01 enviado com autorização do usuário. CSV pessoal fora do Git e nenhum deploy.
 
 ## Problemas encontrados e correções
 
@@ -142,3 +142,21 @@ Essa instrumentação começa após carregar os módulos do App e observa chamad
 CSV pessoal, persistência, concorrência e falhas controladas foram validados. Sprint 0 permanece aberta até celular físico, captura no Network e medição/confirmação da redução de atrito na jornada real. Busca externa apresentou resultados irregulares nesta execução; não há evidência para contratar API ou ampliar escopo.
 
 No piloto, registrar música, utilidade da sugestão, tempo, cliques, trocas de app e pesquisas repetidas. O registro de 7 dias proposto no produto pode orientar a próxima sprint. Backup/exportação continua no backlog, sem implementação nesta sprint.
+
+## Jornada de busca e favoritos — 30/11/2026
+
+Cinco testes de domínio novos cobrem playlist exata e múltiplas origens, combinação AND dos filtros, cifra salva sem deduzir disponibilidade, ordem/imutabilidade e recomendações no conjunto filtrado. Não houve alteração no modelo Song nem no formato local v1.
+
+Validação no navegador próprio do Codex:
+
+- [x] Filtro de playlist pessoal mostrou 30 faixas; busca sem acento restringiu a 1; troca de aba preservou a busca. Combinar grupo incompatível resultou em 0, com aviso de sugestão sem elegíveis.
+- [x] Só com cifra salva mostrou a faixa com favorito existente. Sugerir música respeitou o conjunto filtrado. Limpar filtros pelo teclado recuperou as 39 faixas, sem alterar progresso.
+- [x] Minha cifra na linha abriu a página correta em uma ação, mantendo outra faixa selecionada no app; link separado do botão selecionar.
+- [x] Seleção e sugestão repetida da única elegível focaram o h2 do painel e o deixaram visível a 320 px. Edição de grupo manteve foco no checkbox.
+- [x] Larguras de 320, 390, 700, 701 e 1440 px sem overflow horizontal; status e atalho da cifra continuam visíveis no mobile.
+- [x] Em origem sintética 5180: Enter cadastrou uma faixa; repetição após recarga não duplicou nem perdeu status Aprendendo, grupo e favorito. Biblioteca pessoal de 5173 preservada.
+- [x] Enter salvou/removeu favorito, com feedback junto ao campo. javascript: e host enganoso recusados; aria-invalid e aria-describedby conferidos. A 320 px, erro local visível entre 452 e 500 px de altura, acima da navegação inferior.
+- [x] Cadastro incompleto exibiu erro junto ao formulário, identificando campo inválido. Nenhum erro/aviso de console capturado ao fim do teste.
+- [x] Reimportação do CSV pessoal após as mudanças adicionou 0 faixas e manteve o total 39.
+
+Captura completa de rede, leitor de tela completo, celular físico e tempo até tocar continuam pendentes; as verificações acima não substituem esses aceites.

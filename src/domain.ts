@@ -3,6 +3,7 @@ export const STATUSES = ['Quero tocar', 'Aprendendo', 'Dominada'] as const;
 export type Group = typeof GROUPS[number];
 export type Status = typeof STATUSES[number];
 export type Song = { id: string; title: string; artist: string; playlists: string[]; groups: Group[]; status: Status; lastPlayed: string | null; favoriteUrl?: string };
+export type SongFilters = { query: string; group: Group | 'Todos'; status: Status | 'Todos'; playlist: string; onlySavedCharts: boolean };
 export type Provider = 'cifra' | 'ultimate' | 'youtube' | 'spotify';
 const normalize = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().trim().replace(/\s+/g,' ');
 export const songKey = (title: string, artist: string) => JSON.stringify([normalize(title), normalize(artist)]);
@@ -30,6 +31,13 @@ export function importCsv(text:string, playlist:string): {songs:Song[]; skipped:
 }
 export function mergeSongs(existing:Song[], incoming:Song[]):Song[]{const map=new Map(existing.map(s=>[s.id,s]));for(const s of incoming){const old=map.get(s.id);map.set(s.id,old?{...old,playlists:[...new Set([...old.playlists,...s.playlists])]}:s);}return [...map.values()];}
 export function matches(song:Song, query:string){return normalize(`${song.title} ${song.artist} ${song.playlists.join(' ')}`).includes(normalize(query));}
+export function filterSongs(songs:Song[], filters:SongFilters):Song[]{
+  return songs.filter(song=>matches(song,filters.query)
+    &&(filters.group==='Todos'||song.groups.includes(filters.group))
+    &&(filters.status==='Todos'||song.status===filters.status)
+    &&(filters.playlist===''||song.playlists.includes(filters.playlist))
+    &&(!filters.onlySavedCharts||Boolean(song.favoriteUrl)));
+}
 export function links(title:string,artist:string):Record<Provider,string>{const q=`${title} ${artist}`.trim();return {cifra:'https://www.google.com/search?q='+encodeURIComponent(`site:cifraclub.com.br ${q}`),ultimate:'https://www.google.com/search?q='+encodeURIComponent(`site:ultimate-guitar.com ${q}`),youtube:'https://www.youtube.com/results?search_query='+encodeURIComponent(`${q} violão karaoke`),spotify:'https://open.spotify.com/search/'+encodeURIComponent(q)};}
 export function safeFavorite(raw:string):string|undefined {try{const url=new URL(raw.trim());const host=url.hostname.toLowerCase();if(url.protocol==='https:'&&!url.username&&!url.password&&!url.port&&['cifraclub.com.br','ultimate-guitar.com'].some(domain=>host===domain||host.endsWith('.'+domain)))return url.href;}catch{}return undefined;}
 export function suggest(songs:Song[], group:Group|'Todos', mode:'discover'|'review'|'any', current?:string, random=Math.random):Song|undefined {let pool=songs.filter(s=>(group==='Todos'||s.groups.includes(group))&&(mode==='any'||(mode==='discover'?s.status!=='Dominada':s.status==='Dominada'||s.status==='Aprendendo')));if(pool.length>1)pool=pool.filter(s=>s.id!==current);if(mode==='review')pool.sort((a,b)=>(a.lastPlayed??'').localeCompare(b.lastPlayed??''));if(!pool.length)return undefined;return mode==='review'?pool[0]:pool[Math.floor(random()*pool.length)];}

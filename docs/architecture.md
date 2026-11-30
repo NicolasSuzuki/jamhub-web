@@ -19,6 +19,8 @@ CSV local --> parser --> merge/dedup --> localStorage
 
 A importação mescla o CSV com a biblioteca mais recente após terminar a leitura assíncrona, preservando alterações feitas durante a leitura. A chave `jamhub:v1:songs` e o formato persistido foram mantidos; não houve migração.
 
+`filterSongs` aplica texto, grupo, domínio, playlist exata e presença de cifra salva em conjunto. A UI usa o resultado tanto para a lista quanto para as sugestões. Filtros ficam na sessão da interface e são preservados entre abas; não alteram a biblioteca persistida. O atalho da cifra salva é irmão do botão da faixa, sem controles interativos aninhados. Foco e rolagem respondem somente à ação de selecionar/sugerir, inclusive seleção repetida, sem roubar foco durante edição.
+
 `server.fs.deny` em vite.config.ts preserva os quatro padrões padrão da versão instalada e acrescenta `**/private-playlists/**`. O `.gitignore` protege o versionamento; essa regra adicional impede servir os CSVs pessoais pelo servidor de desenvolvimento. Arquivos pessoais não devem ir para `public/`, que é copiada para o build.
 
 ## Decisões (propostas técnicas)

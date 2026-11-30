@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {importCsv,parseCsv,mergeSongs,newSong,safeFavorite,links,suggest,matches} from '../src/domain.ts';
+import {importCsv,parseCsv,mergeSongs,newSong,safeFavorite,links,suggest,matches,filterSongs,type SongFilters} from '../src/domain.ts';
 test('CSV Spotify, BOM, aspas e duplicatas',()=>{const r=importCsv('\uFEFFTrack Name,Artist Name(s)\r\n"Olá, Mundo",Artista\r\n"Ola, Mundo",ARTISTA\r\n,Ausente','P');assert.equal(r.songs.length,1);assert.equal(r.skipped,1);assert.equal(r.songs[0].title,'Olá, Mundo');});
 test('CSV ponto e vírgula, aspas escapadas e nova linha',()=>{assert.deepEqual(parseCsv('Título;Artista\n"A ""B""\nC";D'),[['Título','Artista'],['A "B"\nC','D']]);});
 test('CSV inválido sinaliza erro',()=>{assert.throws(()=>importCsv('x,y\n1,2','P'));assert.throws(()=>parseCsv('"abc'));});
@@ -72,4 +72,64 @@ test('sugestões cobrem todos os grupos e biblioteca vazia',()=>{
   assert.equal(suggest([s],group,'any',s.id,()=>0)?.id,s.id);
  }
  assert.equal(suggest([],'Todos','any'),undefined);
+});
+
+const noFilters:SongFilters={query:'',group:'Todos',status:'Todos',playlist:'',onlySavedCharts:false};
+
+test('filtro de playlist usa origem exata, múltiplas origens e nome Todas',()=>{
+ const a={...newSong('A','Artista','Rock'),playlists:['Rock','Todas']};
+ const b=newSong('B','Artista','Rock clássico');
+ const c=newSong('C','Artista','Todas');
+ assert.deepEqual(filterSongs([a,b,c],{...noFilters,playlist:'Rock'}),[a]);
+ assert.deepEqual(filterSongs([a,b,c],{...noFilters,playlist:'Todas'}),[a,c]);
+ assert.deepEqual(filterSongs([a,b,c],{...noFilters,playlist:''}),[a,b,c]);
+ assert.deepEqual(filterSongs([a,b,c],{...noFilters,playlist:'rock'}),[]);
+});
+
+test('filtros combinados exigem query, grupo, domínio, playlist e cifra salva',()=>{
+ const eligible={...newSong('Coração','João','Minha playlist'),groups:['Emo e Rock' as const],status:'Aprendendo' as const,favoriteUrl:'https://www.cifraclub.com.br/a/b/'};
+ const filters:SongFilters={query:' JOAO ',group:'Emo e Rock',status:'Aprendendo',playlist:'Minha playlist',onlySavedCharts:true};
+ const candidates=[
+  {...eligible,id:'outro-artista',artist:'Maria'},
+  {...eligible,id:'outro-grupo',groups:['Internacional' as const]},
+  {...eligible,id:'outro-status',status:'Dominada' as const},
+  {...eligible,id:'outra-playlist',playlists:['Outra playlist']},
+  {...eligible,id:'sem-cifra-salva',favoriteUrl:undefined},
+  eligible,
+ ];
+ assert.deepEqual(filterSongs(candidates,filters),[eligible]);
+ assert.deepEqual(filterSongs([eligible],{...noFilters,query:'coracao'}),[eligible]);
+});
+
+test('só cifras salvas filtra pelo favorito, sem deduzir disponibilidade da música',()=>{
+ const unsaved=newSong('Wonderwall','Oasis','P');
+ const saved={...newSong('Música cadastrada','Artista','P'),favoriteUrl:'https://tabs.ultimate-guitar.com/tab/example'};
+ assert.deepEqual(filterSongs([unsaved,saved],{...noFilters,onlySavedCharts:true}),[saved]);
+ assert.deepEqual(filterSongs([{...saved,favoriteUrl:''}],{...noFilters,onlySavedCharts:true}),[]);
+ assert.deepEqual(filterSongs([{...saved,favoriteUrl:undefined}],{...noFilters,onlySavedCharts:true}),[]);
+});
+
+test('filtros preservam ordem, objetos e dados originais e aceitam lista vazia',()=>{
+ const a={...newSong('Z','Artista','P'),favoriteUrl:'https://www.cifraclub.com.br/a/'};
+ const b=newSong('A','Artista','P');
+ const c={...newSong('M','Artista','P'),favoriteUrl:'https://www.cifraclub.com.br/c/'};
+ const songs=[a,b,c];const before=structuredClone(songs);
+ const filtered=filterSongs(songs,{...noFilters,onlySavedCharts:true});
+ assert.deepEqual(filtered,[a,c]);assert.notEqual(filtered,songs);
+ assert.equal(filtered[0],a);assert.equal(filtered[1],c);
+ assert.deepEqual(songs,before);
+ assert.deepEqual(filterSongs([],noFilters),[]);
+ assert.deepEqual(filterSongs(songs,{...noFilters,query:'inexistente'}),[]);
+});
+
+test('sugestão recebe somente as faixas que passaram pelos filtros da biblioteca',()=>{
+ const a={...newSong('Quero tocar A','Artista','P'),favoriteUrl:'https://www.cifraclub.com.br/a/'};
+ const b={...newSong('Quero tocar B','Artista','P'),favoriteUrl:'https://www.cifraclub.com.br/b/'};
+ const excluded={...newSong('Quero tocar C','Artista','Outra playlist'),favoriteUrl:'https://www.cifraclub.com.br/c/'};
+ const unsaved=newSong('Quero tocar D','Artista','P');
+ const pool=filterSongs([excluded,a,unsaved,b],{...noFilters,playlist:'P',onlySavedCharts:true});
+ assert.deepEqual(pool,[a,b]);
+ assert.equal(suggest(pool,'Todos','any',a.id,()=>0)?.id,b.id);
+ assert.equal(suggest(pool,'Todos','discover',undefined,()=>0)?.id,a.id);
+ assert.equal(suggest(pool,'Todos','review'),undefined);
 });

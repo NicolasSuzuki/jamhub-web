@@ -7,10 +7,11 @@
 | RN03 — Preservar progresso | Reimportação de faixa existente | Mantém status, grupos, favorito, última prática | Não há sincronização de exclusões do Spotify |
 | RN04 — Domínio | Usuário seleciona estado | Quero tocar, Aprendendo ou Dominada | Não é avaliado automaticamente |
 | RN05 — Grupos | Usuário marca grupos da música | Uma faixa pode ter zero ou múltiplos grupos | Grupos fixos na Sprint 0 |
-| RN06 — Sugestão | Usuário seleciona grupo e modo | Filtra grupo/status; sorteia ou prioriza revisão mais antiga | Sem elegíveis: aviso; pode repetir se só houver uma faixa |
+| RN06 — Sugestão | Usuário seleciona filtros e modo | Usa o mesmo conjunto filtrado da biblioteca; sorteia ou prioriza revisão mais antiga | Sem elegíveis: aviso; pode repetir se só houver uma faixa |
 | RN07 — Revisão | Modo revisar | Aprendendo/Dominada; mais antiga ou nunca tocada primeiro | Não mede habilidade; exclui atual se houver outra elegível |
 | RN08 — Prática | Clica Toquei hoje | Atualiza data ISO de última prática | Sem histórico de sessões ainda |
 | RN09 — Fonte | Música/artista disponíveis | Links externos com termos codificados | Não afirma que cifra existe; sem resultado agregado |
 | RN10 — Favorito | URL HTTPS de domínio permitido | Guarda link para acesso direto | URL inválida rejeitada; campo vazio remove favorito |
 | RN11 — Persistência | Alteração de dados | Salva no navegador local | Falha é sinalizada; biblioteca não é sincronizada |
 | RN12 — Privacidade | CSV importado | Processado localmente | Ao abrir links, termos da busca são enviados ao serviço externo |
+| RN13 — Filtros | Texto, grupo, domínio, playlist e cifra salva selecionados | Combina todos os critérios; playlist corresponde a uma origem exata; Limpar filtros restaura a lista completa | Cifra salva significa URL favorita cadastrada, sem inferir disponibilidade; filtros não apagam dados |
