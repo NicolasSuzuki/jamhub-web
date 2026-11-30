@@ -1,6 +1,6 @@
 # JamHub (nome provisório)
 
-Web app pessoal para descobrir o que tocar no violão usando suas playlists e acessar fontes externas de cifras sem repetir a digitação. Sprint 0 — prova de conceito, não MVP final.
+Web app pessoal para descobrir o que tocar no violão usando suas playlists e acessar fontes externas de cifras sem repetir a digitação. Prova de conceito da Sprint 0 concluída.
 
 ## Pré-requisitos e execução
 
@@ -50,7 +50,7 @@ React + TypeScript + Vite, CSS puro, localStorage, funções de domínio puras. 
 - O servidor de desenvolvimento também bloqueia `private-playlists/`: acesso HTTP ao CSV retorna 403, inclusive por `/@fs/` e `?raw`. A importação pelo seletor local continua funcionando. Mantenha arquivos pessoais nessa pasta, fora de `public/`.
 - Validações complementares no navegador do Codex: quota excedida, leitura bloqueada, dados corrompidos e alterações durante leitura atrasada de CSV preservaram os dados. A importação/reimportação sintética registrou 0 chamadas de fetch/XHR/sendBeacon; isso é instrumentação de teste, não captura completa de rede. Reprodução em [tests/browser-harness.html](tests/browser-harness.html), somente em `http://127.0.0.1:5180`.
 - Network do DevTools (Chrome, filtro All, gravação ativa): importação e reimportação do demo sem novas requisições, inclusive após recarga. Ensaio usa o importador do build real, com arquivo demo entregue ao campo por um botão de teste; o seletor nativo não fez parte dessa captura. Reprodução e limites em [testes](docs/testing.md).
-- Medição controlada: uma busca da playlist pessoal chegou à primeira página em 2 cliques e 16,991 s, sem cifra utilizável confirmada; favorito existente abriu a fonte correta em 1 clique e 11,642 s. Tempos incluem a automação e não comprovam a meta de tempo humano. Sprint 0 aguarda teste em celular físico e confirmação pessoal de menor atrito.
+- Medição controlada: uma busca da playlist pessoal chegou à primeira página em 2 cliques e 16,991 s, sem cifra utilizável confirmada; favorito existente abriu a fonte correta em 1 clique e 11,642 s. Tempos incluem a automação e não comprovam a meta de tempo humano. O teste básico em celular físico foi aceito com nove músicas do demo. A Sprint 0 foi encerrada a pedido do usuário.
 - Commit inicial `94d7c01` enviado, com autorização do usuário, para `main` em [NicolasSuzuki/jamhub-web](https://github.com/NicolasSuzuki/jamhub-web). CSV pessoal continua excluído do versionamento. Nenhum deploy realizado.
 - Jornada de busca e favoritos: filtros combinados e contador de resultados no topo, preservados ao trocar de aba; Minha cifra abre direto pela linha da biblioteca; seleção e sugestão levam foco ao painel; formulários aceitam Enter e mostram avisos próximos aos campos. Busca agregada e backup continuam fora desta entrega.
 - Busca real agregada, OAuth Spotify, classificação automática de dificuldade/afinação, backup, sincronização e PWA ainda não implementados.

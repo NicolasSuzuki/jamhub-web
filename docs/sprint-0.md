@@ -12,22 +12,16 @@ Objetivo: importar uma playlist real, encontrar uma música, abrir a fonte sem r
 | S0-04 | CSV e deduplicação | Importar amostra real e reimportar sem perder dados; unitários verdes | Validado com CSV pessoal de 30 faixas, demo e sintéticos; reimportação após recarga sem duplicatas/perda de progresso; leitura concorrente validada na UI |
 | S0-05 | Acesso às fontes | Testar 5 nacionais e 5 internacionais em Cifra Club/UG; registrar cliques e falhas | 20 buscas verificadas; 4 cifras abertas pelos resultados e 1 por favorito; medição controlada de busca pessoal e favorito registrada; tempo humano e aceite de menor atrito pendentes |
 | S0-06 | Biblioteca e recomendações | Status, grupo, favorito e sugestões funcionam e persistem | Validado com dados de teste na UI e unitários, incluindo prioridade após prática |
-| S0-07 | Responsividade | Testar desktop e celular de verdade | Desktop e 5 larguras simuladas validados; overflow corrigido; celular físico pendente |
-| S0-08 | Go/no-go | Registrar atritos e decisão sobre busca agregada | GO para piloto pessoal; encerramento depende do aceite; busca agregada adiada até evidência de uso |
+| S0-07 | Responsividade | Testar desktop e celular de verdade | Desktop e 5 larguras simuladas validados; overflow corrigido; teste básico no celular aceito pelo usuário, com nove faixas e painel selecionado visíveis |
+| S0-08 | Go/no-go | Registrar atritos e decisão sobre busca agregada | GO para piloto pessoal; Sprint 0 encerrada a pedido do usuário |
 
 Evidências e limitações em [testing.md](testing.md). `npm install`, 25 testes, typecheck e build concluídos sem erros; testes, tipos e build repetidos nesta rodada com sucesso. Network do DevTools sem novas requisições nas importações do demo pelo importador do build real, com entrega do arquivo por botão de ensaio. Nenhuma API, cobrança, autenticação, backend ou dependência nova declarada. Commit inicial e push autorizados realizados; nenhum deploy. CSV pessoal excluído do Git e bloqueado no servidor de desenvolvimento.
 
-## Definition of Done
-Instalação e build sem erros, testes verdes, checklist manual preenchido, nenhuma credencial/custo, README revisado. Usuário confirma que consegue tocar com menos atrito. Sprint 0 ainda não encerrada: critérios com dados/dispositivo reais e aceite pessoal não foram substituídos por simulação.
+## Encerramento
 
-## Pendências para encerrar
+Sprint 0 encerrada a pedido do usuário com a prova de conceito validada e o teste básico no celular aceito. A medição de tempo humano e de redução de atrito passa ao piloto da Sprint 1.
 
-1. Testar em celular físico, incluindo teclado virtual e retorno das fontes externas.
-2. Medir o tempo de uso humano até cifra utilizável e confirmar redução de atrito. A medição automatizada já registrou 2 cliques/16,991 s até uma busca pessoal sem fonte útil na primeira página e 1 clique/11,642 s até a fonte de um favorito existente; não comprova a meta humana de 20 s.
-
-Captura de rede concluída para o importador no ensaio de produção: demo importado e reimportado sem novas requisições, inclusive após recarga. Limitação: o arquivo foi entregue ao campo por um botão de teste; o seletor nativo foi validado separadamente no navegador Codex. O roteiro em celular físico foi enviado ao usuário, que informou que vai testar; resultado ainda não recebido.
-
-Sem nova estimativa de esforço validada para essas pendências; dependem do usuário e do dispositivo. Falhas de armazenamento foram reproduzidas na UI do App real em origem sintética isolada, preservando dados e exibindo os avisos esperados.
+Captura de rede concluída para o importador no ensaio de produção: demo importado e reimportado sem novas requisições, inclusive após recarga. Limitação: o arquivo foi entregue ao campo por um botão de teste; o seletor nativo foi validado separadamente no navegador Codex. O usuário aceitou o teste básico no celular. As capturas mostram nove faixas e o painel da música selecionada. Teclado virtual, retorno das fontes e persistência após recarga não foram observados no aparelho.
 
 ## Jornada de busca e favoritos — continuação autorizada
 

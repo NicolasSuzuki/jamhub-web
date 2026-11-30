@@ -95,7 +95,8 @@ Páginas originais verificadas, sem copiar cifras para o app:
 - [x] Desktop e larguras simuladas de 320, 390, 700, 701 e 1440 px: largura de rolagem igual à largura útil após correção; sem overflow horizontal.
 - [x] Visual mobile: navegação inferior, controles e links com quebra de linha; painel selecionado legível.
 - [x] Foco: Tab a partir do filtro da biblioteca chega à faixa; contorno verde de 2 px confirmado.
-- [ ] Celular físico: testar toque, teclado virtual, rolagem e alternância entre app e fontes.
+- [x] Teste básico aceito pelo usuário no Android: nove faixas do demo, painel da faixa selecionada e navegação inferior visíveis nas capturas.
+- [ ] Teclado virtual, retorno das fontes e persistência após recarga não observados no aparelho.
 - [ ] Teste completo com leitor de tela ainda não realizado.
 
 ## Privacidade e limites
@@ -173,9 +174,9 @@ O favorito medido pertence a uma faixa de exemplo já existente no repertório, 
 
 ## Aceite e próximos passos
 
-CSV pessoal, persistência, concorrência, falhas controladas e Network do importador no ensaio de produção foram validados. Sprint 0 permanece aberta até celular físico e medição/confirmação humana da redução de atrito. Busca externa apresentou resultados irregulares nesta execução; não há evidência para contratar API ou ampliar escopo.
+CSV pessoal, persistência, concorrência, falhas controladas e Network do importador no ensaio de produção foram validados. Sprint 0 encerrada a pedido do usuário. A medição humana da redução de atrito segue para o piloto da Sprint 1. Busca externa apresentou resultados irregulares nesta execução; não há evidência para contratar API ou ampliar escopo.
 
-Teste físico preparado com preview temporário do build na rede local, sem CSV pessoal, deploy ou alteração no firewall. Endereço abriu no navegador do computador; isso não comprova acesso pelo celular. Usuário informou que vai testar; aguardar resultado de toque, teclado, rolagem, retorno da fonte e persistência. Para repetir, execute `node node_modules/vite/bin/vite.js preview --host IP-DO-PC --port 5184 --strictPort` e abra `http://IP-DO-PC:5184/` na mesma rede. Bibliotecas são distintas por dispositivo e origem.
+Teste físico preparado com preview temporário do build na rede local, sem CSV pessoal, deploy ou alteração no firewall. O usuário abriu o preview no celular e aceitou o teste básico. As capturas confirmam a biblioteca com nove faixas e o painel de seleção. Para repetir, execute `node node_modules/vite/bin/vite.js preview --host IP-DO-PC --port 5184 --strictPort` e abra `http://IP-DO-PC:5184/` na mesma rede. Bibliotecas são distintas por dispositivo e origem.
 
 Para facilitar a escolha de arquivo no celular, uma cópia idêntica de `examples/playlist-demo.csv` foi colocada temporariamente em `dist/playlist-demo.csv`; download local retornou HTTP 200 com tipo text/csv. Nenhum CSV pessoal foi disponibilizado. Para reproduzir no PowerShell, após o build use `Copy-Item examples/playlist-demo.csv dist/playlist-demo.csv`, baixe `http://IP-DO-PC:5184/playlist-demo.csv` no celular e selecione o arquivo em Importar playlist. Um novo `npm run build` remove essa cópia e qualquer ensaio; gere um build limpo antes de eventual distribuição autorizada.
 
@@ -197,4 +198,4 @@ Validação no navegador próprio do Codex:
 - [x] Cadastro incompleto exibiu erro junto ao formulário, identificando campo inválido. Nenhum erro/aviso de console capturado ao fim do teste.
 - [x] Reimportação do CSV pessoal após as mudanças adicionou 0 faixas e manteve o total 39.
 
-Captura do importador no Network e medição controlada estão registradas acima. Leitor de tela completo, celular físico e tempo humano até tocar continuam pendentes; as verificações acima não substituem esses testes.
+Captura do importador no Network e medição controlada estão registradas acima. Leitor de tela completo e tempo humano até tocar continuam pendentes; as verificações acima não substituem esses testes.
