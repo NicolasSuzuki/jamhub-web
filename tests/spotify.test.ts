@@ -75,3 +75,26 @@ test('Spotify preview separates readable tracks from local, unavailable and epis
     processed: 4, valid: 1, skipped: 3,
   });
 });
+
+test('Spotify disconnect cancels an in-flight token refresh before another API call', async t => {
+  let observeRefresh: (signal: AbortSignal) => void = () => {};
+  const refreshStarted = new Promise<AbortSignal>(resolve => { observeRefresh = resolve; });
+  const mockedFetch = t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
+    assert.equal(new URL(url).pathname, '/api/token');
+    const signal = options.signal;
+    assert.ok(signal);
+    observeRefresh(signal);
+    return new Promise<Response>((_resolve, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason), {once: true});
+    });
+  });
+  const reader = new SpotifyReader('client', {accessToken: 'initial', refreshToken: 'refresh', expiresAt: now - 1});
+  const read = reader.playlists(new AbortController().signal);
+  const rejection = assert.rejects(read, /Sessão encerrada/);
+  const signal = await refreshStarted;
+  reader.disconnect();
+  await rejection;
+  assert.equal(signal.aborted, true);
+  assert.equal(reader.connected, false);
+  assert.equal(mockedFetch.mock.callCount(), 1);
+});

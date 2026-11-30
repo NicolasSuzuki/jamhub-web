@@ -49,24 +49,26 @@ export function validateSpotifyReturn(raw: string | null, params: URLSearchParam
   return {code, verifier: pending.verifier};
 }
 
-async function requestToken(body: URLSearchParams, previousRefresh?: string): Promise<Session> {
-  const response = await fetch(`${accounts}/api/token`, {method: 'POST', body, cache: 'no-store'});
+async function requestToken(body: URLSearchParams, signal: AbortSignal, previousRefresh?: string): Promise<Session> {
+  const response = await fetch(`${accounts}/api/token`, {method: 'POST', body, cache: 'no-store', redirect: 'error', signal});
+  signal.throwIfAborted();
   if (!response.ok) throw new Error('Não foi possível iniciar ou renovar a sessão. Conecte sua conta novamente.');
   const {access_token, refresh_token, expires_in} = await response.json();
+  signal.throwIfAborted();
   const refreshToken = refresh_token || previousRefresh;
   if (typeof access_token !== 'string' || !access_token || typeof refreshToken !== 'string' || !refreshToken ||
       !Number.isFinite(expires_in) || expires_in <= 0) throw new Error('O Spotify retornou uma sessão inválida.');
   return {accessToken: access_token, refreshToken, expiresAt: Date.now() + expires_in * 1000};
 }
 
-export async function finishSpotify(clientId: string, params: URLSearchParams) {
+export async function finishSpotify(clientId: string, params: URLSearchParams, signal: AbortSignal) {
   const redirectUri = spotifyRedirect(location.origin);
   const pending = sessionStorage.getItem(pendingKey);
   sessionStorage.removeItem(pendingKey);
   const {code, verifier} = validateSpotifyReturn(pending, params, redirectUri, Date.now());
   const session = await requestToken(new URLSearchParams({
     grant_type: 'authorization_code', client_id: clientId, code, code_verifier: verifier, redirect_uri: redirectUri,
-  }));
+  }), signal);
   return new SpotifyReader(clientId, session);
 }
 
@@ -90,6 +92,7 @@ export function spotifyPlaylistId(raw: string) {
 
 export class SpotifyReader {
   private retryAt = 0;
+  private readonly sessionEnd = new AbortController();
   private clientId: string;
   private session: Session | undefined;
 
@@ -98,20 +101,23 @@ export class SpotifyReader {
     this.session = session;
   }
 
-  disconnect() { this.session = undefined; }
+  disconnect() {
+    this.session = undefined;
+    this.sessionEnd.abort(new Error('Sessão encerrada. Conecte sua conta novamente.'));
+  }
 
   get connected() { return this.session !== undefined; }
 
-  private async renew(session: Session) {
+  private async renew(session: Session, signal: AbortSignal) {
     try {
       const updated = await requestToken(new URLSearchParams({
         grant_type: 'refresh_token', client_id: this.clientId, refresh_token: session.refreshToken,
-      }), session.refreshToken);
+      }), signal, session.refreshToken);
       if (!this.session) throw new Error('Sessão desconectada.');
       this.session = updated;
       return updated;
     } catch (error) {
-      this.disconnect();
+      if (!signal.aborted) this.disconnect();
       throw error;
     }
   }
@@ -122,9 +128,11 @@ export class SpotifyReader {
     const send = (session: Session) => fetch(url, {
       headers: {Authorization: `Bearer ${session.accessToken}`}, cache: 'no-store', redirect: 'error', signal,
     });
-    const active = this.session.expiresAt <= Date.now() + 30_000 ? await this.renew(this.session) : this.session;
+    const active = this.session.expiresAt <= Date.now() + 30_000 ? await this.renew(this.session, signal) : this.session;
     let response = await send(active);
-    if (response.status === 401) response = await send(await this.renew(active));
+    signal.throwIfAborted();
+    if (response.status === 401) response = await send(await this.renew(active, signal));
+    signal.throwIfAborted();
     if (response.status === 401) {
       this.disconnect();
       throw new Error('Sessão encerrada. Conecte sua conta novamente.');
@@ -142,7 +150,8 @@ export class SpotifyReader {
     return response.json();
   }
 
-  private async readPages<T>(path: string, collect: (items: T[]) => void, signal: AbortSignal) {
+  private async readPages<T>(path: string, collect: (items: T[]) => void, callerSignal: AbortSignal) {
+    const signal = AbortSignal.any([callerSignal, this.sessionEnd.signal]);
     let next: string | null = `${path}?limit=50`;
     const visited = new Set<string>();
     while (next) {

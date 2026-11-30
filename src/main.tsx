@@ -11,7 +11,9 @@ const pilot = callback || location.pathname === '/spotify';
 const clientId = import.meta.env.VITE_SPOTIFY_CLIENT_ID?.trim() ?? '';
 const params = new URLSearchParams(location.search);
 if (callback) history.replaceState(null, '', '/spotify');
-const connection = callback && clientId ? finishSpotify(clientId, params) : undefined;
+const callbackRequest = callback && clientId ? new AbortController() : undefined;
+if (callbackRequest) window.addEventListener('pagehide', () => callbackRequest.abort(), {once: true});
+const connection = callbackRequest ? finishSpotify(clientId, params, callbackRequest.signal) : undefined;
 // Attach a rejection handler before React mounts. The pilot displays the original outcome.
 void connection?.catch(() => undefined);
 

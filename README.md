@@ -63,8 +63,8 @@ O arquivo é processado no navegador. O limite é de 20 MB e a gravação depend
 - Jornada de busca e favoritos: filtros combinados e contador de resultados no topo, preservados ao trocar de aba; Minha cifra abre direto pela linha da biblioteca; seleção e sugestão levam foco ao painel; formulários aceitam Enter e mostram avisos próximos aos campos.
 - Sprint 2: backup validado em laboratório e em produção com dados de teste. O usuário confirmou exportação e restauração do backup real. A conferência de totais, favoritos e progresso após reabrir no Android segue pendente. [Evidências](docs/sprint-2-plan.md).
 - Sprint 3: revisão, sugestões por grupo e Modo roda publicados. O Product Owner informou que o fluxo pareceu funcionar no Android e pediu para avançar. [Roteiro](docs/sprint-3.md#aceite-no-android).
-- Sprint 4: manifesto e ícones preparados localmente. Publicação e aceite de instalação no Android pendentes. [Instalação na tela inicial](docs/pwa.md).
-- Sprint 5: o Product Owner validou a leitura e a paginação no piloto local. A segunda consulta retornou 101 itens, todos com metadados, e zero ignorados. Aceite em Android/PWA pendente. CSV continua disponível. [Sprint 5](docs/sprint-5.md).
+- Sprint 4: PWA publicado com retorno geral positivo do Product Owner no Android. [Instalação na tela inicial](docs/pwa.md).
+- Sprint 5: piloto Spotify publicado. O Product Owner aprovou o fluxo no Android em retorno geral. No piloto local, a segunda consulta leu 101 itens com metadados e zero ignorados. A importação permanente segue em avaliação. [Sprint 5](docs/sprint-5.md).
 
 ## Documentação
 

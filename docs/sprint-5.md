@@ -29,13 +29,29 @@ Em 30/11/2026, o Product Owner confirmou o Premium ativo e concluiu duas leitura
 3. Teste voltar, cancelar, reconectar e desconectar. Confira que os resultados são eliminados ao sair e que CSV, favoritos, grupos, domínio, prática e backup continuam acessíveis.
 4. Com publicação autorizada no domínio final, repita o fluxo no Chrome Android e no PWA instalado. Verifique se o retorno conclui no mesmo contexto em que a conexão começou. Se o Android abrir o callback em outra aba, a verificação da transação deve rejeitar a troca. Registre o comportamento para decidir ajuste e reteste.
 
-**Avançar para importação definitiva** após confirmar a autorização e o retorno no Chrome Android e no PWA instalado, além de definir atribuição, retenção, desconexão e efeito no backup. O CSV segue disponível.
+O piloto foi publicado em 30/11/2026 no commit `1812b17`. O navegador do Codex confirmou a abertura de `/spotify` e a rejeição de um callback sintético inválido. O Product Owner informou que o teste no Android deu certo e pediu para avançar, sem detalhar separadamente o comportamento no Chrome e na janela instalada. [Publicação](https://github.com/NicolasSuzuki/jamhub-web/actions/runs/46489887938)
+
+## Decisão pendente para gravar no repertório
+
+O modelo atual combina músicas pela identidade normalizada e agrupa origens pelo nome da playlist. Gravar o retorno do Spotify diretamente com `mergeSongs` misturaria metadados da API e dados do usuário sem permitir distinguir sua origem ao desconectar ou exportar. A possibilidade de transferir metadados de playlists a pedido do usuário deve ser avaliada junto das regras de retenção, cache e exclusão. [Termos do Spotify, seções IV e V](https://developer.spotify.com/terms) · [Política do Spotify, seção III](https://developer.spotify.com/policy)
+
+Critérios para liberar a implementação:
+
+- Confirmar se o fluxo de transferência proposto permite manter os metadados no repertório após desconexão, por quanto tempo e com que comportamento no backup. Até essa confirmação, os dados da API ficam na sessão de leitura.
+- Se houver persistência permitida, registrar a procedência por vínculo com a playlist. Uma reimportação deve manter favorito, grupos, domínio e prática existentes. Uma playlist via CSV e outra via API com o mesmo nome não podem ser tratadas como a mesma origem.
+- Na desconexão, limpar sessão e dados cuja remoção seja exigida. Preservar faixas já cadastradas manualmente ou por CSV e o progresso correspondente. Para faixas que só existem via API, definir com o PO o que a interface fará com o progresso antes de remover o vínculo.
+- Validar biblioteca mista, reimportação, desconexão, falha na última página e restauração de backup v1. Qualquer novo formato deve restaurar backups anteriores. Tokens e metadados restritos ficam fora do backup. Definir a atribuição oficial antes de exibir nomes ou capas recebidos da API.
 
 ## Próxima rodada de aceite no Android
 
 1. Confira a posição da roda ao retornar de uma cifra, registre uma prática e verifique a data após reabrir. [Roteiro da Sprint 3](sprint-3.md#aceite-no-android)
 2. Após a publicação autorizada, instale pelo Chrome que já contém a biblioteca. Abra pelo ícone e confira total, favorito e progresso. [Roteiro da Sprint 4](pwa.md)
 3. No Chrome e depois no PWA, conecte o Spotify, consulte uma playlist e desconecte. Registre onde o callback abriu e se ele concluiu em `/spotify`. Confirme que os totais da consulta somem ao desconectar e que os dados do repertório permanecem.
+
+## Encerramento da sessão · ajuste local
+
+- Desconectar cancela leituras e renovação de token em andamento. Ao sair da tela, o piloto limpa a sessão e os resultados. A volta pelo histórico também inicia desconectada se o navegador reutilizar a página anterior. A transação temporária de autorização continua disponível para o callback do Spotify.
+- A regressão automatizada cancela uma renovação em andamento e verifica que nenhuma chamada seguinte à Web API ocorre. A suíte local passou com 42 testes, typecheck e build. O fluxo de sair e voltar no app Android instalado deve ser revalidado após publicar o ajuste.
 
 ## Verificação local em 30/11/2026
 

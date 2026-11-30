@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import {spotifyPlaylistId, startSpotify, type SpotifyReader} from './spotify';
 
 type Result = Awaited<ReturnType<SpotifyReader['playlistPreview']>>;
@@ -16,19 +16,26 @@ export default function SpotifyPilot({clientId, connection}: {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(Boolean(connection));
   const request = useRef<AbortController>(null);
+  const activeReader = useRef<SpotifyReader | undefined>(undefined);
+  const leftPage = useRef(false);
 
   useEffect(() => {
     if (!connection) return;
     let ignore = false;
     void connection.then(value => {
       if (ignore) return;
+      if (leftPage.current) {
+        value.disconnect();
+        return;
+      }
+      activeReader.current = value;
       setReader(value);
       setNotice('Spotify conectado. Liste suas playlists para consultar uma delas.');
     }, failure => {
-      if (ignore) return;
+      if (ignore || leftPage.current) return;
       setError(message(failure));
       setNotice('');
-    }).finally(() => { if (!ignore) setBusy(false); });
+    }).finally(() => { if (!ignore && !leftPage.current) setBusy(false); });
     return () => { ignore = true; };
   }, [connection]);
 
@@ -66,10 +73,11 @@ export default function SpotifyPilot({clientId, connection}: {
     }
   }
 
-  function disconnect() {
+  const disconnect = useCallback(() => {
     request.current?.abort();
     request.current = null;
-    reader?.disconnect();
+    activeReader.current?.disconnect();
+    activeReader.current = undefined;
     setReader(undefined);
     setPlaylists(undefined);
     setSelected('');
@@ -77,7 +85,24 @@ export default function SpotifyPilot({clientId, connection}: {
     setError('');
     setNotice('Spotify desconectado.');
     setBusy(false);
-  }
+  }, []);
+
+  useEffect(() => {
+    const leave = () => {
+      leftPage.current = true;
+      disconnect();
+    };
+    // A restored history entry can reuse this document instead of remounting React.
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) disconnect();
+    };
+    window.addEventListener('pagehide', leave);
+    window.addEventListener('pageshow', restore);
+    return () => {
+      window.removeEventListener('pagehide', leave);
+      window.removeEventListener('pageshow', restore);
+    };
+  }, [disconnect]);
 
   return <main className="spotify-pilot">
     <a className="spotify-action" href="/">Voltar ao JamHub · Importar CSV</a>
