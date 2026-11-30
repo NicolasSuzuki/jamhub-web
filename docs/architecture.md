@@ -1,0 +1,39 @@
+# Arquitetura e decisões
+
+## Inicial
+```text
+CSV local --> parser --> merge/dedup --> localStorage
+                              |              |
+                              +---- UI React + filtros e recomendação
+                                        |
+                                        +-- links externos HTTPS
+```
+- src/domain.ts: modelos, importador CSV, dedup, busca, validação de links e recomendação.
+- src/storage.ts: validação de dados locais e persistência.
+- src/App.tsx: interface e orquestração.
+- src/style.css: responsividade, tema próprio.
+- tests/domain.test.ts: testes de domínio sem dependências externas.
+- tests/storage.test.ts: persistência v1, recuperação e falhas de armazenamento com armazenamento simulado.
+- tests/dev-server.test.ts: política real do Vite para bloquear playlists privadas e segredos, mantendo app/demo acessíveis; usa apenas as dependências já instaladas.
+- tests/browser-harness.html e tests/browser-harness.tsx: App real com controles de falha e leitura atrasada, restritos à origem sintética `http://127.0.0.1:5180`; não fazem parte da entrada de produção.
+
+A importação mescla o CSV com a biblioteca mais recente após terminar a leitura assíncrona, preservando alterações feitas durante a leitura. A chave `jamhub:v1:songs` e o formato persistido foram mantidos; não houve migração.
+
+`server.fs.deny` em vite.config.ts preserva os quatro padrões padrão da versão instalada e acrescenta `**/private-playlists/**`. O `.gitignore` protege o versionamento; essa regra adicional impede servir os CSVs pessoais pelo servidor de desenvolvimento. Arquivos pessoais não devem ir para `public/`, que é copiada para o build.
+
+## Decisões (propostas técnicas)
+ADR-001: Vite SPA, sem backend para reduzir custo e complexidade. Uma instância por origem/navegador. Node 22.12+ para compatibilidade. React e TypeScript porque stack conhecida.
+ADR-002: CSV como fonte inicial das playlists. Spotify Web API em development mode exige Premium do proprietário; integração direta futura somente se não elevar custo e após validar endpoints e políticas. Para OAuth em SPA, avaliar Authorization Code com PKCE e armazenamento de tokens; não inserir client secret em frontend.
+ADR-003: links externos e favoritos, sem iframe/scraping. Termos do Cifra Club restringem extração e enquadramento; não prometer visualização interna. Uma busca gera links parametrizados, não resultados verificados. Para reduzir troca de abas, futuro estudo de extensão do navegador, sem extrair/reproduzir conteúdo e respeitando termos.
+ADR-004: busca agregada real só após validar fornecedor de pesquisa, condições de créditos e teto de custo. Brave tem créditos condicionais e cadastro de pagamento; não é requisito. Caso adicionada, função de servidor guarda chave, valida domínios e limita consumo. R$ 0 é meta rígida: não habilitar cobrança automaticamente.
+ADR-005: localStorage suficiente para prova de conceito. Backup/exportação antes de uso contínuo; IndexedDB apenas quando volume ou necessidades justificarem. Dados separados por origem; não há sync.
+
+## Referências oficiais consultadas em 30/11/2026
+- Vite: https://vite.dev/guide/
+- Spotify: https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide
+- Spotify: https://developer.spotify.com/documentation/web-api/concepts/quota-modes
+- Cifra Club: https://www.cifraclub.com.br/aviso-legal.html
+- Brave: https://brave.com/search/api/
+
+## Riscos
+Links externos podem não retornar cifra; anúncios, login, paywall ou redirecionamentos podem ocorrer. Dificuldade/afinação não são dedutíveis com segurança dos metadados da playlist. Dedup por título/artista não identifica todas as versões de uma gravação. Armazenamento local pode ser apagado. Não usar scraping para contornar limitações.

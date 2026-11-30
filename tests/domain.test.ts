@@ -1,0 +1,75 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {importCsv,parseCsv,mergeSongs,newSong,safeFavorite,links,suggest,matches} from '../src/domain.ts';
+test('CSV Spotify, BOM, aspas e duplicatas',()=>{const r=importCsv('\uFEFFTrack Name,Artist Name(s)\r\n"Olá, Mundo",Artista\r\n"Ola, Mundo",ARTISTA\r\n,Ausente','P');assert.equal(r.songs.length,1);assert.equal(r.skipped,1);assert.equal(r.songs[0].title,'Olá, Mundo');});
+test('CSV ponto e vírgula, aspas escapadas e nova linha',()=>{assert.deepEqual(parseCsv('Título;Artista\n"A ""B""\nC";D'),[['Título','Artista'],['A "B"\nC','D']]);});
+test('CSV inválido sinaliza erro',()=>{assert.throws(()=>importCsv('x,y\n1,2','P'));assert.throws(()=>parseCsv('"abc'));});
+test('reimportação preserva progresso e agrega origem',()=>{const a={...newSong('A','B','P1'),status:'Dominada' as const,groups:['Emo e Rock' as const]};const [s]=mergeSongs([a],[newSong('a','b','P2')]);assert.equal(s.status,'Dominada');assert.deepEqual(s.playlists,['P1','P2']);assert.deepEqual(s.groups,['Emo e Rock']);});
+test('links são codificados e favoritos usam hosts permitidos',()=>{assert.match(links('A & B','C').cifra,/A%20%26%20B/);assert.ok(safeFavorite('https://www.cifraclub.com.br/a/b/'));assert.equal(safeFavorite('https://cifraclub.com.br.evil.com/a'),undefined);assert.equal(safeFavorite('javascript:alert(1)'),undefined);});
+test('recomendações respeitam grupo, modo e evitam repetição',()=>{const a={...newSong('A','B','P'),groups:['Emo e Rock' as const],status:'Dominada' as const};const b={...newSong('C','D','P'),groups:['Emo e Rock' as const]};assert.equal(suggest([a,b],'Emo e Rock','any',a.id,()=>0)?.id,b.id);assert.equal(suggest([a,b],'Emo e Rock','discover')?.id,b.id);assert.equal(suggest([a,b],'Internacional','any'),undefined);assert.equal(suggest([a,b],'Todos','review')?.id,a.id);});
+test('busca ignora acentos',()=>{assert.ok(matches(newSong('Coração','B','P'),'coracao'));});
+
+test('CSV demo contém nove faixas, incluindo artistas múltiplos',()=>{
+ const {songs,skipped}=importCsv(readFileSync(new URL('../examples/playlist-demo.csv',import.meta.url),'utf8'),'Demo');
+ assert.equal(songs.length,9);assert.equal(skipped,0);
+ assert.equal(songs.find(s=>s.title==='11 Minutes')?.artist,'YUNGBLUD;Halsey');
+});
+
+test('CSV com cabeçalhos entre aspas, vazio e linhas incompletas',()=>{
+ const result=importCsv('"Título";"Artista"\r\n"Coração";"João"\r\n;Sem título\r\nSem artista;','P');
+ assert.equal(result.songs.length,1);assert.equal(result.skipped,2);
+ assert.throws(()=>importCsv('','P'),/vazio/);
+ assert.throws(()=>importCsv('Título,Artista\n"sem fechamento,A','P'),/aspas/);
+});
+
+test('reimportação normalizada mantém todo o progresso e origens sem duplicação',()=>{
+ const original={...newSong(' Coração  Azul ','João','P1'),status:'Dominada' as const,groups:['Emo e Rock' as const,'Clássicos e MPB' as const],favoriteUrl:'https://tabs.ultimate-guitar.com/tab/example',lastPlayed:'2026-11-30T12:00:00.000Z'};
+ const incoming=importCsv('title,artist\ncoracao azul,JOAO','P2').songs;
+ const result=mergeSongs(mergeSongs([original],incoming),incoming);
+ assert.deepEqual(result,[{...original,playlists:['P1','P2']}]);
+ assert.deepEqual(original.playlists,['P1']);
+ assert.equal(mergeSongs(result,[newSong('Coração Azul (Acústico)','João','P2')]).length,2);
+});
+
+test('busca normaliza título, artista e playlist',()=>{
+ const s=newSong('Coração Azul','João & Maria','Minhas Clássicas');
+ for(const query of [' CORACAO  AZUL ','joao & maria','classicas',''])assert.ok(matches(s,query));
+ assert.equal(matches(s,'inexistente'),false);
+});
+
+test('atalhos preservam termos completos e domínio da fonte',()=>{
+ const sources=links('A & B / C?','João; Maria');
+ for(const [source,domain] of [['cifra','cifraclub.com.br'],['ultimate','ultimate-guitar.com']] as const){
+  const url=new URL(sources[source]);
+  assert.equal(url.origin,'https://www.google.com');
+  assert.equal(url.searchParams.get('q'),`site:${domain} A & B / C? João; Maria`);
+ }
+});
+
+test('favoritos rejeitam protocolos, credenciais, portas e hosts enganosos',()=>{
+ for(const value of ['http://www.cifraclub.com.br/a','https://evil.com/ultimate-guitar.com','https://ultimate-guitar.com.evil.com/a','https://user:pass@cifraclub.com.br/a','https://cifraclub.com.br:8080/a','data:text/html,a','/relativo',''])assert.equal(safeFavorite(value),undefined);
+ assert.equal(safeFavorite(' https://tabs.ultimate-guitar.com/tab/example '),'https://tabs.ultimate-guitar.com/tab/example');
+});
+
+test('revisão prioriza nunca tocadas, depois a data mais antiga, sem mutar entrada',()=>{
+ const recent={...newSong('Recente','A','P'),status:'Dominada' as const,lastPlayed:'2026-11-30T12:00:00.000Z'};
+ const old={...newSong('Antiga','A','P'),status:'Aprendendo' as const,lastPlayed:'2026-10-01T12:00:00.000Z'};
+ const never={...newSong('Nunca','A','P'),status:'Aprendendo' as const};
+ const wanted=newSong('Quero','A','P');const songs=[recent,old,never,wanted];
+ assert.equal(suggest(songs,'Todos','review')?.id,never.id);
+ assert.equal(suggest(songs,'Todos','review',never.id)?.id,old.id);
+ assert.equal(suggest([recent,old],'Todos','review')?.id,old.id);
+ assert.equal(suggest([recent],'Todos','review',recent.id)?.id,recent.id);
+ assert.equal(suggest([wanted],'Todos','review'),undefined);
+ assert.deepEqual(songs,[recent,old,never,wanted]);
+});
+
+test('sugestões cobrem todos os grupos e biblioteca vazia',()=>{
+ for(const group of ['Clássicos e MPB','Emo e Rock','Internacional'] as const){
+  const s={...newSong(group,'A','P'),groups:[group]};
+  assert.equal(suggest([s],'Todos','discover',undefined,()=>0)?.id,s.id);
+  assert.equal(suggest([s],group,'any',s.id,()=>0)?.id,s.id);
+ }
+ assert.equal(suggest([],'Todos','any'),undefined);
+});

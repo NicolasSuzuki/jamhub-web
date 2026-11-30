@@ -1,0 +1,5 @@
+import { GROUPS, STATUSES, safeFavorite, songKey, type Song } from './domain.ts';
+const KEY='jamhub:v1:songs';
+function validSong(x:unknown):x is Song {if(!x||typeof x!=='object')return false;const s=x as Song;return typeof s.title==='string'&&typeof s.artist==='string'&&s.id===songKey(s.title,s.artist)&&Array.isArray(s.playlists)&&s.playlists.every(v=>typeof v==='string')&&Array.isArray(s.groups)&&s.groups.every(g=>GROUPS.includes(g))&&STATUSES.includes(s.status)&&(s.lastPlayed===null||typeof s.lastPlayed==='string')&&(s.favoriteUrl===undefined||!!safeFavorite(s.favoriteUrl));}
+export function loadSongs():{songs:Song[];error:string}{try{const raw=localStorage.getItem(KEY);if(!raw)return {songs:[],error:''};const data:unknown=JSON.parse(raw);if(!Array.isArray(data)||!data.every(validSong))throw Error();return {songs:data,error:''};}catch{return {songs:[],error:'Não foi possível ler a biblioteca local. Faça um backup dos dados do navegador antes de alterar a biblioteca.'};}}
+export function saveSongs(songs:Song[]){localStorage.setItem(KEY,JSON.stringify(songs));}

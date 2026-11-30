@@ -1,0 +1,65 @@
+# JamHub (nome provisório)
+
+Web app pessoal para descobrir o que tocar no violão usando suas playlists e acessar fontes externas de cifras sem repetir a digitação. Sprint 0 — prova de conceito, não MVP final.
+
+## Pré-requisitos e execução
+
+- Node.js 22.12+ (recomendado Node 22 LTS), npm e Git.
+- Nenhuma API, conta de desenvolvedor, cartão, servidor ou variável de ambiente exigidos.
+
+```bash
+npm install
+npm run dev
+```
+
+Abra http://localhost:5173. No celular, conectado à mesma rede Wi-Fi, use o endereço Network exibido pelo Vite. Não exponha o servidor de desenvolvimento à internet. No Windows, talvez seja necessário permitir acesso na rede privada no firewall.
+
+```bash
+npm test         # domínio, armazenamento e proteção do servidor; requer npm install
+npm run typecheck
+npm run build
+npm run preview
+```
+
+## Primeiro teste
+
+1. Importe `examples/playlist-demo.csv` ou um CSV de uma playlist sua. O arquivo de exemplo é curado e não representa seus dados reais.
+2. Selecione uma faixa, defina seu nível, marque um ou mais grupos e abra uma fonte externa.
+3. Copie a URL da versão preferida da cifra e salve em Minha cifra. Depois, abra diretamente por esse atalho.
+4. Use Sugerir música, Quero aprender ou Quero revisar. As sugestões usam somente as músicas cadastradas e grupos classificados manualmente.
+5. Recarregue a página; confirme a persistência. Reimporte o mesmo CSV e confira que o progresso não foi perdido.
+
+## CSV
+
+Cabeçalhos aceitos incluem `Track Name,Artist Name(s)`, `title,artist`, `Título;Artista`. BOM, vírgula/ponto e vírgula, aspas e quebras de linha entre aspas são aceitos. Cada arquivo vira uma playlist, com nome opcional digitado no app. Apenas título, artista e nome da playlist são retidos. Arquivos acima de 5 MB são recusados. Deduplicação por título e artista normalizados; remixes e grafias divergentes podem continuar como registros separados. A importação não é sincronização com Spotify. Não adicione CSVs pessoais ao Git.
+
+## Arquitetura
+
+React + TypeScript + Vite, CSS puro, localStorage, funções de domínio puras. Sem backend, login, banco remoto ou IA. O app abre buscas externas com termos já preenchidos; não lista cifras encontradas, não verifica se uma versão existe e não incorpora conteúdo de terceiros. URLs favoritas só aceitam HTTPS em hosts do Cifra Club ou Ultimate Guitar.
+
+## Deploy opcional
+
+`npm run build` gera `dist/` para hospedagem estática. Pode usar um plano gratuito compatível com projetos pessoais (verificar condições vigentes). Nenhum deploy foi efetuado. Os dados ficam associados à origem do navegador; localhost, IP da rede e URL de produção terão bibliotecas distintas. Limpar dados do navegador pode apagar o repertório. Exportação/backup está no backlog e deve ser implementada antes de depender do app como biblioteca principal.
+
+## Status e limitações
+
+- Validação em 30/11/2026: `npm install` concluído, `package-lock.json` gerado, 20 testes passaram (domínio, armazenamento e bloqueio de arquivos privados no servidor), `npm run typecheck` e `npm run build` sem erros. Node 22.17.0, npm 10.9.2; instalação reportou zero vulnerabilidades.
+- Navegador próprio do Codex: CSV demo com 9 faixas, reimportação sem duplicação/perda de progresso, busca sem acentos, grupos, sugestões, revisão após prática, favoritos e erros de CSV/tamanho validados. Overflow mobile corrigido; sem overflow nas larguras de 320, 390, 700, 701 e 1440 px.
+- Testadas 20 buscas externas (5 músicas nacionais e 5 internacionais, duas fontes por música). Quatro cifras abertas pelos resultados e uma pelo favorito. Várias buscas não exibiram resultado da fonte esperada na primeira página; isso não prova ausência de cifra. Detalhes em [testes](docs/testing.md).
+- CSV pessoal obtido da playlist fornecida via conexão do Spotify no Codex e validado localmente: 30 músicas, 0 linhas descartadas, 29 novas e 1 já existente; biblioteca ficou com 39 faixas. Reimportação após recarga não duplicou músicas nem perdeu progresso. Arquivo em `private-playlists/`, ignorado pelo Git. Não foi adicionada integração Spotify ao app.
+- O servidor de desenvolvimento também bloqueia `private-playlists/`: acesso HTTP ao CSV retorna 403, inclusive por `/@fs/` e `?raw`. A importação pelo seletor local continua funcionando. Mantenha arquivos pessoais nessa pasta, fora de `public/`.
+- Validações complementares no navegador do Codex: quota excedida, leitura bloqueada, dados corrompidos e alterações durante leitura atrasada de CSV preservaram os dados. A importação/reimportação sintética registrou 0 chamadas de fetch/XHR/sendBeacon; isso é instrumentação de teste, não captura completa de rede. Reprodução em [tests/browser-harness.html](tests/browser-harness.html), somente em `http://127.0.0.1:5180`.
+- Sprint 0 com aceite pessoal pendente: celular físico, medir tempo/cliques da jornada real e confirmar redução de atrito. Captura pelo Network do DevTools ainda pendente. Não declarar encerramento antes desses aceites.
+- Git local inicializado em `main`, com `origin` apontando para [NicolasSuzuki/jamhub-web](https://github.com/NicolasSuzuki/jamhub-web). O remoto informado está público e vazio (sem referências), verificado em 30/11/2026. Nenhum repositório remoto foi criado; commit e push dependem de solicitação explícita. Não há histórico anterior para comparação.
+- Busca real agregada, OAuth Spotify, classificação automática de dificuldade/afinação, backup, sincronização e PWA ainda não implementados.
+
+## Documentação
+
+- [Produto](docs/product.md)
+- [Arquitetura e decisões](docs/architecture.md)
+- [Regras](docs/business-rules.md)
+- [Sprint 0 e backlog](docs/sprint-0.md)
+- [Plano de testes](docs/testing.md)
+- [Nomes](docs/naming.md)
+- [Prompt inicial do Codex](docs/codex-start.md)
+- [Instruções permanentes do agente](AGENTS.md)

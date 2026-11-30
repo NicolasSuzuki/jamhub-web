@@ -1,0 +1,35 @@
+export const GROUPS = ['Clássicos e MPB', 'Emo e Rock', 'Internacional'] as const;
+export const STATUSES = ['Quero tocar', 'Aprendendo', 'Dominada'] as const;
+export type Group = typeof GROUPS[number];
+export type Status = typeof STATUSES[number];
+export type Song = { id: string; title: string; artist: string; playlists: string[]; groups: Group[]; status: Status; lastPlayed: string | null; favoriteUrl?: string };
+export type Provider = 'cifra' | 'ultimate' | 'youtube' | 'spotify';
+const normalize = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().trim().replace(/\s+/g,' ');
+export const songKey = (title: string, artist: string) => JSON.stringify([normalize(title), normalize(artist)]);
+export const newSong = (title: string, artist: string, playlist: string): Song => ({ id:songKey(title,artist), title:title.trim(), artist:artist.trim(), playlists:[playlist], groups:[], status:'Quero tocar', lastPlayed:null });
+// RFC 4180-style CSV, also accepts semicolon delimiter and BOM. Quoted newlines are preserved.
+export function parseCsv(text: string): string[][] {
+  text = text.replace(/^\uFEFF/, '');
+  let first = '', quoted = false;
+  for (let i=0;i<text.length;i++) { const c=text[i]; if(c==='"') { if(quoted && text[i+1]==='"') {i++;continue;} quoted=!quoted; } else if(!quoted && (c==='\n'||c==='\r')) break; else if(!quoted) first+=c; }
+  const sep = (first.match(/;/g)?.length??0) > (first.match(/,/g)?.length??0) ? ';' : ',';
+  const rows:string[][]=[]; let row:string[]=[], field='', inQuotes=false;
+  for(let i=0;i<text.length;i++) {const c=text[i]; if(c==='"') {if(inQuotes && text[i+1]==='"'){field+='"';i++;} else if(inQuotes || field==='') inQuotes=!inQuotes; else field+=c;} else if(!inQuotes && c===sep){row.push(field);field='';} else if(!inQuotes && (c==='\n'||c==='\r')){if(c==='\r'&&text[i+1]==='\n')i++;row.push(field);if(row.some(x=>x.trim()))rows.push(row);row=[];field='';} else field+=c;}
+  if(inQuotes) throw new Error('CSV inválido: aspas não fechadas.');
+  row.push(field); if(row.some(x=>x.trim()))rows.push(row);return rows;
+}
+export function importCsv(text:string, playlist:string): {songs:Song[]; skipped:number} {
+  const [header,...rows]=parseCsv(text); if(!header)throw new Error('Arquivo vazio.');
+  const cols=header.map(normalize); const find=(names:string[])=>cols.findIndex(c=>names.includes(c));
+  const ti=find(['track name','track','song','song name','title','name','musica','titulo','nome da faixa','track_name']);
+  const ai=find(['artist name(s)','artist name','artists','artist','artista','artistas','nome do artista','artist_name']);
+  if(ti<0||ai<0)throw new Error('CSV precisa de colunas de música e artista (ex.: Track Name e Artist Name(s)).');
+  let skipped=0;const songs:Song[]=[];
+  for(const row of rows){const title=row[ti]?.trim(),artist=row[ai]?.trim();if(!title||!artist){skipped++;continue;} songs.push(newSong(title,artist,playlist));}
+  return {songs:mergeSongs([],songs),skipped};
+}
+export function mergeSongs(existing:Song[], incoming:Song[]):Song[]{const map=new Map(existing.map(s=>[s.id,s]));for(const s of incoming){const old=map.get(s.id);map.set(s.id,old?{...old,playlists:[...new Set([...old.playlists,...s.playlists])]}:s);}return [...map.values()];}
+export function matches(song:Song, query:string){return normalize(`${song.title} ${song.artist} ${song.playlists.join(' ')}`).includes(normalize(query));}
+export function links(title:string,artist:string):Record<Provider,string>{const q=`${title} ${artist}`.trim();return {cifra:'https://www.google.com/search?q='+encodeURIComponent(`site:cifraclub.com.br ${q}`),ultimate:'https://www.google.com/search?q='+encodeURIComponent(`site:ultimate-guitar.com ${q}`),youtube:'https://www.youtube.com/results?search_query='+encodeURIComponent(`${q} violão karaoke`),spotify:'https://open.spotify.com/search/'+encodeURIComponent(q)};}
+export function safeFavorite(raw:string):string|undefined {try{const url=new URL(raw.trim());const host=url.hostname.toLowerCase();if(url.protocol==='https:'&&!url.username&&!url.password&&!url.port&&['cifraclub.com.br','ultimate-guitar.com'].some(domain=>host===domain||host.endsWith('.'+domain)))return url.href;}catch{}return undefined;}
+export function suggest(songs:Song[], group:Group|'Todos', mode:'discover'|'review'|'any', current?:string, random=Math.random):Song|undefined {let pool=songs.filter(s=>(group==='Todos'||s.groups.includes(group))&&(mode==='any'||(mode==='discover'?s.status!=='Dominada':s.status==='Dominada'||s.status==='Aprendendo')));if(pool.length>1)pool=pool.filter(s=>s.id!==current);if(mode==='review')pool.sort((a,b)=>(a.lastPlayed??'').localeCompare(b.lastPlayed??''));if(!pool.length)return undefined;return mode==='review'?pool[0]:pool[Math.floor(random()*pool.length)];}
