@@ -1,8 +1,20 @@
-import {useEffect, useRef, useState} from 'react';
+import {Fragment, useEffect, useRef, useState} from 'react';
 import {GROUPS, STATUSES, filterSongs, importCsv, mergeSongs, newSong, safeFavorite, sourceLinks, suggest, type Group, type Song, type Status} from './domain';
 import {loadSongs, saveSongs} from './storage';
+import BackupPanel from './BackupPanel';
 
 const labels = {cifra: 'Cifra Club', ultimate: 'Ultimate Guitar', youtube: 'YouTube', spotify: 'Spotify'};
+const chartProviders = ['cifra', 'ultimate'] as const;
+const listeningProviders = ['youtube', 'spotify'] as const;
+const navigation = [
+  {key: 'home', label: 'Início', path: 'M3 10.5 12 3l9 7.5M5 9v11h5v-6h4v6h5V9'},
+  {key: 'search', label: 'Buscar', path: 'M15.6 15.6 21 21M17.5 10.5a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z'},
+  {key: 'library', label: 'Biblioteca', path: 'M4 4h4v16H4zM11 4h4v16h-4zM17.5 5l2.5-1 3 15-2.5 1z'},
+] as const;
+
+function songCount(count: number) {
+  return `${count} ${count === 1 ? 'música' : 'músicas'}`;
+}
 
 export default function App() {
   const [initial] = useState(loadSongs);
@@ -23,13 +35,17 @@ export default function App() {
   const [favoriteError, setFavoriteError] = useState(false);
   const [addError, setAddError] = useState('');
   const [playlist, setPlaylist] = useState('');
+  const [dataToolsOpen, setDataToolsOpen] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const latestSongs = useRef(songs);
   const selectedHeading = useRef<HTMLHeadingElement>(null);
   const active = songs.find(s => s.id === selected);
   const playlists = [...new Set(songs.flatMap(s => s.playlists))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const visible = filterSongs(songs, {query, group, status, playlist: playlistFilter, onlySavedCharts});
-  const hasFilters = Boolean(query.trim() || group !== 'Todos' || status !== 'Todos' || playlistFilter || onlySavedCharts);
+  const advancedFilterCount = Number(Boolean(playlistFilter)) + Number(group !== 'Todos')
+    + Number(status !== 'Todos') + Number(onlySavedCharts);
+  const hasFilters = Boolean(query.trim() || advancedFilterCount);
+  const isEmptyHome = tab === 'home' && songs.length === 0;
 
   useEffect(() => {
     if (!selectionRequest) return;
@@ -139,49 +155,126 @@ export default function App() {
     setOnlySavedCharts(false);
   }
 
+  function restoreBackup(replacement: Song[], reviewed: Song[]) {
+    const current = loadSongs();
+    if (initial.error || current.error) {
+      return 'Não foi possível verificar a biblioteca original. Resolva o erro de armazenamento e recarregue antes de restaurar.';
+    }
+    if (reviewed !== latestSongs.current || JSON.stringify(current.songs) !== JSON.stringify(reviewed)) {
+      return 'A biblioteca mudou desde a revisão. Recarregue o app e selecione o backup novamente.';
+    }
+    if (!commit(replacement)) {
+      return 'Não foi possível gravar o backup. Verifique o armazenamento do navegador.';
+    }
+    setSelected(undefined);
+    setUrl('');
+    setFavoriteFeedback('');
+    setFavoriteError(false);
+    clearFilters();
+    setDataToolsOpen(true);
+    setTab('library');
+  }
+
   const sources = sourceLinks(active?.title ?? title, active?.artist ?? artist);
-  const sourceButtons = <div className="sources">{(Object.keys(labels) as (keyof typeof labels)[]).map(key => {
-    const {href, direct} = sources[key];
-    const action = key === 'cifra' || key === 'ultimate' ? (direct ? 'Abrir ' : 'Buscar no ') : '';
-    return <a key={key} href={href} target="_blank" rel="noopener noreferrer">{action}{labels[key]} ↗</a>;
-  })}</div>;
+  const chartButtons = chartProviders
+    .filter(key => sources[key].href !== active?.favoriteUrl)
+    .map(key => <a key={key} href={sources[key].href} target="_blank" rel="noopener noreferrer">
+      {sources[key].direct ? 'Abrir ' : 'Buscar no '}{labels[key]} ↗
+    </a>);
+  const listeningButtons = listeningProviders.map(key =>
+    <a key={key} href={sources[key].href} target="_blank" rel="noopener noreferrer">{labels[key]} ↗</a>);
+
+  const trackPanel = active && <section className="panel selected">
+    <p className="eyebrow">MÚSICA SELECIONADA</p>
+    <h2 ref={selectedHeading} tabIndex={-1}>{active.title}</h2><p>{active.artist}</p>
+    <div className="sources chart-actions">
+      {active.favoriteUrl && <a className="saved-chart" href={active.favoriteUrl} target="_blank" rel="noopener noreferrer">Minha cifra ↗</a>}
+      {chartButtons}
+    </div>
+    <div className="controls">
+      <label>Domínio <select value={active.status} onChange={e => update({status: e.target.value as Status})}>{STATUSES.map(s => <option key={s}>{s}</option>)}</select></label>
+      <button className="primary" onClick={() => update({lastPlayed: new Date().toISOString()})}>Toquei hoje</button>
+    </div>
+    <div className="groups">{GROUPS.map(g => <label key={g}><input type="checkbox" checked={active.groups.includes(g)} onChange={e => update({groups: e.target.checked ? [...active.groups, g] : active.groups.filter(x => x !== g)})} />{g}</label>)}</div>
+    <details className="disclosure track-extras" key={active.id}>
+      <summary>Ouvir e editar favorito</summary>
+      <div className="sources">{listeningButtons}</div>
+      <form className="controls" onSubmit={e => {e.preventDefault(); saveFavorite();}}>
+        <input aria-label="Link favorito" aria-invalid={favoriteError} aria-describedby={favoriteFeedback ? 'favorite-help favorite-feedback' : 'favorite-help'} inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="Cole o link da cifra favorita" value={url} onChange={e => {setUrl(e.target.value); setFavoriteFeedback(''); setFavoriteError(false);}} />
+        <button type="submit">Salvar link</button>
+      </form>
+      <p id="favorite-help" className="muted">HTTPS do Cifra Club ou Ultimate Guitar. Para remover, apague o endereço e salve.</p>
+      {favoriteFeedback && <p id="favorite-feedback" role="status" className={'form-feedback' + (favoriteError ? ' error' : '')}>{favoriteFeedback}</p>}
+    </details>
+  </section>;
+
+  const results = <section aria-label="Resultados do repertório">
+    <h2>Biblioteca</h2>
+    {visible.length === 0 ? <p className="muted empty">{songs.length ? 'Nenhuma música neste filtro. Ajuste a busca ou use Limpar filtros.' : 'Seu repertório está vazio. Importe um CSV ou cadastre uma música em Buscar.'}</p> :
+      <div className="tracks">{visible.map(s => <Fragment key={s.id}>
+        <div className="track-row">
+          <button className={'track ' + (s.id === selected ? 'chosen' : '')} aria-pressed={s.id === selected} onClick={() => choose(s)}>
+            <span className="art">♫</span><span className="track-text"><strong>{s.title}</strong><small>{s.artist} · {s.playlists.join(', ')}</small></span><span className="tag">{s.status}</span>
+          </button>
+          {s.favoriteUrl && <a className="track-favorite" href={s.favoriteUrl} target="_blank" rel="noopener noreferrer" aria-label={`Abrir Minha cifra de ${s.title} — ${s.artist}`}><span className="favorite-prefix">Minha </span>cifra ↗</a>}
+        </div>
+        {tab === 'library' && s.id === selected && trackPanel}
+      </Fragment>)}</div>}
+  </section>;
 
   return <div className="shell">
     <aside>
       <div className="brand"><span>♫</span> JamHub<small>nome provisório</small></div>
-      <nav aria-label="Navegação principal">{([['home', 'Início'], ['search', 'Buscar'], ['library', 'Biblioteca']] as const).map(([key, label]) =>
-        <button key={key} className={tab === key ? 'nav active' : 'nav'} aria-current={tab === key ? 'page' : undefined} onClick={() => setTab(key)}>{label}</button>
+      <nav aria-label="Navegação principal">{navigation.map(({key, label, path}) =>
+        <button key={key} className={tab === key ? 'nav active' : 'nav'} aria-current={tab === key ? 'page' : undefined} onClick={() => {
+          setTab(key);
+          window.scrollTo(0, 0);
+        }}>
+          <svg className="nav-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={path} /></svg>
+          <span className="nav-label">{label}</span>
+        </button>
       )}</nav>
       <p className="muted aside-note">Dados no dispositivo</p>
     </aside>
     <main>
       <header>
         <div><p className="eyebrow">SEU PRÓXIMO SOM</p><h1>{tab === 'home' ? 'O que vamos tocar hoje?' : tab === 'search' ? 'Busque seu próximo som' : 'Meu repertório'}</h1></div>
-        <span className="pill">{songs.length} músicas</span>
+        <span className="pill">{songCount(songs.length)}</span>
       </header>
       {message && <div role="status" className="message">{message}<button aria-label="Fechar aviso" onClick={() => setMessage('')}>×</button></div>}
-      <section className="library-filters" aria-label="Filtros do repertório">
+      {tab === 'home' && (isEmptyHome ? <section className="hero">
+        <h2>Monte seu repertório</h2><p>Restaure uma biblioteca que você já salvou ou comece com uma playlist.</p>
+        <div className="controls onboarding-actions">
+          <a className="primary-action" href="#repertoire-backup">Restaurar backup</a>
+          <a href="#playlist-import">Importar CSV</a>
+        </div>
+      </section> : <section className="hero">
+        <h2>Violão na mão?</h2>
+        <div className="controls"><button className="primary" onClick={() => recommend('any')}>Sugerir música</button><button onClick={() => recommend('discover')}>Quero aprender</button><button onClick={() => recommend('review')}>Quero revisar</button></div>
+      </section>)}
+      {songs.length > 0 && <section className="library-filters" aria-label="Filtros do repertório">
         <label className="search-label">Buscar no repertório
           <input className="filter-input" aria-label="Filtrar biblioteca" placeholder="Música, artista ou playlist…" value={query} onChange={e => setQuery(e.target.value)} />
         </label>
-        <div className="controls filters">
-          <label>Playlist <select value={playlistFilter} onChange={e => setPlaylistFilter(e.target.value)}>
-            <option value="">Todas as playlists</option>{playlists.map(p => <option key={p} value={p}>{p}</option>)}
-          </select></label>
-          <label>Grupo <select value={group} onChange={e => setGroup(e.target.value as Group | 'Todos')}>
-            <option>Todos</option>{GROUPS.map(g => <option key={g}>{g}</option>)}
-          </select></label>
-          <label>Domínio <select value={status} onChange={e => setStatus(e.target.value as Status | 'Todos')}>
-            <option>Todos</option>{STATUSES.map(s => <option key={s}>{s}</option>)}
-          </select></label>
-          <label><input type="checkbox" checked={onlySavedCharts} onChange={e => setOnlySavedCharts(e.target.checked)} />Só com cifra salva</label>
-          {hasFilters && <button onClick={clearFilters}>Limpar filtros</button>}
+        <details className="disclosure">
+          <summary>Filtros avançados{advancedFilterCount > 0 && <span className="filter-badge">{advancedFilterCount} {advancedFilterCount === 1 ? 'ativo' : 'ativos'}</span>}</summary>
+          <div className="controls filters">
+            <label>Playlist <select value={playlistFilter} onChange={e => setPlaylistFilter(e.target.value)}>
+              <option value="">Todas as playlists</option>{playlists.map(p => <option key={p} value={p}>{p}</option>)}
+            </select></label>
+            <label>Grupo <select value={group} onChange={e => setGroup(e.target.value as Group | 'Todos')}>
+              <option>Todos</option>{GROUPS.map(g => <option key={g}>{g}</option>)}
+            </select></label>
+            <label>Domínio <select value={status} onChange={e => setStatus(e.target.value as Status | 'Todos')}>
+              <option>Todos</option>{STATUSES.map(s => <option key={s}>{s}</option>)}
+            </select></label>
+            <label><input type="checkbox" checked={onlySavedCharts} onChange={e => setOnlySavedCharts(e.target.checked)} />Só com cifra salva</label>
+          </div>
+        </details>
+        <div className="filter-result">
+          <p className="muted filter-count" aria-live="polite">{visible.length} de {songCount(songs.length)} nos filtros{tab === 'home' ? ' · As sugestões usam estes filtros.' : '.'}</p>
+          {hasFilters && <button className="clear-filters" onClick={clearFilters}>Limpar filtros</button>}
         </div>
-        <p className="muted filter-count" aria-live="polite">{visible.length} de {songs.length} músicas nos filtros{tab === 'home' ? ' · As sugestões usam estes filtros.' : '.'}</p>
-      </section>
-      {tab === 'home' && <section className="hero">
-        <h2>Violão na mão?</h2><p>Escolha uma música da sua biblioteca sem perder tempo.</p>
-        <div className="controls"><button className="primary" onClick={() => recommend('any')}>Sugerir música</button><button onClick={() => recommend('discover')}>Quero aprender</button><button onClick={() => recommend('review')}>Quero revisar</button></div>
       </section>}
       {tab === 'search' && <section className="panel">
         <h2>Não está no repertório?</h2>
@@ -192,42 +285,25 @@ export default function App() {
           <button type="submit" className="primary">Salvar música</button>
         </form>
         {addError && <p id="add-error" role="alert" className="form-feedback error">{addError}</p>}
-        {!active && title.trim() && artist.trim() && sourceButtons}
+        {!active && title.trim() && artist.trim() && <div className="sources">{chartButtons}{listeningButtons}</div>}
       </section>}
-      {active && <section className="panel selected">
-        <p className="eyebrow">MÚSICA SELECIONADA</p>
-        <h2 ref={selectedHeading} tabIndex={-1}>{active.title}</h2><p>{active.artist}</p>
-        {active.favoriteUrl && <a className="saved-chart" href={active.favoriteUrl} target="_blank" rel="noopener noreferrer">Minha cifra ↗</a>}
-        {sourceButtons}
-        <form className="controls" onSubmit={e => {e.preventDefault(); saveFavorite();}}>
-          <input aria-label="Link favorito" aria-invalid={favoriteError} aria-describedby={favoriteFeedback ? 'favorite-help favorite-feedback' : 'favorite-help'} inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="Cole o link da cifra favorita" value={url} onChange={e => {setUrl(e.target.value); setFavoriteFeedback(''); setFavoriteError(false);}} />
-          <button type="submit">Salvar link</button>
-        </form>
-        <p id="favorite-help" className="muted">HTTPS do Cifra Club ou Ultimate Guitar. Para remover, apague o endereço e salve.</p>
-        {favoriteFeedback && <p id="favorite-feedback" role="status" className={'form-feedback' + (favoriteError ? ' error' : '')}>{favoriteFeedback}</p>}
-        <div className="controls">
-          <label>Domínio <select value={active.status} onChange={e => update({status: e.target.value as Status})}>{STATUSES.map(s => <option key={s}>{s}</option>)}</select></label>
-          <button className="primary" onClick={() => update({lastPlayed: new Date().toISOString()})}>Toquei hoje</button>
+      {tab === 'library' && results}
+      {(tab !== 'library' || !visible.some(song => song.id === selected)) && trackPanel}
+      {tab !== 'library' && !isEmptyHome && results}
+      <details className={'disclosure data-tools' + (isEmptyHome ? ' onboarding-tools' : '')} open={isEmptyHome || dataToolsOpen}
+        onToggle={event => {if (!isEmptyHome) setDataToolsOpen(event.currentTarget.open);}}>
+        <summary>{tab === 'library' || isEmptyHome ? 'Backup e importação' : 'Importar playlist'}</summary>
+        <div className="data-tools-content">
+          {(tab === 'library' || isEmptyHome) && <BackupPanel songs={songs} onRestore={restoreBackup} />}
+          <section className="panel import" id="playlist-import" tabIndex={-1} aria-labelledby="playlist-import-heading">
+            <h2 id="playlist-import-heading">Importar playlist</h2><p>Selecione um CSV com título e artista. O arquivo não é enviado a servidores.</p>
+            <div className="controls">
+              <input aria-label="Nome da playlist" placeholder="Nome da playlist (opcional)" value={playlist} onChange={e => setPlaylist(e.target.value)} />
+              <input ref={file} aria-label="Arquivo CSV da playlist" type="file" accept=".csv,text/csv" onChange={e => {const f = e.target.files?.[0]; if (f) void handleFile(f);}} />
+            </div>
+          </section>
         </div>
-        <div className="groups">{GROUPS.map(g => <label key={g}><input type="checkbox" checked={active.groups.includes(g)} onChange={e => update({groups: e.target.checked ? [...active.groups, g] : active.groups.filter(x => x !== g)})} />{g}</label>)}</div>
-      </section>}
-      <section aria-label="Resultados do repertório">
-        <h2>Biblioteca</h2>
-        {visible.length === 0 ? <p className="muted empty">{songs.length ? 'Nenhuma música neste filtro. Ajuste a busca ou use Limpar filtros.' : 'Seu repertório está vazio. Importe um CSV ou cadastre uma música em Buscar.'}</p> :
-          <div className="tracks">{visible.map(s => <div className="track-row" key={s.id}>
-            <button className={'track ' + (s.id === selected ? 'chosen' : '')} aria-pressed={s.id === selected} onClick={() => choose(s)}>
-              <span className="art">♫</span><span className="track-text"><strong>{s.title}</strong><small>{s.artist} · {s.playlists.join(', ')}</small></span><span className="tag">{s.status}</span>
-            </button>
-            {s.favoriteUrl && <a className="track-favorite" href={s.favoriteUrl} target="_blank" rel="noopener noreferrer" aria-label={`Abrir Minha cifra de ${s.title} — ${s.artist}`}><span className="favorite-prefix">Minha </span>cifra ↗</a>}
-          </div>)}</div>}
-      </section>
-      <section className="panel import">
-        <h2>Importar playlist</h2><p>Selecione um CSV com título e artista. O arquivo não é enviado a servidores.</p>
-        <div className="controls">
-          <input aria-label="Nome da playlist" placeholder="Nome da playlist (opcional)" value={playlist} onChange={e => setPlaylist(e.target.value)} />
-          <input ref={file} aria-label="Arquivo CSV da playlist" type="file" accept=".csv,text/csv" onChange={e => {const f = e.target.files?.[0]; if (f) void handleFile(f);}} />
-        </div>
-      </section>
+      </details>
       <footer>Projeto pessoal · Cifras hospedadas em suas fontes originais · Não afiliado ao Spotify, Cifra Club ou Ultimate Guitar.</footer>
     </main>
   </div>;

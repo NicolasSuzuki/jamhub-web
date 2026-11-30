@@ -8,3 +8,4 @@ dist/
 .DS_Store
 private-playlists/
 .codex-attachments/
+jamhub-backup-*.json

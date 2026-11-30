@@ -1,0 +1,39 @@
+# Revisão de design e uso do JamHub
+
+Avaliação da versão publicada no navegador do Codex, em desktop e viewport de celular. A sessão usou uma faixa de teste já restaurada. Esta é uma revisão de interface por inspeção, com medidas do navegador. A observação de uso no Android físico segue como parte da migração.
+
+## O que funciona
+
+- Tema escuro consistente, com contraste visual entre a navegação, o cartão de sugestão e a faixa selecionada. O verde dá destaque a ações de prática e descoberta.
+- No celular, a navegação inferior mantém Início, Buscar e Biblioteca ao alcance. Na largura útil inspecionada de 375 px, não houve rolagem horizontal.
+- O texto **Abrir** versus **Buscar** sinaliza se o toque leva à cifra ou a uma pesquisa. **Minha cifra** fica próxima ao título e também aparece na lista.
+- Em Biblioteca, o backup tem ações com nomes claros. Os totais e a confirmação antes de restaurar ajudam a evitar a substituição acidental.
+
+## Melhorias em ordem de prioridade
+
+| Prioridade | Observação | Mudança proposta e como avaliar |
+|---|---|---|
+| Alta | No celular, o cartão de sugestão inicia cerca de 383 px abaixo do topo, depois de quatro controles de filtro e da contagem. | Colocar **Sugerir música** perto do título no Início. Manter a busca por texto acessível e recolher filtros avançados com indicação dos filtros ativos. Conferir que a ação aparece na primeira tela em 320 e 390 px, inclusive com filtros selecionados. |
+| Alta | Em uma biblioteca vazia, o Início ainda exibe filtros e sugestões, enquanto importar exige rolar ou trocar de aba. O domínio novo também começa vazio. | Oferecer **Restaurar backup** e **Importar CSV** logo no estado vazio, com acesso direto aos formulários. Conferir em uma origem vazia e em outra com repertório existente. |
+| Média | **Minha cifra**, fontes de cifra, YouTube, Spotify e o formulário da URL aparecem juntos no cartão. Salvar um favorito pode repetir um destino que já aparece na mesma área. | Dar prioridade ao favorito ou às fontes de cifra. Agrupar escuta e edição do link em ações secundárias, preservando os atalhos e o foco por teclado. |
+| Média | Os atalhos das fontes mediram 39 px de altura no viewport testado. O exemplar com uma faixa mostra “1 músicas”. | Aumentar a área de toque dos atalhos mais usados e acertar a flexão das contagens. Verificar zoom, quebra de texto e foco visível. |
+
+## Ajustes implementados
+
+- **Sugestão e filtros.** A sugestão fica acima dos filtros. A busca por texto continua visível, os filtros avançados mostram quantos estão ativos e Limpar filtros fica fora da área recolhida.
+- **Primeiro acesso.** Biblioteca vazia oferece Restaurar backup e Importar CSV no Início. Os atalhos focam a seção correspondente. Restaurar leva à Biblioteca e mantém a mensagem de sucesso visível.
+- **Cartão da faixa.** Minha cifra e as fontes ficaram no grupo principal. O mesmo link aparece uma só vez no cartão. YouTube, Spotify e o formulário ficam em Ouvir e editar favorito. Os atalhos de cifra têm altura mínima de 44 px e a contagem trata uma única música no singular.
+
+Na prévia local do navegador do Codex, a sugestão ficou visível na primeira tela com um filtro ativo e recolhido nas larguras configuradas de 320 e 390 px. Não houve rolagem horizontal. Foram verificados o foco dos dois atalhos de primeiro acesso, a restauração de teste, a navegação por teclado nos detalhes e o salvamento do favorito com Enter. 32 testes, typecheck e build passaram. O build publicado não foi substituído nesta rodada.
+
+## Revisão complementar da Biblioteca no celular
+
+A captura do Android mostra a versão pública anterior aos três ajustes. A prévia local foi conferida na Biblioteca com uma faixa selecionada e largura útil de 375 px, sem rolagem horizontal. Filtros avançados ficam recolhidos, Minha cifra permanece junto das fontes e o campo de URL fica dentro de Ouvir e editar favorito.
+
+Antes do ajuste seguinte, com uma faixa selecionada, o painel de backup ocupava cerca de 273 px antes da lista, que começava a aproximadamente 923 px do topo.
+
+## Biblioteca e navegação inferior
+
+A lista agora vem logo após os filtros. Ao selecionar uma música na Biblioteca, o cartão abre abaixo da faixa e recebe foco no título. Backup e importação ficam em uma seção recolhível ao fim da jornada. Os atalhos do primeiro acesso levam aos formulários, e a restauração mantém a mensagem de confirmação visível.
+
+No celular, a barra inferior mostra ícones de casa, lupa e biblioteca. Os nomes das ações permanecem acessíveis e a seção atual mantém o destaque. O menu de desktop mantém os textos. No navegador do Codex, foram conferidas as larguras de 320 e 390 px, os botões de 48 px, os nomes na árvore de acessibilidade, o foco ao selecionar com Enter, o CSV demo e a restauração a partir da biblioteca vazia. Os 32 testes, o typecheck e o build passaram. As mudanças estão na prévia local.

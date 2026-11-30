@@ -17,7 +17,34 @@
 .form-feedback{margin-top:8px;color:#a4f4be}
 .form-feedback.error{color:#ffb4b4}
 input[aria-invalid=true]{border-color:#ffb4b4}
+.backup-controls label{flex-wrap:wrap;min-width:0;max-width:100%}
+.backup-controls input[type=file]{min-width:0}
+.backup-review{margin-top:14px;padding:12px;border:1px solid #494949;border-radius:8px}
+.disclosure{border:1px solid #434343;border-radius:9px}
+.disclosure summary{padding:11px 12px;min-height:44px;cursor:pointer;line-height:20px}
+.disclosure[open] summary{border-bottom:1px solid #434343}
+.disclosure > .controls,.disclosure > .sources,.disclosure > p{margin:12px}
+.filter-badge{margin-left:8px;border-radius:99px;background:#24392c;color:#b4f4c7;padding:3px 8px;font-size:12px;white-space:nowrap}
+.filter-result{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.clear-filters{min-height:44px;padding:6px 10px;font-size:13px}
+.track-extras{margin-top:16px}
+.onboarding-actions a{display:inline-flex;align-items:center;min-height:44px;padding:10px 14px;border:1px solid #56836a;border-radius:9px;text-decoration:none;font-weight:700}
+.onboarding-actions a:hover{background:#24392c}
+.onboarding-actions .primary-action{background:var(--green);color:#0b2112;border-color:var(--green)}
+.onboarding-actions .primary-action:hover{background:#5be782}
+.chart-actions a,.hero button{min-height:44px}
+.chart-actions .saved-chart{border-color:var(--green);background:#24392c;color:#b4f4c7}
+#repertoire-backup,#playlist-import{scroll-margin-top:14px}
+.nav-icon{display:none}
+.data-tools-content{display:grid;gap:12px;padding:12px}
+.data-tools.onboarding-tools{border:0}
+.onboarding-tools > summary{display:none}
+.onboarding-tools > .data-tools-content{padding:0}
 @media(max-width:700px){
+  nav{gap:8px}
+  .nav{display:grid;place-items:center;min-height:48px;padding:8px}
+  .nav-icon{display:block}
+  .nav-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .favorite-prefix{display:none}
   .track-row .track{display:grid;grid-template-columns:32px minmax(0,1fr);gap:8px}
   .track-row .tag{grid-column:2;justify-self:start}

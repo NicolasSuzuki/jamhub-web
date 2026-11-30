@@ -4,8 +4,8 @@ export default defineConfig({
   plugins: [react()],
   server: {
     fs: {
-      // Preserve Vite 7 defaults and keep local playlist exports off HTTP.
-      deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/private-playlists/**'],
+      // Preserve Vite defaults and keep local playlists and backups off HTTP.
+      deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/private-playlists/**', '**/jamhub-backup-*.json'],
     },
   },
 });

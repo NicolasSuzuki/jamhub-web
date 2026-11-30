@@ -37,9 +37,17 @@ Cabeçalhos aceitos incluem `Track Name,Artist Name(s)`, `title,artist`, `Títul
 
 React + TypeScript + Vite, CSS puro, localStorage, funções de domínio puras. Sem backend, login, banco remoto ou IA. O app abre diretamente as cifras do catálogo local e usa buscas externas com termos preenchidos para os demais casos; não lista cifras encontradas, não verifica se uma versão existe e não incorpora conteúdo de terceiros. URLs favoritas só aceitam HTTPS em hosts do Cifra Club ou Ultimate Guitar.
 
+## Backup e restauração
+
+1. Na origem que contém o repertório, abra **Biblioteca → Exportar backup** e guarde o JSON baixado. Ele inclui playlists, grupos, domínio, última prática e favoritos.
+2. No navegador ou endereço de destino, abra **Biblioteca → Arquivo de backup** e escolha o JSON. A tela mostra a quantidade de músicas do arquivo e da biblioteca atual.
+3. Se o destino já tiver músicas que você queira preservar, exporte uma cópia dele. Quando estiver pronto para substituir a biblioteca do destino, clique em **Restaurar backup**. Recarregue para conferir os dados.
+
+O arquivo é processado no navegador. O limite é de 20 MB e a gravação depende do espaço disponível no armazenamento do navegador. Guarde o JSON como um arquivo pessoal, fora de `public/` e do Git.
+
 ## Deploy opcional
 
-`npm run build` gera `dist/` para hospedagem estática. Pode usar um plano gratuito compatível com projetos pessoais (verificar condições vigentes). Nenhum deploy foi efetuado. Os dados ficam associados à origem do navegador; localhost, IP da rede e URL de produção terão bibliotecas distintas. Limpar dados do navegador pode apagar o repertório. Exportação/backup está no backlog e deve ser implementada antes de depender do app como biblioteca principal.
+`npm run build` gera `dist/` para hospedagem estática. A versão publicada está em [jamhub-web.pages.dev](https://jamhub-web.pages.dev/) no Cloudflare Pages. Localhost, IP da rede e URL de produção têm bibliotecas distintas. Exporte antes de trocar de endereço ou limpar dados do navegador. [Plano de hospedagem e migração](docs/sprint-2-plan.md).
 
 ## Status e limitações
 
@@ -51,9 +59,10 @@ React + TypeScript + Vite, CSS puro, localStorage, funções de domínio puras. 
 - Validações complementares no navegador do Codex: quota excedida, leitura bloqueada, dados corrompidos e alterações durante leitura atrasada de CSV preservaram os dados. A importação/reimportação sintética registrou 0 chamadas de fetch/XHR/sendBeacon; isso é instrumentação de teste, não captura completa de rede. Reprodução em [tests/browser-harness.html](tests/browser-harness.html), somente em `http://127.0.0.1:5180`.
 - Network do DevTools (Chrome, filtro All, gravação ativa): importação e reimportação do demo sem novas requisições, inclusive após recarga. Ensaio usa o importador do build real, com arquivo demo entregue ao campo por um botão de teste; o seletor nativo não fez parte dessa captura. Reprodução e limites em [testes](docs/testing.md).
 - Medição controlada: uma busca da playlist pessoal chegou à primeira página em 2 cliques e 16,991 s, sem cifra utilizável confirmada; favorito existente abriu a fonte correta em 1 clique e 11,642 s. Tempos incluem a automação e não comprovam a meta de tempo humano. O teste básico em celular físico foi aceito pelo usuário, com nove músicas do demo e a faixa selecionada visíveis. A Sprint 0 foi encerrada a pedido do usuário. A Sprint 1 foi encerrada funcionalmente com sete de oito cenários aprovados no Android. A busca de Doomed no Cifra Club abriu sem cifra útil e foi registrada como LIM-001. A alternativa direta pelo Ultimate Guitar foi aprovada. As métricas de tempo e toques seguem pendentes.
-- Commit inicial `94d7c01` enviado, com autorização do usuário, para `main` em [NicolasSuzuki/jamhub-web](https://github.com/NicolasSuzuki/jamhub-web). CSV pessoal continua excluído do versionamento. Nenhum deploy realizado.
-- Jornada de busca e favoritos: filtros combinados e contador de resultados no topo, preservados ao trocar de aba; Minha cifra abre direto pela linha da biblioteca; seleção e sugestão levam foco ao painel; formulários aceitam Enter e mostram avisos próximos aos campos. Busca agregada e backup continuam fora desta entrega.
-- Busca real agregada, OAuth Spotify, classificação automática de dificuldade/afinação, backup, sincronização e PWA ainda não implementados.
+- Commit inicial `94d7c01` enviado, com autorização do usuário, para `main` em [NicolasSuzuki/jamhub-web](https://github.com/NicolasSuzuki/jamhub-web). O CSV pessoal fica fora do versionamento. A publicação da Sprint 2 usou envio direto do build estático e ocorreu sem push.
+- Jornada de busca e favoritos: filtros combinados e contador de resultados no topo, preservados ao trocar de aba; Minha cifra abre direto pela linha da biblioteca; seleção e sugestão levam foco ao painel; formulários aceitam Enter e mostram avisos próximos aos campos.
+- Sprint 2: exportação e restauração validadas entre dois endereços locais no navegador do Codex. 32 testes passaram e a verificação de tipos e o build concluíram sem erros. Em produção, um backup de teste foi restaurado e persistiu após recarga. A migração do repertório real no Android segue pendente. [Evidências](docs/testing.md#backup-e-restauração--sprint-2).
+- Busca real agregada, OAuth Spotify, classificação automática de dificuldade/afinação, sincronização e PWA ainda não implementados.
 
 ## Documentação
 

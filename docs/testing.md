@@ -205,3 +205,13 @@ Captura do importador no Network e medição controlada estão registradas acima
 - 28 testes passaram. Typecheck e build concluídos sem erros. Os novos casos cobrem abertura nas duas fontes, correspondência normalizada e busca alternativa para outra fonte, artista ou versão.
 - No navegador do Codex, Cedo ou Tarde abriu no Cifra Club e no Ultimate Guitar. Doomed abriu no Ultimate Guitar e acionou a busca preenchida no atalho do Cifra Club. Um favorito existente na biblioteca de teste continuou acessível após recarga.
 - O piloto em Android físico foi aceito pelo Product Owner com sete aprovações em oito cenários. A busca do Cifra Club para Doomed abriu e não apresentou cifra útil. O teste de regressão compara a query decodificada e o destino direto do Ultimate Guitar. A abertura no app nativo e as métricas de tempo e toques não foram informadas. [Piloto e LIM-001](sprint-1.md).
+
+## Backup e restauração — Sprint 2
+
+32 testes passaram. Typecheck e build concluíram sem erros. Os testes do formato portátil cobrem ida e volta com todos os campos, biblioteca vazia, BOM, JSON inválido, formato externo, versão desconhecida, faixa inválida, favorito fora dos hosts permitidos, ID duplicado e descarte de campos fora do formato. Os testes de armazenamento cobrem falha de gravação sem alteração dos dados anteriores. A política do Vite também cobre backups no nome padrão.
+
+No navegador do Codex, dois previews do build em `127.0.0.1:5191` e `127.0.0.1:5192` foram usados com uma faixa de teste. A primeira origem exportou um JSON real. Na segunda, a prévia mostrou uma música no arquivo e zero na biblioteca. Cancelar preservou a biblioteca vazia. Confirmar restaurou a faixa com grupo, domínio, favorito e prática. O arquivo reexportado após recarga foi idêntico byte por byte ao original. Uma edição de domínio feita depois de escolher o arquivo bloqueou a substituição. Uma nova seleção permitiu substituir a biblioteca de teste existente. Em viewport estreito de 320 px, a prévia permaneceu dentro da área útil, sem rolagem horizontal.
+
+Deploy confirmado no painel do Cloudflare Pages e acesso verificado no navegador do Codex em [jamhub-web.pages.dev](https://jamhub-web.pages.dev/). A origem publicada abriu com biblioteca vazia. O mesmo backup sintético foi restaurado e a faixa apareceu com status Dominada. Após recarga, o grupo Emo e Rock continuou marcado e Minha cifra manteve o endereço original. Os dados dessa verificação ficaram no navegador de teste. O ZIP publicado continha apenas o HTML e os dois assets do build.
+
+Pendente: migrar o repertório real no Android e confirmar os dados após reabrir o site.

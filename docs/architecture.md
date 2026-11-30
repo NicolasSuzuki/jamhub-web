@@ -10,6 +10,7 @@ CSV local --> parser --> merge/dedup --> localStorage
 ```
 - src/domain.ts: modelos, importador CSV, dedup, busca, validação de links e recomendação.
 - src/storage.ts: validação de dados locais e persistência.
+- src/backup.ts e src/BackupPanel.tsx: arquivo JSON portátil e interface de exportação, prévia e confirmação da substituição.
 - src/App.tsx: interface e orquestração.
 - src/style.css: responsividade, tema próprio.
 - tests/domain.test.ts: testes de domínio sem dependências externas.
@@ -20,9 +21,11 @@ CSV local --> parser --> merge/dedup --> localStorage
 
 A importação mescla o CSV com a biblioteca mais recente após terminar a leitura assíncrona, preservando alterações feitas durante a leitura. A chave `jamhub:v1:songs` e o formato persistido foram mantidos; não houve migração.
 
+O backup usa `{format: "jamhub-backup", version: 1, songs: [...]}`, separado da chave local. A restauração valida todas as faixas e rejeita IDs repetidos antes de apresentar a prévia. Ao confirmar, o app compara a biblioteca revisada com o estado em memória e com o armazenamento. Se detectar alteração, exige nova leitura do arquivo. A UI é atualizada após a gravação bem-sucedida pelo mesmo caminho usado para outras alterações da biblioteca.
+
 `filterSongs` aplica texto, grupo, domínio, playlist exata e presença de cifra salva em conjunto. A UI usa o resultado tanto para a lista quanto para as sugestões. Filtros ficam na sessão da interface e são preservados entre abas; não alteram a biblioteca persistida. O atalho da cifra salva é irmão do botão da faixa, sem controles interativos aninhados. Foco e rolagem respondem somente à ação de selecionar/sugerir, inclusive seleção repetida, sem roubar foco durante edição.
 
-`server.fs.deny` em vite.config.ts preserva os quatro padrões padrão da versão instalada e acrescenta `**/private-playlists/**`. O `.gitignore` protege o versionamento; essa regra adicional impede servir os CSVs pessoais pelo servidor de desenvolvimento. Arquivos pessoais não devem ir para `public/`, que é copiada para o build.
+`server.fs.deny` em vite.config.ts preserva os padrões da versão instalada e bloqueia `private-playlists/` e arquivos com o nome padrão `jamhub-backup-*.json`. O `.gitignore` exclui esses caminhos do versionamento. Arquivos pessoais devem ficar fora de `public/`, que é copiada para o build.
 
 ## Decisões (propostas técnicas)
 ADR-001: Vite SPA, sem backend para reduzir custo e complexidade. Uma instância por origem/navegador. Node 22.12+ para compatibilidade. React e TypeScript porque stack conhecida.
