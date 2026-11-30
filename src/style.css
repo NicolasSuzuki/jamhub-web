@@ -29,6 +29,9 @@ input[aria-invalid=true]{border-color:#ffb4b4}
 .clear-filters{min-height:44px;padding:6px 10px;font-size:13px}
 .track-extras{margin-top:16px}
 .practice-date{margin:8px 0 0}
+.roda-controls{padding:10px 12px;background:#24392c;border-radius:9px}
+.roda-controls p{margin:0;color:#d5f2df}
+.roda-controls button{min-height:44px}
 .onboarding-actions a{display:inline-flex;align-items:center;min-height:44px;padding:10px 14px;border:1px solid #56836a;border-radius:9px;text-decoration:none;font-weight:700}
 .onboarding-actions a:hover{background:#24392c}
 .onboarding-actions .primary-action{background:var(--green);color:#0b2112;border-color:var(--green)}

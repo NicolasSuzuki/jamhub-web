@@ -77,20 +77,22 @@ function practiceOrder(song: Song) {
 
 export function suggest(
   songs: Song[], group: Group | 'Todos', mode: SuggestionMode,
-  current?: string, random = Math.random, reviewed?: ReadonlySet<string>,
+  current?: string, random = Math.random, shown?: ReadonlySet<string>,
 ): Song | undefined {
   let pool = songs.filter(song => (group === 'Todos' || song.groups.includes(group))
     && (mode === 'any' || (mode === 'discover' ? song.status !== 'Dominada' : song.status !== 'Quero tocar')));
   if (pool.length > 1) pool = pool.filter(song => song.id !== current);
   if (pool.length === 0) return undefined;
+  const remaining = pool.filter(song => !shown?.has(song.id));
+  if (remaining.length > 0) pool = remaining;
   if (mode !== 'review') return pool[Math.floor(random() * pool.length)];
 
-  // Find the oldest eligible song, then prefer an option not yet shown this round.
+  // Review the oldest practice first within the remaining round.
   const oldestFirst = (a: Song, b: Song) => {
     const first = practiceOrder(a);
     const second = practiceOrder(b);
     return first === second ? 0 : first - second;
   };
   pool.sort(oldestFirst);
-  return pool.find(song => !reviewed?.has(song.id)) ?? pool[0];
+  return pool[0];
 }

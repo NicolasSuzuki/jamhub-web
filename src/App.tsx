@@ -40,7 +40,8 @@ export default function App() {
   const [dataToolsOpen, setDataToolsOpen] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const latestSongs = useRef(songs);
-  const reviewRound = useRef<{scope: string; shown: Set<string>}>({scope: '', shown: new Set()});
+  const suggestionRounds = useRef(new Map<SuggestionMode, {scope: string; shown: Set<string>}>());
+  const [roda, setRoda] = useState<{ids: string[]; index: number; label: string}>();
   const selectedHeading = useRef<HTMLHeadingElement>(null);
   const active = songs.find(s => s.id === selected);
   const playlists = [...new Set(songs.flatMap(s => s.playlists))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -78,7 +79,8 @@ export default function App() {
     }
   }
 
-  function choose(song: Song) {
+  function choose(song: Song, inRoda = false) {
+    if (!inRoda) setRoda(undefined);
     setSelected(song.id);
     setUrl(song.favoriteUrl ?? '');
     setFavoriteFeedback('');
@@ -110,19 +112,44 @@ export default function App() {
 
   function recommend(mode: SuggestionMode) {
     const scope = JSON.stringify(filters);
-    if (mode === 'review' && reviewRound.current.scope !== scope) {
-      reviewRound.current = {scope, shown: new Set()};
-    }
-    const shown = mode === 'review' ? reviewRound.current.shown : undefined;
+    const previous = suggestionRounds.current.get(mode);
+    const shown = previous?.scope === scope ? previous.shown : new Set<string>();
+    suggestionRounds.current.set(mode, {scope, shown});
     const song = suggest(visible, group, mode, selected, undefined, shown);
     if (song) {
-      if (shown?.has(song.id)) shown.clear();
-      shown?.add(song.id);
+      if (shown.has(song.id)) shown.clear();
+      shown.add(song.id);
       choose(song);
       setMessage('');
     } else {
-      setMessage('Nenhuma música corresponde a esse modo e aos filtros atuais. Ajuste os filtros ou classifique seu repertório.');
+      const target = group === 'Todos' ? 'nos filtros atuais' : `no grupo ${group} com os filtros atuais`;
+      const eligible = mode === 'review' ? ' em Aprendendo ou Dominada' : mode === 'discover' ? ' para aprender' : '';
+      setMessage(`Nenhuma música${eligible} ${target}. Ajuste os filtros ou classifique seu repertório.`);
     }
+  }
+
+  function startRoda() {
+    const first = visible[0];
+    if (!first) {
+      setMessage('Nenhuma música disponível para a roda. Ajuste os filtros.');
+      return;
+    }
+    setRoda({ids: visible.map(song => song.id), index: 0, label: group === 'Todos' ? 'Repertório filtrado' : group});
+    setMessage('');
+    choose(first, true);
+  }
+
+  function advanceRoda() {
+    if (!roda) return;
+    const index = roda.index + 1;
+    const next = latestSongs.current.find(song => song.id === roda.ids[index]);
+    if (!next) {
+      setRoda(undefined);
+      setMessage('Roda concluída. As práticas que você registrou foram salvas.');
+      return;
+    }
+    setRoda({...roda, index});
+    choose(next, true);
   }
 
   function add() {
@@ -182,7 +209,8 @@ export default function App() {
     setUrl('');
     setFavoriteFeedback('');
     setFavoriteError(false);
-    reviewRound.current.shown.clear();
+    suggestionRounds.current.clear();
+    setRoda(undefined);
     clearFilters();
     setDataToolsOpen(true);
     setTab('library');
@@ -200,6 +228,17 @@ export default function App() {
   const trackPanel = active && <section className="panel selected">
     <p className="eyebrow">MÚSICA SELECIONADA</p>
     <h2 ref={selectedHeading} tabIndex={-1}>{active.title}</h2><p>{active.artist}</p>
+    {roda && roda.ids[roda.index] === active.id && <div className="roda-controls">
+      <p role="status">Modo roda · {roda.label} · {roda.index + 1} de {roda.ids.length}</p>
+      <div className="controls">
+        {roda.index + 1 < roda.ids.length && <button onClick={advanceRoda}>Próxima música</button>}
+        <button onClick={() => {
+          setRoda(undefined);
+          setMessage('Roda encerrada. As práticas que você registrou foram salvas.');
+          selectedHeading.current?.focus({preventScroll: true});
+        }}>Encerrar roda</button>
+      </div>
+    </div>}
     <div className="sources chart-actions">
       {active.favoriteUrl && <a className="saved-chart" href={active.favoriteUrl} target="_blank" rel="noopener noreferrer">Minha cifra ↗</a>}
       {chartButtons}
@@ -264,7 +303,7 @@ export default function App() {
         </div>
       </section> : <section className="hero">
         <h2>Violão na mão?</h2>
-        <div className="controls"><button className="primary" onClick={() => recommend('any')}>Sugerir música</button><button onClick={() => recommend('discover')}>Quero aprender</button><button onClick={() => recommend('review')}>Quero revisar</button></div>
+        <div className="controls"><button className="primary" onClick={() => recommend('any')}>Sugerir música</button><button onClick={() => recommend('discover')}>Quero aprender</button><button onClick={() => recommend('review')}>Quero revisar</button><button onClick={startRoda}>Modo roda</button></div>
       </section>)}
       {songs.length > 0 && <section className="library-filters" aria-label="Filtros do repertório">
         <label className="search-label">Buscar no repertório

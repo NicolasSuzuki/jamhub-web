@@ -183,3 +183,14 @@ test('sugestão recebe somente as faixas que passaram pelos filtros da bibliotec
  assert.equal(suggest(pool,'Todos','discover',undefined,()=>0)?.id,a.id);
  assert.equal(suggest(pool,'Todos','review'),undefined);
 });
+test('sugestão por grupo percorre candidatas e mantém os critérios de aprendizado', () => {
+ const a = {...newSong('A', 'Artista', 'Demo'), groups: ['Emo e Rock' as const]};
+ const b = {...newSong('B', 'Artista', 'Demo'), groups: ['Emo e Rock' as const]};
+ const c = {...newSong('C', 'Artista', 'Demo'), groups: ['Emo e Rock' as const], status: 'Dominada' as const};
+ const pool = [a, b, c];
+ assert.equal(suggest(pool, 'Internacional', 'any'), undefined);
+ assert.equal(suggest([a], 'Emo e Rock', 'any', a.id, () => 0, new Set([a.id]))?.id, a.id);
+ assert.equal(suggest(pool, 'Emo e Rock', 'discover', undefined, () => 0, new Set([a.id]))?.id, b.id);
+ assert.equal(suggest(pool, 'Emo e Rock', 'any', b.id, () => 0, new Set([a.id,b.id]))?.id, c.id);
+ assert.equal(suggest(pool, 'Emo e Rock', 'discover', b.id, () => 0, new Set([a.id,b.id]))?.id, a.id);
+});

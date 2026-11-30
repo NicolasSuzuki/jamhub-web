@@ -7,7 +7,8 @@
 | RN03 — Preservar progresso | Reimportação de faixa existente | Mantém status, grupos, favorito, última prática | Não há sincronização de exclusões do Spotify |
 | RN04 — Domínio | Usuário seleciona estado | Quero tocar, Aprendendo ou Dominada | Não é avaliado automaticamente |
 | RN05 — Grupos | Usuário marca grupos da música | Uma faixa pode ter zero ou múltiplos grupos | Grupos fixos na Sprint 0 |
-| RN06 — Sugestão | Usuário seleciona filtros e modo | Usa o mesmo conjunto filtrado da biblioteca; sorteia ou prioriza revisão mais antiga | Sem elegíveis: aviso; pode repetir se só houver uma faixa |
+| RN06 — Sugestão | Usuário seleciona filtros e modo | Usa o conjunto filtrado da biblioteca e percorre as elegíveis antes de repetir | Sem elegíveis: aviso contextual. Pode repetir se houver uma faixa |
+| RN-017 — Modo roda | Usuário inicia uma roda | Percorre as faixas visíveis na ordem da biblioteca, com posição e acesso à cifra | A fila fica na sessão. Avançar não registra prática |
 | RN07 — Revisão | Modo revisar | Aprendendo e Dominada, com prioridade para faixas nunca tocadas e depois para a prática mais antiga. Em cada rodada, prioriza faixas ainda não sugeridas | Pula a faixa atual quando há alternativa. A rodada é da sessão e usa os filtros da sugestão |
 | RN08 — Prática | Clica Toquei hoje | Atualiza data ISO de última prática | Sem histórico de sessões ainda |
 | RN09 — Fonte | Música/artista disponíveis | Links externos com termos codificados | Não afirma que cifra existe; sem resultado agregado |

@@ -8,8 +8,16 @@ Na biblioteca de teste, o navegador do Codex sugeriu três faixas distintas em s
 
 ## S3-02 — Recomendações por grupo
 
-Próxima tarefa: definir e validar o comportamento com grupos de tamanhos diferentes, incluindo ausência de candidatas, uma única candidata e sugestões repetidas. Usar as playlists e classificações locais. Critério de aceite: sugestão útil em cada grupo disponível no repertório do piloto.
+Implementada e validada localmente. Sugerir música e Quero aprender percorrem candidatas do recorte antes de repetir. Cada modo guarda a própria rodada. Uma única candidata pode se repetir. Quando não há candidatas, o aviso menciona o grupo e os filtros.
+
+No navegador do Codex, Clássicos e MPB sem faixas mostrou o aviso, Internacional com uma faixa sugeriu Yellow e Emo e Rock apresentou três faixas diferentes em três sugestões.
 
 ## S3-03 — Modo roda
 
-Depois da validação por grupo, definir um fluxo de sessão para selecionar e avançar faixas de um grupo. Validar a transição entre músicas e o acesso rápido à cifra e ao registro de prática no celular.
+Implementada e validada localmente. O Modo roda usa as faixas visíveis ao iniciar e percorre a ordem da biblioteca. O cartão mostra a posição, a cifra, Toquei hoje e os controles para avançar ou encerrar. A fila fica na sessão e a prática só é registrada ao usar Toquei hoje.
+
+Na prévia mobile de 390 px, a roda percorreu as três faixas de Emo e Rock, exibiu a posição de 1 de 3 a 3 de 3, manteve o acesso à cifra e exibiu a data depois de Toquei hoje. A sessão foi encerrada pela interface, sem rolagem horizontal. A rodada de desenvolvimento terminou com 35 testes, typecheck e build aprovados.
+
+## Próxima validação
+
+Pilotar recomendações e Modo roda com o repertório real no Android após publicação autorizada. PWA e Spotify permanecem como opções futuras.
