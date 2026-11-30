@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {SpotifyReader, spotifyPageUrl, spotifyPlaylistId, spotifyRedirect, validateSpotifyReturn} from '../src/spotify.ts';
+
+const redirect = 'http://127.0.0.1:5173/callback';
+const now = Date.now();
+const attempt = JSON.stringify({state: 'expected', verifier: 'verifier', redirectUri: redirect, started: now});
+
+test('Spotify accepts HTTPS and the local loopback callback', () => {
+  assert.equal(spotifyRedirect('http://127.0.0.1:5173'), redirect);
+  assert.equal(spotifyRedirect('https://jamhub-web.pages.dev'), 'https://jamhub-web.pages.dev/callback');
+  assert.throws(() => spotifyRedirect('http://localhost:5173'));
+  assert.throws(() => spotifyRedirect('http://192.168.0.1:5173'));
+});
+
+test('Spotify validates state, callback URI, expiry and refusal before using a code', () => {
+  const valid = new URLSearchParams('code=valid&state=expected');
+  assert.deepEqual(validateSpotifyReturn(attempt, valid, redirect, now), {code: 'valid', verifier: 'verifier'});
+  for (const query of ['code=valid', 'code=valid&state=wrong', 'code=valid&state=expected&state=wrong', 'state=expected', 'code=valid&code=other&state=expected']) {
+    assert.throws(() => validateSpotifyReturn(attempt, new URLSearchParams(query), redirect, now), /expirada ou inválida/);
+  }
+  assert.throws(() => validateSpotifyReturn(null, valid, redirect, now));
+  assert.throws(() => validateSpotifyReturn(attempt, valid, redirect, now + 600_001));
+  assert.throws(() => validateSpotifyReturn(attempt, valid, 'https://example.com/callback', now));
+  assert.throws(() => validateSpotifyReturn(attempt, new URLSearchParams('error=access_denied&state=expected'), redirect, now), /recusada/);
+});
+
+test('Spotify rejects pagination URLs outside the exact endpoint', () => {
+  assert.equal(spotifyPageUrl('/v1/me/playlists?offset=50', '/v1/me/playlists'), 'https://api.spotify.com/v1/me/playlists?offset=50');
+  for (const url of ['https://example.com/v1/me/playlists', 'http://api.spotify.com/v1/me/playlists', 'https://api.spotify.com/v1/me']) {
+    assert.throws(() => spotifyPageUrl(url, '/v1/me/playlists'), /página inválida/);
+  }
+});
+
+test('Spotify accepts a shared playlist link and rejects unrelated content', () => {
+  assert.equal(spotifyPlaylistId('https://open.spotify.com/playlist/abc123?si=shared'), 'abc123');
+  for (const url of ['https://open.spotify.com.evil.test/playlist/abc', 'https://open.spotify.com/track/abc', 'https://open.spotify.com/playlist/abc/items']) {
+    assert.throws(() => spotifyPlaylistId(url), /Cole o link/);
+  }
+});
+
+test('Spotify renews once after 401, reuses a refresh token when omitted and follows pagination', async t => {
+  const paths: string[] = [];
+  const fetchMock = t.mock.method(globalThis, 'fetch', async (raw: string, options: RequestInit) => {
+    const url = new URL(raw);
+    paths.push(url.pathname + url.search);
+    if (url.pathname === '/api/token') {
+      assert.equal((options.body as URLSearchParams).get('refresh_token'), 'refresh');
+      assert.equal((options.body as URLSearchParams).has('client_secret'), false);
+      return Response.json({access_token: 'renewed', expires_in: 3600});
+    }
+    const token = new Headers(options.headers).get('Authorization');
+    if (token === 'Bearer initial') return new Response(null, {status: 401});
+    assert.equal(token, 'Bearer renewed');
+    return url.searchParams.has('offset')
+      ? Response.json({items: [{id: 'b', name: 'Playlist B'}], next: null})
+      : Response.json({items: [{id: 'a', name: 'Playlist A'}], next: '/v1/me/playlists?offset=50'});
+  });
+  const reader = new SpotifyReader('client', {accessToken: 'initial', refreshToken: 'refresh', expiresAt: now + 300_000});
+  const signal = new AbortController().signal;
+  assert.deepEqual(await reader.playlists(signal), new Set(['a', 'b']));
+  assert.deepEqual(paths, ['/v1/me/playlists?limit=50', '/api/token', '/v1/me/playlists?limit=50', '/v1/me/playlists?offset=50']);
+  reader.disconnect();
+  await assert.rejects(reader.playlists(signal), /Sessão encerrada/);
+  assert.equal(fetchMock.mock.callCount(), 4);
+});
+
+test('Spotify preview separates readable tracks from local, unavailable and episode entries', async t => {
+  t.mock.method(globalThis, 'fetch', async () => Response.json({
+    items: [{item: {type: 'track', name: 'Faixa', artists: [{name: 'Artista'}], external_urls: {spotify: 'https://open.spotify.com/track/Track1'}}},
+      {is_local: true}, {item: null}, {item: {type: 'episode', name: 'Episódio'}}], next: null,
+  }));
+  const reader = new SpotifyReader('client', {accessToken: 'initial', refreshToken: 'refresh', expiresAt: now + 300_000});
+  assert.deepEqual(await reader.playlistPreview('test', new AbortController().signal, count => assert.equal(count, 4)), {
+    processed: 4, valid: 1, skipped: 3,
+  });
+});

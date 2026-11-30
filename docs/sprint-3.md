@@ -26,8 +26,8 @@ Na prévia mobile de 390 px, a roda percorreu as três faixas de Emo e Rock, exi
 2. Inicie o Modo roda, abra uma cifra e volte ao app. Confira se a posição na roda permanece e use Toquei hoje. O cartão deve mostrar Tocada hoje.
 3. Avance até a última faixa e use Concluir roda. Reabra o app e confira se a prática ficou registrada.
 
-A Sprint 3 aguarda o resultado desse piloto. Os testes emulados constam na [revisão de UX](ux-review.md).
+O Product Owner informou que o fluxo pareceu funcionar no Android e autorizou seguir para a próxima tarefa. O retorno é geral, sem confirmação individual da posição após voltar da cifra e da prática após reabrir. Os testes emulados constam na [revisão de UX](ux-review.md).
 
 ### Próxima prioridade
 
-Após o aceite, planejar o PWA com foco em instalação na tela inicial do Android, mantendo o domínio atual e o repertório local. O primeiro aceite será instalar, abrir pelo ícone e conferir a biblioteca no mesmo navegador. Acesso offline e integração Spotify ficam em avaliações separadas.
+O PWA foi preparado localmente em paralelo ao piloto. Depois da publicação autorizada, o primeiro aceite será instalar pelo navegador que já contém a biblioteca, abrir pelo ícone e conferir o repertório. [Instalação na tela inicial](pwa.md).

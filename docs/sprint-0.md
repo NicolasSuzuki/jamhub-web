@@ -41,4 +41,4 @@ A melhoria de filtros e favoritos já está disponível e serve de base para a S
 
 Sprint 2: [exportação, restauração e migração para hospedagem estática](sprint-2-plan.md). Edição de grupos e filtros de dificuldade e afinação ficam para reavaliação após a migração.
 Sprint 3: [revisão em rodadas, recomendações por grupo e modo roda](sprint-3.md). A primeira entrega da revisão foi validada localmente.
-Sprint 4 opcional: PWA e OAuth Spotify se elegível. Reavaliar custo e políticas antes.
+O [roadmap atualizado](roadmap.md) registra a Sprint 4 para instalação no celular, a Sprint 5 para Spotify e o planejamento das Sprints 6–8.

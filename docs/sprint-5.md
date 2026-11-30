@@ -1,0 +1,44 @@
+# Sprint 5 — Importação direta do Spotify
+
+Em 30/11/2026, o Product Owner confirmou o Premium ativo e concluiu duas leituras reais no piloto local. A primeira captura mostra 39 itens lidos e a segunda mostra 101. Em ambas, todos os itens tinham metadados, nenhum foi ignorado e a playlist apareceu na listagem da conta. A segunda leitura passou pelo limite de 50 itens por página. A captura não informa o total exibido pelo Spotify para comparação independente. O fluxo de importação definitiva depende dos testes no Android/PWA, do tratamento dos dados e dos aceites das Sprints 3 e 4.
+
+## Viabilidade e limites confirmados na documentação
+
+- O proprietário deve manter Premium ativo para o Development Mode funcionar. São até cinco usuários autorizados por app. A atualização de julho ampliou o limite para 25 Client IDs por conta de desenvolvedor e tornou a cota de requisições compartilhada por conta. Um Premium já ativo permite avaliar a integração sem contratar assinatura adicional. [Modo e usuários](https://developer.spotify.com/documentation/web-api/concepts/quota-modes) · [Atualização de julho](https://developer.spotify.com/blog/2026-07-23-web-api-quota-updates)
+- `GET /v1/me/playlists` lista playlists próprias ou seguidas. `GET /v1/playlists/{id}/items` retorna o conteúdo para o dono ou colaborador e pode responder 403 nas demais. A prova usa `playlist-read-private` e `playlist-read-collaborative`, segue `next` até o final com páginas de até 50 itens e verifica o destino antes de enviar o bearer. Confirme o campo `items[].item` na resposta real do app novo. [Listagem](https://developer.spotify.com/documentation/web-api/reference/get-a-list-of-current-users-playlists) · [Itens](https://developer.spotify.com/documentation/web-api/reference/get-playlists-items) · [Migração de fevereiro](https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide)
+- O 429 pode indicar limite em janela móvel de 30 segundos ou cota da conta. O piloto aguarda `Retry-After`, quando acessível ao navegador, e indica cota excedida quando o Spotify envia `QUOTA_EXCEEDED`. A renovação usa o refresh token em memória; se expirar ou for revogado, pede nova conexão. O Spotify limita a vida do refresh token a seis meses. [Rate limits](https://developer.spotify.com/documentation/web-api/concepts/rate-limits) · [Expiração](https://developer.spotify.com/blog/2026-06-18-refresh-token-expiration)
+- Os termos limitam o armazenamento e pedem exclusão dos dados pessoais na desconexão. A política prevê transferência solicitada de dados próprios ou metadados de playlists, sujeita às demais obrigações. O piloto guarda IDs e totais da leitura em memória, aceita o link da playlist escolhido pelo próprio usuário e não exibe nomes, artistas ou capas. A tela inclui o aviso sobre tratamento de dados. Para um seletor visual com metadados, definir com o PO como usar o logotipo oficial somente para atribuição e link para a fonte, considerando a regra do repositório sobre assets. Antes da persistência, definir origem, retenção, exclusão e efeito no backup, inclusive para faixas já existentes. Confirmar o tratamento de sugestões e estatísticas, pois a política restringe análise de Spotify Content. [Termos](https://developer.spotify.com/terms) · [Política](https://developer.spotify.com/policy) · [Diretrizes de design e atribuição](https://developer.spotify.com/documentation/design)
+
+## Cadastro pelo Product Owner
+
+1. No [Spotify Developer Dashboard](https://developer.spotify.com/dashboard), crie **JamHub** em sua conta Premium e selecione **Web API**. Website `https://jamhub-web.pages.dev/`. Mantenha em Development Mode e autorize o usuário de teste na lista do app quando exigido.
+2. Cadastre `http://127.0.0.1:5173/callback` e `https://jamhub-web.pages.dev/callback` exatamente. Abra o ambiente local por `127.0.0.1`, pois `localhost` e HTTP no IP da rede não são callbacks elegíveis. [Regras de redirect URI](https://developer.spotify.com/documentation/web-api/concepts/redirect_uri)
+3. Copie apenas o **Client ID**, identificador público, para `VITE_SPOTIFY_CLIENT_ID` em `.env.local`, usando `.env.example` como referência. Rode `npm run dev -- --host 127.0.0.1 --port 5173 --strictPort` e abra `http://127.0.0.1:5173/spotify`. O Client Secret fica fora do app.
+4. Após autorização de publicação, configure o mesmo Client ID como variável de repositório no GitHub para o build. O arquivo `public/_redirects` serve a SPA em `/callback` e `/spotify` no Cloudflare Pages. O piloto fica acessível em **Backup e importação → Testar leitura do Spotify** quando o build possui o Client ID.
+
+## Decisões técnicas
+
+- SPA estática. Web Crypto gera `state` e o desafio PKCE `S256`; o navegador guarda só a transação temporária por aba. O retorno remove a query da URL, consome a transação uma vez e valida estado, origem de retorno e tempo antes de trocar o código. Depois da troca, tokens ficam na memória da página. Sair ou recarregar encerra a sessão local. [Fluxo PKCE](https://developer.spotify.com/documentation/web-api/tutorials/code-pkce-flow)
+- Listagem e leitura por link são ações explícitas. A consulta descarta episódios, itens nulos, locais e faixas sem metadados/URL válidos. Desconectar descarta sessão e resultados. A tela fornece o caminho para revogar a permissão na conta Spotify.
+- Integração definitiva, se aprovada, deve converter as faixas permitidas com `newSong` e reutilizar `mergeSongs` e a gravação local do App para preservar grupos, domínio, última prática e favorito. Medir novas, duplicatas e falhas depois da normalização. Coletar todas as páginas antes de confirmar a gravação e preservar a versão anterior em falhas. Ajustar o formato de persistência/backup somente se necessário para a política e com migração testada.
+
+## Roteiro e critérios de aceite
+
+1. Em desktop, autorize em uma aba e confirme que `/callback` termina em `/spotify`, sem query com código ou estado. Confira que o consentimento solicita leitura de playlists.
+2. Clique **Listar playlists**, copie o endereço de uma playlist própria ou colaborativa com mais de 50 itens no Spotify, cole no JamHub e clique **Consultar faixas**. Compare o total lido com o total esperado. Registre totais, status HTTP em caso de falha e se a paginação chegou ao fim, sem nomes pessoais, identificadores ou tokens. Quando possível, teste também uma playlist privada e uma apenas seguida para verificar recusa de acesso.
+3. Teste voltar, cancelar, reconectar e desconectar. Confira que os resultados são eliminados ao sair e que CSV, favoritos, grupos, domínio, prática e backup continuam acessíveis.
+4. Com publicação autorizada no domínio final, repita o fluxo no Chrome Android e no PWA instalado. Verifique se o retorno conclui no mesmo contexto em que a conexão começou. Se o Android abrir o callback em outra aba, a verificação da transação deve rejeitar a troca. Registre o comportamento para decidir ajuste e reteste.
+
+**Avançar para importação definitiva** após confirmar a autorização e o retorno no Chrome Android e no PWA instalado, além de definir atribuição, retenção, desconexão e efeito no backup. O CSV segue disponível.
+
+## Próxima rodada de aceite no Android
+
+1. Confira a posição da roda ao retornar de uma cifra, registre uma prática e verifique a data após reabrir. [Roteiro da Sprint 3](sprint-3.md#aceite-no-android)
+2. Após a publicação autorizada, instale pelo Chrome que já contém a biblioteca. Abra pelo ícone e confira total, favorito e progresso. [Roteiro da Sprint 4](pwa.md)
+3. No Chrome e depois no PWA, conecte o Spotify, consulte uma playlist e desconecte. Registre onde o callback abriu e se ele concluiu em `/spotify`. Confirme que os totais da consulta somem ao desconectar e que os dados do repertório permanecem.
+
+## Verificação local em 30/11/2026
+
+- `npm test` passou com 41 testes, seis novos para o piloto. Entre os cenários estão estado inválido, transação expirada, destino de paginação inválido, renovação após 401, paginação e descarte de itens não suportados. Os testes de rede do piloto usam respostas sintéticas.
+- `npm run typecheck` e `npm run build` passaram. O build contém as rotas do Pages, o manifesto e os ícones. O callback do domínio hospedado será verificado no workflow após publicação autorizada.
+- Navegador integrado do Codex, prévia local, sem overflow horizontal a 320, 390 e 1366 px. Um callback sintético inválido mostrou mensagem de erro e deixou a URL em `/spotify`, sem query. O CSV demo adicionou nove faixas, persistiu após recarga e adicionou zero faixas na reimportação. A origem local cadastrável em `127.0.0.1:5173` exibiu o botão de conexão.

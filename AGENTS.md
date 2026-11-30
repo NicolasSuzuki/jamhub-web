@@ -6,9 +6,10 @@ JamHub é nome provisório. Projeto web responsivo, pessoal, PT-BR, orçamento R
 ## Regras técnicas
 - React + TypeScript estrito + Vite + CSS. Não introduza backend, ORM, banco remoto, Redux, autenticação ou libs novas sem justificar necessidade.
 - Sem scraping, iframe, proxy de cifras, cópia de letras/tablaturas ou bypass de bloqueios. Mantenha links para fontes originais. Não invente resultados ou disponibilidade de cifras.
-- Não habilite API paga ou cartão por padrão. Nunca exponha chaves no cliente (inclusive VITE_*). OAuth futuro deve seguir documentação oficial e PKCE; não implemente nesta sprint.
+- Não habilite API paga, cobrança por consumo ou cartão. Nunca exponha segredos no cliente (inclusive VITE_*). Para a Sprint 5, siga [a prova de conceito e os critérios de avanço](docs/sprint-5.md) antes de implementar OAuth Authorization Code com PKCE no app.
 - Dados de playlists e progresso são locais. Não faça upload, telemetria ou commit de arquivos pessoais. Preserve progresso em reimportações. Mantenha compatibilidade com dados existentes ou faça migração testada.
 - UI acessível, mobile-first, sem copiar marca ou assets do Spotify. Estados vazios, erro e foco visível. Não confunda busca externa com busca integrada.
+- Siga o [Design System](docs/design-system.md) e as [diretrizes de interface](docs/ui-guidelines.md) em telas novas e mudanças pontuais. Consulte o [roadmap](docs/roadmap.md) antes de antecipar funcionalidades.
 - Não crie repositório remoto, faça deploy ou commit/push sem solicitação.
 
 ## Fluxo de trabalho

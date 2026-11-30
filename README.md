@@ -61,11 +61,15 @@ O arquivo é processado no navegador. O limite é de 20 MB e a gravação depend
 - Medição controlada: uma busca da playlist pessoal chegou à primeira página em 2 cliques e 16,991 s, sem cifra utilizável confirmada; favorito existente abriu a fonte correta em 1 clique e 11,642 s. Tempos incluem a automação e não comprovam a meta de tempo humano. O teste básico em celular físico foi aceito pelo usuário, com nove músicas do demo e a faixa selecionada visíveis. A Sprint 0 foi encerrada a pedido do usuário. A Sprint 1 foi encerrada funcionalmente com sete de oito cenários aprovados no Android. A busca de Doomed no Cifra Club abriu sem cifra útil e foi registrada como LIM-001. A alternativa direta pelo Ultimate Guitar foi aprovada. As métricas de tempo e toques seguem pendentes.
 - Commit inicial `94d7c01` enviado, com autorização do usuário, para `main` em [NicolasSuzuki/jamhub-web](https://github.com/NicolasSuzuki/jamhub-web). O CSV pessoal fica fora do versionamento. A publicação da Sprint 2 usou envio direto do build estático e ocorreu sem push.
 - Jornada de busca e favoritos: filtros combinados e contador de resultados no topo, preservados ao trocar de aba; Minha cifra abre direto pela linha da biblioteca; seleção e sugestão levam foco ao painel; formulários aceitam Enter e mostram avisos próximos aos campos.
-- Sprint 2: exportação e restauração validadas entre dois endereços locais no navegador do Codex. 32 testes passaram e a verificação de tipos e o build concluíram sem erros. Em produção, um backup de teste foi restaurado e persistiu após recarga. A migração do repertório real no Android segue pendente. [Evidências](docs/testing.md#backup-e-restauração--sprint-2).
-- Busca real agregada, OAuth Spotify, classificação automática de dificuldade/afinação, sincronização e PWA ainda não implementados.
+- Sprint 2: backup validado em laboratório e em produção com dados de teste. O usuário confirmou exportação e restauração do backup real. A conferência de totais, favoritos e progresso após reabrir no Android segue pendente. [Evidências](docs/sprint-2-plan.md).
+- Sprint 3: revisão, sugestões por grupo e Modo roda publicados. O Product Owner informou que o fluxo pareceu funcionar no Android e pediu para avançar. [Roteiro](docs/sprint-3.md#aceite-no-android).
+- Sprint 4: manifesto e ícones preparados localmente. Publicação e aceite de instalação no Android pendentes. [Instalação na tela inicial](docs/pwa.md).
+- Sprint 5: o Product Owner validou a leitura e a paginação no piloto local. A segunda consulta retornou 101 itens, todos com metadados, e zero ignorados. Aceite em Android/PWA pendente. CSV continua disponível. [Sprint 5](docs/sprint-5.md).
 
 ## Documentação
 
+- [Roadmap Sprint 0–8](docs/roadmap.md)
+- [Design System](docs/design-system.md) e [diretrizes de interface](docs/ui-guidelines.md)
 - [Produto](docs/product.md)
 - [Arquitetura e decisões](docs/architecture.md)
 - [Regras](docs/business-rules.md)
@@ -74,6 +78,7 @@ O arquivo é processado no navegador. O limite é de 20 MB e a gravação depend
 - [Encerramento da Sprint 1 e roteiro Android](docs/sprint-1.md)
 - [Planejamento da Sprint 2](docs/sprint-2-plan.md)
 - [CI e publicação no Cloudflare Pages](docs/deploy.md)
+- [Instalação na tela inicial](docs/pwa.md)
 - [Revisão e recomendações da Sprint 3](docs/sprint-3.md)
 - [Nomes](docs/naming.md)
 - [Prompt inicial do Codex](docs/codex-start.md)

@@ -14,9 +14,8 @@ Importar CSV → filtrar ou pedir recomendação → abrir fonte → salvar vers
 
 ## Escopo
 - Sprint 0: prova de conceito local; CSV, deduplicação, biblioteca, busca por atalhos, link favorito, sugestões simples e classificação manual.
-- MVP: validar experiência de busca, reduzir cliques, backup/exportação, interface responsiva revisada, filtros de afinação e dificuldade informados pelo usuário, recomendações e grupos editáveis.
-- Adiável: OAuth Spotify, busca web agregada por API, instalação PWA, setlist.
-- Futuro: sync multi-dispositivo, modo roda compartilhado, recomendação mais sofisticada.
+- O [roadmap](roadmap.md) acompanha os aceites de cifras, backup e hospedagem, revisão e Modo roda, instalação no celular, importação direta do Spotify, descoberta de cifras, histórico e recomendações por artistas.
+- Futuro sem sprint definida: filtros de afinação/dificuldade informados pelo usuário, edição de grupos, sincronização multi-dispositivo e Modo roda compartilhado.
 - Fora de escopo: hospedar cifras/áudio/letras de terceiros, scraping, contornar bloqueios, cobrança, marketplace.
 
 ## Métricas de validação (metas, não resultados)
