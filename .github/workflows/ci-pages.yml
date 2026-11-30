@@ -1,0 +1,89 @@
+name: CI e deploy do JamHub
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Testar e gerar o build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Guardar o build aprovado
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: jamhub-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    name: Publicar em produção
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production
+      url: https://jamhub-web.pages.dev/
+    concurrency:
+      group: jamhub-pages-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: jamhub-dist
+          path: dist
+      - name: Preparar Wrangler
+        run: npx --yes wrangler@4.168.0 --version
+      - name: Enviar o build ao projeto Pages existente
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          : "${CLOUDFLARE_ACCOUNT_ID:?Cadastre CLOUDFLARE_ACCOUNT_ID no ambiente production como variável ou secret}"
+          : "${CLOUDFLARE_API_TOKEN:?Cadastre o secret CLOUDFLARE_API_TOKEN no ambiente production}"
+          [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[a-fA-F0-9]{32}$ ]] || { echo "Identificador de conta inválido"; exit 1; }
+          project=$(curl --fail --silent --show-error --max-time 20 \
+            --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/jamhub-web")
+          branch=$(jq -er 'select(.success == true) | .result.production_branch | strings | select(length > 0)' <<< "$project")
+          npx --offline --yes wrangler@4.168.0 pages deploy dist \
+            --project-name=jamhub-web --branch="$branch" --commit-hash="$GITHUB_SHA"
+      - name: Conferir a versão no endereço público
+        run: |
+          asset=$(grep -oE '/assets/index-[A-Za-z0-9_-]+\.js' dist/index.html)
+          for attempt in {1..10}; do
+            if page=$(curl --fail --silent --show-error --max-time 10 \
+              "https://jamhub-web.pages.dev/?build=$GITHUB_SHA&attempt=$attempt") \
+              && grep -Fq "$asset" <<< "$page" \
+              && curl --fail --silent --show-error --max-time 10 --output /dev/null "https://jamhub-web.pages.dev$asset"; then
+              echo "Build confirmado em https://jamhub-web.pages.dev/"
+              exit 0
+            fi
+            sleep 6
+          done
+          echo "O endereço público ainda não serviu o build esperado. Verifique o deploy no Cloudflare Pages."
+          exit 1
