@@ -20,7 +20,7 @@ Em 30/11/2026, o Product Owner confirmou o Premium ativo e concluiu duas leitura
 
 - SPA estática. Web Crypto gera `state` e o desafio PKCE `S256`; o navegador guarda só a transação temporária por aba. O retorno remove a query da URL, consome a transação uma vez e valida estado, origem de retorno e tempo antes de trocar o código. Depois da troca, tokens ficam na memória da página. Sair ou recarregar encerra a sessão local. [Fluxo PKCE](https://developer.spotify.com/documentation/web-api/tutorials/code-pkce-flow)
 - Listagem e leitura por link são ações explícitas. A consulta descarta episódios, itens nulos, locais e faixas sem metadados/URL válidos. Desconectar descarta sessão e resultados. A tela fornece o caminho para revogar a permissão na conta Spotify.
-- Integração definitiva, se aprovada, deve converter as faixas permitidas com `newSong` e reutilizar `mergeSongs` e a gravação local do App para preservar grupos, domínio, última prática e favorito. Medir novas, duplicatas e falhas depois da normalização. Coletar todas as páginas antes de confirmar a gravação e preservar a versão anterior em falhas. Ajustar o formato de persistência/backup somente se necessário para a política e com migração testada.
+- Uma eventual importação permanente deve preservar grupos, domínio, última prática e favorito. A deduplicação atual pode servir de base depois de distinguir as origens. Coletar todas as páginas antes de confirmar a gravação e preservar a versão anterior em falhas.
 
 ## Roteiro e critérios de aceite
 
@@ -31,16 +31,35 @@ Em 30/11/2026, o Product Owner confirmou o Premium ativo e concluiu duas leitura
 
 O piloto foi publicado em 30/11/2026 no commit `1812b17`. O navegador do Codex confirmou a abertura de `/spotify` e a rejeição de um callback sintético inválido. O Product Owner informou que o teste no Android deu certo e pediu para avançar, sem detalhar separadamente o comportamento no Chrome e na janela instalada. [Publicação](https://github.com/NicolasSuzuki/jamhub-web/actions/runs/46489887938)
 
-## Decisão pendente para gravar no repertório
+## Retenção, desconexão e backup
 
 O modelo atual combina músicas pela identidade normalizada e agrupa origens pelo nome da playlist. Gravar o retorno do Spotify diretamente com `mergeSongs` misturaria metadados da API e dados do usuário sem permitir distinguir sua origem ao desconectar ou exportar. A possibilidade de transferir metadados de playlists a pedido do usuário deve ser avaliada junto das regras de retenção, cache e exclusão. [Termos do Spotify, seções IV e V](https://developer.spotify.com/terms) · [Política do Spotify, seção III](https://developer.spotify.com/policy)
 
-Critérios para liberar a implementação:
+**Decisão de 30/11/2026.** A conexão Spotify fica em modo de leitura por sessão. A biblioteca permanente continua sendo alimentada por cadastro manual e arquivos fornecidos pelo usuário. A exceção de transferência solicitada pelo usuário não esclarece, por si só, se o próprio JamHub pode usar a API para montar um repertório permanente que sobrevive à desconexão e circula em backups JSON.
 
-- Confirmar se o fluxo de transferência proposto permite manter os metadados no repertório após desconexão, por quanto tempo e com que comportamento no backup. Até essa confirmação, os dados da API ficam na sessão de leitura.
+**Fluxo desejado pelo Product Owner.** Conectar, escolher uma playlist própria e clicar **Importar para meu repertório**, sem baixar ou reenviar arquivo. Tecnicamente, o JamHub pode converter os itens da API em título e artista em memória. Esses campos são os mesmos que o parser CSV entrega. A leitura pode reaproveitar as regras de deduplicação e preservação de progresso, desde que a origem Spotify seja rastreável. A exceção de transferência da política não exige arquivo intermediário. Gerar um CSV automático não altera a origem dos dados nem as condições de retenção. [Política do Spotify, seção III.9](https://developer.spotify.com/policy) · [Termos do Spotify, seções IV e V](https://developer.spotify.com/terms)
+
+| Dado | Durante a conexão | Ao desconectar ou sair | Backup v1 |
+|---|---|---|---|
+| Código, `state` e verificador PKCE | Código tratado no callback. `state` e verificador são temporários por aba | Retorno consome a transação. Tentativas antigas são rejeitadas | Excluídos |
+| Tokens de acesso e renovação | Em memória | Descartados. Requisições pendentes são canceladas | Excluídos |
+| IDs, nomes de playlists, títulos, artistas, links, capas e totais obtidos pela API | Respostas processadas na sessão. A tela mostra os totais da consulta | Dados temporários descartados | Excluídos |
+| Faixas adicionadas manualmente ou por CSV, favoritas, grupos, domínio e última prática | Biblioteca local independente da conexão | Preservados, inclusive quando a mesma música estiver no Spotify | Incluídos como antes |
+
+### Condições para reabrir a importação permanente
+
+- Obter esclarecimento do Spotify sobre retenção, exclusão e backup para a transferência iniciada pelo titular da playlist. Não gerar CSV a partir do piloto como forma de contornar essa análise.
 - Se houver persistência permitida, registrar a procedência por vínculo com a playlist. Uma reimportação deve manter favorito, grupos, domínio e prática existentes. Uma playlist via CSV e outra via API com o mesmo nome não podem ser tratadas como a mesma origem.
 - Na desconexão, limpar sessão e dados cuja remoção seja exigida. Preservar faixas já cadastradas manualmente ou por CSV e o progresso correspondente. Para faixas que só existem via API, definir com o PO o que a interface fará com o progresso antes de remover o vínculo.
 - Validar biblioteca mista, reimportação, desconexão, falha na última página e restauração de backup v1. Qualquer novo formato deve restaurar backups anteriores. Tokens e metadados restritos ficam fora do backup. Definir a atribuição oficial antes de exibir nomes ou capas recebidos da API.
+
+Consulta a encaminhar ao Spotify Developer Support ou canal oficial indicado pelo Spotify:
+
+> JamHub é um app pessoal de repertório de violão. Queremos permitir que o titular solicite a transferência de títulos e artistas das próprias playlists da Web API para sua biblioteca local, mantendo favoritos e anotações criados no JamHub. A exceção da seção III.9 permite manter esses metadados após a desconexão? Existe prazo ou condição de atualização? Eles podem integrar um JSON de backup baixado e restaurado pelo próprio titular? Em uma faixa que já existia por cadastro manual ou CSV, podemos remover o vínculo Spotify e preservar os dados independentes e o progresso do usuário?
+
+Em 30/11/2026, a pergunta sobre retenção e backup foi enviada ao chat privado de suporte do Spotify. O atendimento automatizado informou que não encaminha dúvidas de conformidade da Web API nem indica um contato privado da equipe técnica. Nenhuma confirmação sobre o uso foi recebida. O portal oficial encaminha dúvidas técnicas para o [fórum público Spotify for Developers](https://community.spotify.com/forum/en/categories/spotify-for-developers).
+
+Com autorização do Product Owner, a consulta foi publicada em inglês no fórum em 30/11/2026, sem mencionar o projeto, o repositório ou playlists pessoais. Ela pede esclarecimentos sobre retenção após revogação, backup e atribuição. Aguardando resposta da equipe Spotify. [Consulta pública](https://community.spotify.com/forum/en/discussion/7564454/playlist-transfer-policy-local-track-metadata-after-disconnect-and-in-backups)
 
 ## Próxima rodada de aceite no Android
 
@@ -48,10 +67,10 @@ Critérios para liberar a implementação:
 2. Após a publicação autorizada, instale pelo Chrome que já contém a biblioteca. Abra pelo ícone e confira total, favorito e progresso. [Roteiro da Sprint 4](pwa.md)
 3. No Chrome e depois no PWA, conecte o Spotify, consulte uma playlist e desconecte. Registre onde o callback abriu e se ele concluiu em `/spotify`. Confirme que os totais da consulta somem ao desconectar e que os dados do repertório permanecem.
 
-## Encerramento da sessão · ajuste local
+## Encerramento da sessão · publicado
 
 - Desconectar cancela leituras e renovação de token em andamento. Ao sair da tela, o piloto limpa a sessão e os resultados. A volta pelo histórico também inicia desconectada se o navegador reutilizar a página anterior. A transação temporária de autorização continua disponível para o callback do Spotify.
-- A regressão automatizada cancela uma renovação em andamento e verifica que nenhuma chamada seguinte à Web API ocorre. A suíte local passou com 42 testes, typecheck e build. O fluxo de sair e voltar no app Android instalado deve ser revalidado após publicar o ajuste.
+- A regressão automatizada cancela uma renovação em andamento e verifica que nenhuma chamada seguinte à Web API ocorre. Os 42 testes, typecheck e build passaram. O commit `046b97a` foi publicado e verificado no domínio final. Após a publicação, o Product Owner informou que o fluxo no Android pareceu funcionar, sem confirmar separadamente cada passo do roteiro. [GitHub Actions](https://github.com/NicolasSuzuki/jamhub-web/actions/runs/46495808316)
 
 ## Verificação local em 30/11/2026
 

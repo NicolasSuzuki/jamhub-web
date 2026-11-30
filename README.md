@@ -65,6 +65,7 @@ O arquivo é processado no navegador. O limite é de 20 MB e a gravação depend
 - Sprint 3: revisão, sugestões por grupo e Modo roda publicados. O Product Owner informou que o fluxo pareceu funcionar no Android e pediu para avançar. [Roteiro](docs/sprint-3.md#aceite-no-android).
 - Sprint 4: PWA publicado com retorno geral positivo do Product Owner no Android. [Instalação na tela inicial](docs/pwa.md).
 - Sprint 5: piloto Spotify publicado. O Product Owner aprovou o fluxo no Android em retorno geral. No piloto local, a segunda consulta leu 101 itens com metadados e zero ignorados. A importação permanente segue em avaliação. [Sprint 5](docs/sprint-5.md).
+- Sprint 6: catálogo de cifras ampliado em desenvolvimento, com piloto local de candidatos por fonte usando o CSV demo. [Sprint 6](docs/sprint-6.md).
 
 ## Documentação
 

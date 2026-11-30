@@ -18,12 +18,10 @@ test('a busca continua disponível por fonte e para outras versões ou artistas'
   assert.equal(sourceLinks('Cedo ou Tarde - Ao Vivo', 'NX Zero').ultimate.direct, false);
 });
 
-test('Doomed busca no domínio do Cifra Club e mantém a cifra direta do Ultimate Guitar', () => {
+test('Doomed abre os links confirmados no Cifra Club e Ultimate Guitar', () => {
   const sources = sourceLinks('Doomed', 'Bring Me The Horizon');
-  const search = new URL(sources.cifra.href);
-  assert.equal(sources.cifra.direct, false);
-  assert.equal(search.origin + search.pathname, 'https://www.google.com/search');
-  assert.equal(search.searchParams.get('q'), 'site:cifraclub.com.br Doomed Bring Me The Horizon');
+  assert.deepEqual(sources.cifra, {direct: true, href: 'https://www.cifraclub.com.br/bring-me-the-horizon/doomed/'});
+  assert.equal(new URL(links('Doomed', 'Bring Me The Horizon').cifra).searchParams.get('q'), 'site:cifraclub.com.br Doomed Bring Me The Horizon');
   assert.deepEqual(sources.ultimate, {
     direct: true,
     href: 'https://tabs.ultimate-guitar.com/tab/bring-me-the-horizon/doomed-chords-1766049',

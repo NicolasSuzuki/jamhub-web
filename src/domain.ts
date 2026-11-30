@@ -21,7 +21,17 @@ const knownCharts = new Map<string, Readonly<Partial<Record<ChartProvider, strin
     cifra: 'https://www.cifraclub.com.br/fresno/alguem-que-te-faz-sorrir/simplificada.html',
   }],
   [songKey('Doomed', 'Bring Me The Horizon'), {
+    cifra: 'https://www.cifraclub.com.br/bring-me-the-horizon/doomed/',
     ultimate: 'https://tabs.ultimate-guitar.com/tab/bring-me-the-horizon/doomed-chords-1766049',
+  }],
+  [songKey('Tempo Perdido', 'Legião Urbana'), {
+    cifra: 'https://www.cifraclub.com.br/legiao-urbana/tempo-perdido/',
+  }],
+  [songKey('Yellow', 'Coldplay'), {
+    cifra: 'https://www.cifraclub.com.br/coldplay/yellow/',
+  }],
+  [songKey('The Only Exception', 'Paramore'), {
+    cifra: 'https://www.cifraclub.com.br/paramore/the-only-exception/',
   }],
 ]);
 

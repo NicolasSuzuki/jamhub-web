@@ -113,3 +113,5 @@ input[aria-invalid=true]{border-color:#ffb4b4}
 .spotify-revoke { font-size: 14px; }
 .spotify-status:empty { display: none; }
 .spotify-error { margin: 0; color: var(--danger); }
+.chart-search-pilot button { min-height: 44px; }
+.chart-search-pilot [role="status"]:empty { display: none; }

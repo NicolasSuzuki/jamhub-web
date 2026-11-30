@@ -1,7 +1,9 @@
 import {Fragment, useEffect, useRef, useState} from 'react';
-import {GROUPS, STATUSES, filterSongs, importCsv, mergeSongs, newSong, safeFavorite, sourceLinks, suggest, type Group, type Song, type Status, type SuggestionMode} from './domain';
+import {GROUPS, STATUSES, filterSongs, importCsv, links, mergeSongs, newSong, safeFavorite, sourceLinks, suggest, type Group, type Song, type Status, type SuggestionMode} from './domain';
 import {loadSongs, saveSongs} from './storage';
 import BackupPanel from './BackupPanel';
+import ChartSearchPilot from './ChartSearchPilot';
+import {chartSearchDemo} from './chart-candidates';
 
 const labels = {cifra: 'Cifra Club', ultimate: 'Ultimate Guitar', youtube: 'YouTube', spotify: 'Spotify'};
 const chartProviders = ['cifra', 'ultimate'] as const;
@@ -176,21 +178,23 @@ export default function App() {
     }
   }
 
-  function saveFavorite() {
-    const safe = safeFavorite(url);
-    if (url.trim() && !safe) {
+  function saveFavorite(value = url) {
+    const safe = safeFavorite(value);
+    if (value.trim() && !safe) {
       setFavoriteFeedback('Use um endereço HTTPS do Cifra Club ou Ultimate Guitar.');
       setFavoriteError(true);
       setMessage('');
-      return;
+      return false;
     }
     if (update({favoriteUrl: safe})) {
       setUrl(safe ?? '');
       setFavoriteFeedback(safe ? 'Cifra favorita salva.' : 'Cifra favorita removida.');
       setFavoriteError(false);
+      return true;
     } else {
       setFavoriteFeedback('Não foi possível salvar a cifra. Verifique o armazenamento do navegador.');
       setFavoriteError(true);
+      return false;
     }
   }
 
@@ -226,12 +230,14 @@ export default function App() {
   }
 
   const sources = sourceLinks(active?.title ?? title, active?.artist ?? artist);
-  const chartButtons = chartProviders
-    .filter(key => sources[key].href !== active?.favoriteUrl)
-    .map(key => <a className="provider-chart" key={key} href={sources[key].href} target="_blank" rel="noopener noreferrer">
+  const chartButtons = chartProviders.map(key => {
+    const repeatsFavorite = Boolean(active?.favoriteUrl && sources[key].href === active.favoriteUrl);
+    const href = repeatsFavorite && active ? links(active.title, active.artist)[key] : sources[key].href;
+    return <a className="provider-chart" key={key} href={href} target="_blank" rel="noopener noreferrer">
       <strong>{labels[key]} <span aria-hidden="true">↗</span></strong>
-      <span>{sources[key].direct ? 'Abrir cifra' : 'Buscar cifra'}</span>
-    </a>);
+      <span>{sources[key].direct && !repeatsFavorite ? 'Abrir cifra' : 'Buscar cifra'}</span>
+    </a>;
+  });
   const listeningButtons = listeningProviders.map(key =>
     <a key={key} href={sources[key].href} target="_blank" rel="noopener noreferrer">{labels[key]} ↗</a>);
 
@@ -263,6 +269,8 @@ export default function App() {
     </div>
     <p className="muted practice-date" aria-live="polite">{Number.isFinite(lastPractice) ? `Última prática: ${practiceDate.format(lastPractice)}` : 'Nenhuma prática registrada.'}</p>
     {rodaNotice && <p className="form-feedback" role="status">{rodaNotice}</p>}
+    {import.meta.env.DEV && import.meta.env.MODE === 'chart-pilot' && location.hostname === '127.0.0.1' && !currentRoda && chartSearchDemo.has(active.id) &&
+      <ChartSearchPilot key={active.id} song={active} onSave={saveFavorite} />}
     <details className="disclosure track-extras" key={active.id}>
       <summary>Detalhes da faixa</summary>
       <div className="controls">
