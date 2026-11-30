@@ -424,7 +424,7 @@ export default function App() {
                 <input ref={file} aria-label="Arquivo CSV da playlist" type="file" accept=".csv,text/csv" onChange={e => {const f = e.target.files?.[0]; if (f) void handleFile(f);}} />
               </label>
             </div>
-            {Boolean(import.meta.env.VITE_SPOTIFY_CLIENT_ID?.trim()) && <a className="spotify-action import-spotify" href="/spotify">Testar leitura do Spotify ↗</a>}
+            {Boolean(import.meta.env.VITE_SPOTIFY_CLIENT_ID?.trim()) && <a className="spotify-action import-spotify" href="/spotify?from=import">Consultar playlist do Spotify ↗</a>}
           </section>
         </div>
       </details>
