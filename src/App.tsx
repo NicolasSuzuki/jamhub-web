@@ -42,12 +42,14 @@ export default function App() {
   const latestSongs = useRef(songs);
   const suggestionRounds = useRef(new Map<SuggestionMode, {scope: string; shown: Set<string>}>());
   const [roda, setRoda] = useState<{ids: string[]; index: number; label: string}>();
+  const [rodaNotice, setRodaNotice] = useState('');
   const selectedHeading = useRef<HTMLHeadingElement>(null);
   const active = songs.find(s => s.id === selected);
   const playlists = [...new Set(songs.flatMap(s => s.playlists))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const filters = {query, group, status, playlist: playlistFilter, onlySavedCharts};
   const visible = filterSongs(songs, filters);
   const lastPractice = active?.lastPlayed ? Date.parse(active.lastPlayed) : NaN;
+  const playedToday = Number.isFinite(lastPractice) && new Date(lastPractice).toDateString() === new Date().toDateString();
   const advancedFilterCount = Number(Boolean(playlistFilter)) + Number(group !== 'Todos')
     + Number(status !== 'Todos') + Number(onlySavedCharts);
   const hasFilters = Boolean(query.trim() || advancedFilterCount);
@@ -56,7 +58,7 @@ export default function App() {
   useEffect(() => {
     if (!selectionRequest) return;
     selectedHeading.current?.focus({preventScroll: true});
-    selectedHeading.current?.scrollIntoView({
+    selectedHeading.current?.closest('.selected')?.scrollIntoView({
       block: 'start',
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
     });
@@ -81,6 +83,7 @@ export default function App() {
 
   function choose(song: Song, inRoda = false) {
     if (!inRoda) setRoda(undefined);
+    setRodaNotice('');
     setSelected(song.id);
     setUrl(song.favoriteUrl ?? '');
     setFavoriteFeedback('');
@@ -144,12 +147,17 @@ export default function App() {
     const index = roda.index + 1;
     const next = latestSongs.current.find(song => song.id === roda.ids[index]);
     if (!next) {
-      setRoda(undefined);
-      setMessage('Roda concluída. As práticas que você registrou foram salvas.');
+      finishRoda('Roda concluída.');
       return;
     }
     setRoda({...roda, index});
     choose(next, true);
+  }
+
+  function finishRoda(notice: string) {
+    setRoda(undefined);
+    setRodaNotice(notice);
+    selectedHeading.current?.focus({preventScroll: true});
   }
 
   function add() {
@@ -211,6 +219,7 @@ export default function App() {
     setFavoriteError(false);
     suggestionRounds.current.clear();
     setRoda(undefined);
+    setRodaNotice('');
     clearFilters();
     setDataToolsOpen(true);
     setTab('library');
@@ -219,38 +228,47 @@ export default function App() {
   const sources = sourceLinks(active?.title ?? title, active?.artist ?? artist);
   const chartButtons = chartProviders
     .filter(key => sources[key].href !== active?.favoriteUrl)
-    .map(key => <a key={key} href={sources[key].href} target="_blank" rel="noopener noreferrer">
-      {sources[key].direct ? 'Abrir ' : 'Buscar no '}{labels[key]} ↗
+    .map(key => <a className="provider-chart" key={key} href={sources[key].href} target="_blank" rel="noopener noreferrer">
+      <strong>{labels[key]} <span aria-hidden="true">↗</span></strong>
+      <span>{sources[key].direct ? 'Abrir cifra' : 'Buscar cifra'}</span>
     </a>);
   const listeningButtons = listeningProviders.map(key =>
     <a key={key} href={sources[key].href} target="_blank" rel="noopener noreferrer">{labels[key]} ↗</a>);
 
+  const currentRoda = roda && roda.ids[roda.index] === active?.id ? roda : undefined;
+  const lastInRoda = currentRoda && currentRoda.index + 1 === currentRoda.ids.length;
   const trackPanel = active && <section className="panel selected">
-    <p className="eyebrow">MÚSICA SELECIONADA</p>
-    <h2 ref={selectedHeading} tabIndex={-1}>{active.title}</h2><p>{active.artist}</p>
-    {roda && roda.ids[roda.index] === active.id && <div className="roda-controls">
-      <p role="status">Modo roda · {roda.label} · {roda.index + 1} de {roda.ids.length}</p>
-      <div className="controls">
-        {roda.index + 1 < roda.ids.length && <button onClick={advanceRoda}>Próxima música</button>}
-        <button onClick={() => {
-          setRoda(undefined);
-          setMessage('Roda encerrada. As práticas que você registrou foram salvas.');
-          selectedHeading.current?.focus({preventScroll: true});
-        }}>Encerrar roda</button>
-      </div>
-    </div>}
-    <div className="sources chart-actions">
-      {active.favoriteUrl && <a className="saved-chart" href={active.favoriteUrl} target="_blank" rel="noopener noreferrer">Minha cifra ↗</a>}
+    {currentRoda ? <div className="roda-progress">
+      <p role="status">
+        <span><strong>Modo roda</strong> · {currentRoda.label}</span>
+        <strong>{currentRoda.index + 1} de {currentRoda.ids.length}</strong>
+      </p>
+      <progress value={currentRoda.index + 1} max={currentRoda.ids.length} aria-label="Posição na roda" />
+    </div> : <p className="eyebrow">MÚSICA SELECIONADA</p>}
+    <h2 ref={selectedHeading} tabIndex={-1}>{active.title}</h2>
+    <p className="selected-artist">{active.artist}</p>
+    <div className="sources chart-actions" role="group" aria-label="Cifras">
+      {active.favoriteUrl && <a className="saved-chart" href={active.favoriteUrl} target="_blank" rel="noopener noreferrer">Minha cifra <span aria-hidden="true">↗</span></a>}
       {chartButtons}
     </div>
-    <div className="controls">
-      <label>Domínio <select value={active.status} onChange={e => update({status: e.target.value as Status})}>{STATUSES.map(s => <option key={s}>{s}</option>)}</select></label>
-      <button className="primary" onClick={() => update({lastPlayed: new Date().toISOString()})}>Toquei hoje</button>
+    <div className={currentRoda ? 'performance-actions in-roda' : 'performance-actions'}>
+      <button className={playedToday ? 'practice-done' : currentRoda ? undefined : 'primary'}
+        aria-disabled={playedToday || undefined}
+        onClick={() => {if (!playedToday) update({lastPlayed: new Date().toISOString()});}}>
+        {playedToday ? <>Tocada hoje <span aria-hidden="true">✓</span></> : 'Toquei hoje'}
+      </button>
+      {currentRoda && <button className="primary" onClick={advanceRoda}>
+        {lastInRoda ? 'Concluir roda' : 'Próxima música'} {!lastInRoda && <span aria-hidden="true">→</span>}
+      </button>}
     </div>
     <p className="muted practice-date" aria-live="polite">{Number.isFinite(lastPractice) ? `Última prática: ${practiceDate.format(lastPractice)}` : 'Nenhuma prática registrada.'}</p>
-    <div className="groups">{GROUPS.map(g => <label key={g}><input type="checkbox" checked={active.groups.includes(g)} onChange={e => update({groups: e.target.checked ? [...active.groups, g] : active.groups.filter(x => x !== g)})} />{g}</label>)}</div>
+    {rodaNotice && <p className="form-feedback" role="status">{rodaNotice}</p>}
     <details className="disclosure track-extras" key={active.id}>
-      <summary>Ouvir e editar favorito</summary>
+      <summary>Detalhes da faixa</summary>
+      <div className="controls">
+        <label>Domínio <select value={active.status} onChange={e => update({status: e.target.value as Status})}>{STATUSES.map(s => <option key={s}>{s}</option>)}</select></label>
+      </div>
+      <div className="groups">{GROUPS.map(g => <label key={g}><input type="checkbox" checked={active.groups.includes(g)} onChange={e => update({groups: e.target.checked ? [...active.groups, g] : active.groups.filter(x => x !== g)})} />{g}</label>)}</div>
       <div className="sources">{listeningButtons}</div>
       <form className="controls" onSubmit={e => {e.preventDefault(); saveFavorite();}}>
         <input aria-label="Link favorito" aria-invalid={favoriteError} aria-describedby={favoriteFeedback ? 'favorite-help favorite-feedback' : 'favorite-help'} inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="Cole o link da cifra favorita" value={url} onChange={e => {setUrl(e.target.value); setFavoriteFeedback(''); setFavoriteError(false);}} />
@@ -259,6 +277,7 @@ export default function App() {
       <p id="favorite-help" className="muted">HTTPS do Cifra Club ou Ultimate Guitar. Para remover, apague o endereço e salve.</p>
       {favoriteFeedback && <p id="favorite-feedback" role="status" className={'form-feedback' + (favoriteError ? ' error' : '')}>{favoriteFeedback}</p>}
     </details>
+    {currentRoda && !lastInRoda && <button className="end-roda" onClick={() => finishRoda('Roda encerrada.')}>Encerrar roda</button>}
   </section>;
 
   const results = <section aria-label="Resultados do repertório">

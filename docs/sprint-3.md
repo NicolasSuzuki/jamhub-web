@@ -20,4 +20,14 @@ Na prévia mobile de 390 px, a roda percorreu as três faixas de Emo e Rock, exi
 
 ## Próxima validação
 
-Pilotar recomendações e Modo roda com o repertório real no Android após publicação autorizada. PWA e Spotify permanecem como opções futuras.
+### Aceite no Android
+
+1. Abra o site de produção e filtre um grupo com pelo menos duas faixas. Confira se Sugerir música respeita o grupo.
+2. Inicie o Modo roda, abra uma cifra e volte ao app. Confira se a posição na roda permanece e use Toquei hoje. O cartão deve mostrar Tocada hoje.
+3. Avance até a última faixa e use Concluir roda. Reabra o app e confira se a prática ficou registrada.
+
+A Sprint 3 aguarda o resultado desse piloto. Os testes emulados constam na [revisão de UX](ux-review.md).
+
+### Próxima prioridade
+
+Após o aceite, planejar o PWA com foco em instalação na tela inicial do Android, mantendo o domínio atual e o repertório local. O primeiro aceite será instalar, abrir pelo ícone e conferir a biblioteca no mesmo navegador. Acesso offline e integração Spotify ficam em avaliações separadas.

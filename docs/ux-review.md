@@ -37,3 +37,10 @@ Antes do ajuste seguinte, com uma faixa selecionada, o painel de backup ocupava 
 A lista agora vem logo após os filtros. Ao selecionar uma música na Biblioteca, o cartão abre abaixo da faixa e recebe foco no título. Backup e importação ficam em uma seção recolhível ao fim da jornada. Os atalhos do primeiro acesso levam aos formulários, e a restauração mantém a mensagem de confirmação visível.
 
 No celular, a barra inferior mostra ícones de casa, lupa e biblioteca. Os nomes das ações permanecem acessíveis e a seção atual mantém o destaque. O menu de desktop mantém os textos. No navegador do Codex, foram conferidas as larguras de 320 e 390 px, os botões de 48 px, os nomes na árvore de acessibilidade, o foco ao selecionar com Enter, o CSV demo e a restauração a partir da biblioteca vazia. Os 32 testes, o typecheck e o build passaram. As mudanças estão na prévia local.
+## Cartão da faixa no Modo roda
+
+A captura no Android mostrou dois botões de sessão com destaque parecido antes das cifras e controles de edição sempre abertos. O cartão agora começa com a posição na roda e uma barra de progresso. As fontes aparecem lado a lado no celular, com o destino indicado por Abrir cifra ou Buscar cifra. Minha cifra vem primeiro quando houver favorito.
+
+Próxima música recebe o destaque principal da roda. Toquei hoje fica ao lado e muda para Tocada hoje após registrar a prática. Encerrar roda fica separado das ações frequentes. Na última faixa, Concluir roda ocupa a ação principal. Domínio, grupos, links para ouvir e edição do favorito ficam em Detalhes da faixa.
+
+Na prévia do navegador do Codex, Tempo Perdido na quarta posição exibiu as duas buscas e as ações da roda acima da barra inferior em 320 e 390 px, sem rolagem horizontal. Foram verificados o registro pelo teclado, a persistência após recarga, a abertura dos detalhes e a conclusão na nona faixa. A inspeção foi emulada e as alterações estão no workspace local.

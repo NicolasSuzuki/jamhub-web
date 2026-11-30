@@ -6,7 +6,7 @@
 .filters label{max-width:100%}
 .filters select{min-width:0}
 .filter-count{margin:0}
-.selected h2{scroll-margin-top:20px}
+.selected{scroll-margin-top:12px}
 .saved-chart,.track-favorite{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 12px;border:1px solid var(--green);border-radius:8px;color:#a4f4be;text-decoration:none}
 .saved-chart{font-weight:700}
 .saved-chart:hover,.track-favorite:hover{background:#24392c}
@@ -29,9 +29,23 @@ input[aria-invalid=true]{border-color:#ffb4b4}
 .clear-filters{min-height:44px;padding:6px 10px;font-size:13px}
 .track-extras{margin-top:16px}
 .practice-date{margin:8px 0 0}
-.roda-controls{padding:10px 12px;background:#24392c;border-radius:9px}
-.roda-controls p{margin:0;color:#d5f2df}
-.roda-controls button{min-height:44px}
+.roda-progress{margin-bottom:14px}
+.roda-progress p{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 6px;font-size:13px}
+.roda-progress strong{color:#b4f4c7}
+.roda-progress p > strong{flex-shrink:0}
+.roda-progress progress{display:block;width:100%;height:5px;accent-color:var(--green);border:0;border-radius:99px;overflow:hidden;background:#383838}
+.roda-progress progress::-webkit-progress-bar{background:#383838}
+.roda-progress progress::-webkit-progress-value{background:var(--green)}
+.roda-progress progress::-moz-progress-bar{background:var(--green)}
+.selected-artist{margin-bottom:10px}
+.sources .provider-chart{display:grid;gap:3px;align-content:center;min-height:48px}
+.provider-chart > span{font-size:12px;color:var(--muted)}
+.performance-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
+.performance-actions button,.end-roda{min-height:48px}
+.performance-actions .practice-done{border-color:#4b9969;background:#24392c;color:#b4f4c7;cursor:default}
+.end-roda{background:transparent;border:0;color:var(--muted);padding-inline:0;text-decoration:underline;text-underline-offset:4px}
+.end-roda:hover{background:transparent;color:#f4f4f4}
+.track-extras .groups{margin:12px}
 .onboarding-actions a{display:inline-flex;align-items:center;min-height:44px;padding:10px 14px;border:1px solid #56836a;border-radius:9px;text-decoration:none;font-weight:700}
 .onboarding-actions a:hover{background:#24392c}
 .onboarding-actions .primary-action{background:var(--green);color:#0b2112;border-color:var(--green)}
@@ -45,6 +59,10 @@ input[aria-invalid=true]{border-color:#ffb4b4}
 .onboarding-tools > summary{display:none}
 .onboarding-tools > .data-tools-content{padding:0}
 @media(max-width:700px){
+  .chart-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .chart-actions .saved-chart{grid-column:1/-1;justify-content:space-between;min-height:48px}
+  .performance-actions.in-roda{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}
+  .performance-actions button{padding-inline:8px}
   nav{gap:8px}
   .nav{display:grid;place-items:center;min-height:48px;padding:8px}
   .nav-icon{display:block}
