@@ -28,6 +28,7 @@ input[aria-invalid=true]{border-color:#ffb4b4}
 .filter-result{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .clear-filters{min-height:44px;padding:6px 10px;font-size:13px}
 .track-extras{margin-top:16px}
+.practice-date{margin:8px 0 0}
 .onboarding-actions a{display:inline-flex;align-items:center;min-height:44px;padding:10px 14px;border:1px solid #56836a;border-radius:9px;text-decoration:none;font-weight:700}
 .onboarding-actions a:hover{background:#24392c}
 .onboarding-actions .primary-action{background:var(--green);color:#0b2112;border-color:var(--green)}

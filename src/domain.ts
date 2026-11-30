@@ -68,4 +68,29 @@ export function filterSongs(songs:Song[], filters:SongFilters):Song[]{
 }
 export function links(title:string,artist:string):Record<Provider,string>{const q=`${title} ${artist}`.trim();return {cifra:'https://www.google.com/search?q='+encodeURIComponent(`site:cifraclub.com.br ${q}`),ultimate:'https://www.google.com/search?q='+encodeURIComponent(`site:ultimate-guitar.com ${q}`),youtube:'https://www.youtube.com/results?search_query='+encodeURIComponent(`${q} violão karaoke`),spotify:'https://open.spotify.com/search/'+encodeURIComponent(q)};}
 export function safeFavorite(raw:string):string|undefined {try{const url=new URL(raw.trim());const host=url.hostname.toLowerCase();if(url.protocol==='https:'&&!url.username&&!url.password&&!url.port&&['cifraclub.com.br','ultimate-guitar.com'].some(domain=>host===domain||host.endsWith('.'+domain)))return url.href;}catch{}return undefined;}
-export function suggest(songs:Song[], group:Group|'Todos', mode:'discover'|'review'|'any', current?:string, random=Math.random):Song|undefined {let pool=songs.filter(s=>(group==='Todos'||s.groups.includes(group))&&(mode==='any'||(mode==='discover'?s.status!=='Dominada':s.status==='Dominada'||s.status==='Aprendendo')));if(pool.length>1)pool=pool.filter(s=>s.id!==current);if(mode==='review')pool.sort((a,b)=>(a.lastPlayed??'').localeCompare(b.lastPlayed??''));if(!pool.length)return undefined;return mode==='review'?pool[0]:pool[Math.floor(random()*pool.length)];}
+export type SuggestionMode = 'discover' | 'review' | 'any';
+
+function practiceOrder(song: Song) {
+  const time = song.lastPlayed ? Date.parse(song.lastPlayed) : NaN;
+  return Number.isFinite(time) ? time : -Infinity;
+}
+
+export function suggest(
+  songs: Song[], group: Group | 'Todos', mode: SuggestionMode,
+  current?: string, random = Math.random, reviewed?: ReadonlySet<string>,
+): Song | undefined {
+  let pool = songs.filter(song => (group === 'Todos' || song.groups.includes(group))
+    && (mode === 'any' || (mode === 'discover' ? song.status !== 'Dominada' : song.status !== 'Quero tocar')));
+  if (pool.length > 1) pool = pool.filter(song => song.id !== current);
+  if (pool.length === 0) return undefined;
+  if (mode !== 'review') return pool[Math.floor(random() * pool.length)];
+
+  // Find the oldest eligible song, then prefer an option not yet shown this round.
+  const oldestFirst = (a: Song, b: Song) => {
+    const first = practiceOrder(a);
+    const second = practiceOrder(b);
+    return first === second ? 0 : first - second;
+  };
+  pool.sort(oldestFirst);
+  return pool.find(song => !reviewed?.has(song.id)) ?? pool[0];
+}

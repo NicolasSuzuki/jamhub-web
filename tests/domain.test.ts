@@ -92,6 +92,29 @@ test('revisão prioriza nunca tocadas, depois a data mais antiga, sem mutar entr
  assert.deepEqual(songs,[recent,old,never,wanted]);
 });
 
+test('revisão percorre candidatas elegíveis antes de reiniciar a rodada', () => {
+ const tracks = ['Primeira', 'Segunda', 'Terceira'].map(title => ({
+  ...newSong(title, 'Artista', 'Demo'), status: 'Aprendendo' as const, groups: ['Emo e Rock' as const],
+ }));
+ const other = {...newSong('Outro grupo', 'Artista', 'Demo'), status: 'Dominada' as const};
+ const shown = new Set<string>();
+ let current: string | undefined;
+ for (const expected of tracks) {
+  const next = suggest([other, ...tracks], 'Emo e Rock', 'review', current, undefined, shown);
+  assert.equal(next?.id, expected.id);
+  shown.add(expected.id);
+  current = next?.id;
+ }
+ assert.equal(suggest([other, ...tracks], 'Emo e Rock', 'review', current, undefined, shown)?.id, tracks[0].id);
+ assert.equal(suggest([tracks[2]], 'Emo e Rock', 'review', current, undefined, shown)?.id, tracks[2].id);
+});
+
+test('revisão compara o horário de prática mesmo quando os fusos diferem', () => {
+ const recent = {...newSong('Recente', 'Artista', 'Demo'), status: 'Aprendendo' as const, lastPlayed: '2026-11-30T08:00:00-03:00'};
+ const old = {...newSong('Antiga', 'Artista', 'Demo'), status: 'Dominada' as const, lastPlayed: '2026-11-30T10:00:00Z'};
+ assert.equal(suggest([recent, old], 'Todos', 'review')?.id, old.id);
+});
+
 test('sugestões cobrem todos os grupos e biblioteca vazia',()=>{
  for(const group of ['Clássicos e MPB','Emo e Rock','Internacional'] as const){
   const s={...newSong(group,'A','P'),groups:[group]};

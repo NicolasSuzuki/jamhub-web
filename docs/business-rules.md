@@ -8,7 +8,7 @@
 | RN04 — Domínio | Usuário seleciona estado | Quero tocar, Aprendendo ou Dominada | Não é avaliado automaticamente |
 | RN05 — Grupos | Usuário marca grupos da música | Uma faixa pode ter zero ou múltiplos grupos | Grupos fixos na Sprint 0 |
 | RN06 — Sugestão | Usuário seleciona filtros e modo | Usa o mesmo conjunto filtrado da biblioteca; sorteia ou prioriza revisão mais antiga | Sem elegíveis: aviso; pode repetir se só houver uma faixa |
-| RN07 — Revisão | Modo revisar | Aprendendo/Dominada; mais antiga ou nunca tocada primeiro | Não mede habilidade; exclui atual se houver outra elegível |
+| RN07 — Revisão | Modo revisar | Aprendendo e Dominada, com prioridade para faixas nunca tocadas e depois para a prática mais antiga. Em cada rodada, prioriza faixas ainda não sugeridas | Pula a faixa atual quando há alternativa. A rodada é da sessão e usa os filtros da sugestão |
 | RN08 — Prática | Clica Toquei hoje | Atualiza data ISO de última prática | Sem histórico de sessões ainda |
 | RN09 — Fonte | Música/artista disponíveis | Links externos com termos codificados | Não afirma que cifra existe; sem resultado agregado |
 | RN10 — Favorito | URL HTTPS de domínio permitido | Guarda link para acesso direto | URL inválida rejeitada; campo vazio remove favorito |

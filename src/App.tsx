@@ -1,5 +1,5 @@
 import {Fragment, useEffect, useRef, useState} from 'react';
-import {GROUPS, STATUSES, filterSongs, importCsv, mergeSongs, newSong, safeFavorite, sourceLinks, suggest, type Group, type Song, type Status} from './domain';
+import {GROUPS, STATUSES, filterSongs, importCsv, mergeSongs, newSong, safeFavorite, sourceLinks, suggest, type Group, type Song, type Status, type SuggestionMode} from './domain';
 import {loadSongs, saveSongs} from './storage';
 import BackupPanel from './BackupPanel';
 
@@ -15,6 +15,8 @@ const navigation = [
 function songCount(count: number) {
   return `${count} ${count === 1 ? 'música' : 'músicas'}`;
 }
+
+const practiceDate = new Intl.DateTimeFormat('pt-BR', {dateStyle: 'medium'});
 
 export default function App() {
   const [initial] = useState(loadSongs);
@@ -38,10 +40,13 @@ export default function App() {
   const [dataToolsOpen, setDataToolsOpen] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const latestSongs = useRef(songs);
+  const reviewRound = useRef<{scope: string; shown: Set<string>}>({scope: '', shown: new Set()});
   const selectedHeading = useRef<HTMLHeadingElement>(null);
   const active = songs.find(s => s.id === selected);
   const playlists = [...new Set(songs.flatMap(s => s.playlists))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  const visible = filterSongs(songs, {query, group, status, playlist: playlistFilter, onlySavedCharts});
+  const filters = {query, group, status, playlist: playlistFilter, onlySavedCharts};
+  const visible = filterSongs(songs, filters);
+  const lastPractice = active?.lastPlayed ? Date.parse(active.lastPlayed) : NaN;
   const advancedFilterCount = Number(Boolean(playlistFilter)) + Number(group !== 'Todos')
     + Number(status !== 'Todos') + Number(onlySavedCharts);
   const hasFilters = Boolean(query.trim() || advancedFilterCount);
@@ -103,9 +108,16 @@ export default function App() {
     }
   }
 
-  function recommend(mode: 'discover' | 'review' | 'any') {
-    const song = suggest(visible, group, mode, selected);
+  function recommend(mode: SuggestionMode) {
+    const scope = JSON.stringify(filters);
+    if (mode === 'review' && reviewRound.current.scope !== scope) {
+      reviewRound.current = {scope, shown: new Set()};
+    }
+    const shown = mode === 'review' ? reviewRound.current.shown : undefined;
+    const song = suggest(visible, group, mode, selected, undefined, shown);
     if (song) {
+      if (shown?.has(song.id)) shown.clear();
+      shown?.add(song.id);
       choose(song);
       setMessage('');
     } else {
@@ -170,6 +182,7 @@ export default function App() {
     setUrl('');
     setFavoriteFeedback('');
     setFavoriteError(false);
+    reviewRound.current.shown.clear();
     clearFilters();
     setDataToolsOpen(true);
     setTab('library');
@@ -195,6 +208,7 @@ export default function App() {
       <label>Domínio <select value={active.status} onChange={e => update({status: e.target.value as Status})}>{STATUSES.map(s => <option key={s}>{s}</option>)}</select></label>
       <button className="primary" onClick={() => update({lastPlayed: new Date().toISOString()})}>Toquei hoje</button>
     </div>
+    <p className="muted practice-date" aria-live="polite">{Number.isFinite(lastPractice) ? `Última prática: ${practiceDate.format(lastPractice)}` : 'Nenhuma prática registrada.'}</p>
     <div className="groups">{GROUPS.map(g => <label key={g}><input type="checkbox" checked={active.groups.includes(g)} onChange={e => update({groups: e.target.checked ? [...active.groups, g] : active.groups.filter(x => x !== g)})} />{g}</label>)}</div>
     <details className="disclosure track-extras" key={active.id}>
       <summary>Ouvir e editar favorito</summary>

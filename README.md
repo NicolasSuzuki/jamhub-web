@@ -73,6 +73,7 @@ O arquivo é processado no navegador. O limite é de 20 MB e a gravação depend
 - [Plano de testes](docs/testing.md)
 - [Encerramento da Sprint 1 e roteiro Android](docs/sprint-1.md)
 - [Planejamento da Sprint 2](docs/sprint-2-plan.md)
+- [Revisão e recomendações da Sprint 3](docs/sprint-3.md)
 - [Nomes](docs/naming.md)
 - [Prompt inicial do Codex](docs/codex-start.md)
 - [Instruções permanentes do agente](AGENTS.md)

@@ -40,5 +40,5 @@ A melhoria de filtros e favoritos já está disponível e serve de base para a S
 ### Depois da Sprint 1
 
 Sprint 2: [exportação, restauração e migração para hospedagem estática](sprint-2-plan.md). Edição de grupos e filtros de dificuldade e afinação ficam para reavaliação após a migração.
-Sprint 3: personalizar recomendações, priorizar revisões e modo roda; usar playlists como universo de músicas, não dados de popularidade inventados. Aceite: sugestão útil em cada grupo. Estimativa 4–6h.
+Sprint 3: [revisão em rodadas, recomendações por grupo e modo roda](sprint-3.md). A primeira entrega da revisão foi validada localmente.
 Sprint 4 opcional: PWA e OAuth Spotify se elegível. Reavaliar custo e políticas antes.
