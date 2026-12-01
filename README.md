@@ -23,7 +23,7 @@ npm run preview
 
 ## Primeiro teste
 
-1. No Início vazio, use **Importar CSV**. Em um repertório preenchido, abra **Biblioteca → Importar e fazer backup**. Use `examples/playlist-demo.csv` ou um CSV de uma playlist sua. O exemplo contém dados de demonstração.
+1. No Início vazio, use **Experimentar com músicas de exemplo** para carregar 39 faixas e 20 links de cifras, sem conta ou arquivo. A amostra começa sem histórico, domínio registrado ou grupos pessoais. Para usar uma playlist sua, escolha **Importar CSV**. Em um repertório preenchido, a importação fica em **Biblioteca → Importar e fazer backup**.
 2. Selecione uma faixa, defina seu nível, marque um ou mais grupos e abra uma fonte externa.
 3. Copie a URL da versão preferida da cifra e salve em Minha cifra. Depois, abra diretamente por esse atalho.
 4. Filtre por música/artista, playlist, grupo, domínio ou Só com cifra salva. Sugerir música, Quero aprender e Quero revisar usam o mesmo conjunto filtrado. Os grupos são classificados manualmente.

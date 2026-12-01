@@ -1,0 +1,455 @@
+{
+  "format": "jamhub-backup",
+  "version": 1,
+  "songs": [
+    {
+      "id": "[\"pontes indestrutiveis\",\"charlie brown jr.\"]",
+      "title": "Pontes Indestrutíveis",
+      "artist": "Charlie Brown Jr.",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null,
+      "favoriteUrl": "https://www.cifraclub.com.br/charlie-brown-jr/pontes-indestrutiveis/"
+    },
+    {
+      "id": "[\"cedo ou tarde\",\"nx zero\"]",
+      "title": "Cedo ou Tarde",
+      "artist": "NX Zero",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null,
+      "favoriteUrl": "https://tabs.ultimate-guitar.com/tab/nx-zero/cedo-ou-tarde-chords-3779402"
+    },
+    {
+      "id": "[\"alguem que te faz sorrir\",\"fresno\"]",
+      "title": "Alguém Que Te Faz Sorrir",
+      "artist": "Fresno",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null,
+      "favoriteUrl": "https://www.cifraclub.com.br/fresno/alguem-que-te-faz-sorrir/"
+    },
+    {
+      "id": "[\"tempo perdido\",\"legiao urbana\"]",
+      "title": "Tempo Perdido",
+      "artist": "Legião Urbana",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null,
+      "favoriteUrl": "https://www.cifraclub.com.br/legiao-urbana/tempo-perdido/"
+    },
+    {
+      "id": "[\"yellow\",\"coldplay\"]",
+      "title": "Yellow",
+      "artist": "Coldplay",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null,
+      "favoriteUrl": "https://www.cifraclub.com.br/coldplay/yellow/"
+    },
+    {
+      "id": "[\"the only exception\",\"paramore\"]",
+      "title": "The Only Exception",
+      "artist": "Paramore",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null,
+      "favoriteUrl": "https://tabs.ultimate-guitar.com/tab/paramore/the-only-exception-chords-1203741"
+    },
+    {
+      "id": "[\"pagina de amigos\",\"chitaozinho & xororo\"]",
+      "title": "Página de Amigos",
+      "artist": "Chitãozinho & Xororó",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null,
+      "favoriteUrl": "https://www.cifraclub.com.br/chitaozinho-e-xororo/pagina-de-amigos/"
+    },
+    {
+      "id": "[\"doomed\",\"bring me the horizon\"]",
+      "title": "Doomed",
+      "artist": "Bring Me The Horizon",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null
+    },
+    {
+      "id": "[\"11 minutes\",\"yungblud;halsey\"]",
+      "title": "11 Minutes",
+      "artist": "YUNGBLUD;Halsey",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null
+    },
+    {
+      "id": "[\"wonderwall\",\"oasis\"]",
+      "title": "Wonderwall",
+      "artist": "Oasis",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null,
+      "favoriteUrl": "https://www.cifraclub.com.br/oasis/wonderwall/"
+    },
+    {
+      "id": "[\"stand by me (live at lake powell)\",\"music travel love\"]",
+      "title": "Stand by Me (Live at Lake Powell)",
+      "artist": "Music Travel Love",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null,
+      "favoriteUrl": "https://www.cifraclub.com.br/king-ben-e/stand-by-me/"
+    },
+    {
+      "id": "[\"can i have this dance\",\"high school musical cast;vanessa hudgens;zac efron;disney\"]",
+      "title": "Can I Have This Dance",
+      "artist": "High School Musical Cast;Vanessa Hudgens;Zac Efron;Disney",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null,
+      "favoriteUrl": "https://www.cifraclub.com.br/high-school-musical/can-have-this-dance/"
+    },
+    {
+      "id": "[\"i don't want to miss a thing\",\"boyce avenue;jennel garcia\"]",
+      "title": "I Don't Want to Miss a Thing",
+      "artist": "Boyce Avenue;Jennel Garcia",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null,
+      "favoriteUrl": "https://www.cifraclub.com.br/aerosmith/i-dont-wanna-miss-thing/"
+    },
+    {
+      "id": "[\"hey there delilah\",\"boyce avenue\"]",
+      "title": "Hey There Delilah",
+      "artist": "Boyce Avenue",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null
+    },
+    {
+      "id": "[\"can you feel the love tonight\",\"boyce avenue;connie talbot\"]",
+      "title": "Can You Feel the Love Tonight",
+      "artist": "Boyce Avenue;Connie Talbot",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null,
+      "favoriteUrl": "https://tabs.ultimate-guitar.com/tab/elton-john/can-you-feel-the-love-tonight-chords-519520"
+    },
+    {
+      "id": "[\"heaven\",\"boyce avenue;megan nicole\"]",
+      "title": "Heaven",
+      "artist": "Boyce Avenue;Megan Nicole",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null,
+      "favoriteUrl": "https://tabs.ultimate-guitar.com/tab/boyce-avenue/heaven-chords-1159461"
+    },
+    {
+      "id": "[\"i'll be there\",\"the jackson 5\"]",
+      "title": "I'll Be There",
+      "artist": "The Jackson 5",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null
+    },
+    {
+      "id": "[\"dandelions\",\"ruth b.\"]",
+      "title": "Dandelions",
+      "artist": "Ruth B.",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null,
+      "favoriteUrl": "https://www.cifraclub.com.br/ruth-b/dandelions/"
+    },
+    {
+      "id": "[\"endlessly\",\"the cab\"]",
+      "title": "Endlessly",
+      "artist": "The Cab",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null
+    },
+    {
+      "id": "[\"everyday\",\"troy;gabriella;disney\"]",
+      "title": "Everyday",
+      "artist": "Troy;Gabriella;Disney",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null,
+      "favoriteUrl": "https://www.cifraclub.com.br/high-school-musical/everyday/"
+    },
+    {
+      "id": "[\"all i ask\",\"piano project\"]",
+      "title": "All I Ask",
+      "artist": "Piano Project",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null
+    },
+    {
+      "id": "[\"no air\",\"boyce avenue;jennel garcia\"]",
+      "title": "No Air",
+      "artist": "Boyce Avenue;Jennel Garcia",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null,
+      "favoriteUrl": "https://www.cifraclub.com.br/boyce-avenue/no-air/"
+    },
+    {
+      "id": "[\"never let you go\",\"justin bieber\"]",
+      "title": "Never Let You Go",
+      "artist": "Justin Bieber",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null,
+      "favoriteUrl": "https://www.cifraclub.com.br/justin-bieber/never-let-you-go-acustica/"
+    },
+    {
+      "id": "[\"love story - violin and cello duet for weddings\",\"james teal;james acampora\"]",
+      "title": "Love Story - Violin and Cello Duet for Weddings",
+      "artist": "James Teal;James Acampora",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null
+    },
+    {
+      "id": "[\"turning page\",\"sleeping at last\"]",
+      "title": "Turning Page",
+      "artist": "Sleeping At Last",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null,
+      "favoriteUrl": "https://www.cifraclub.com.br/sleeping-at-last/turning-page/kkmskh.html"
+    },
+    {
+      "id": "[\"gravity\",\"sara bareilles\"]",
+      "title": "Gravity",
+      "artist": "Sara Bareilles",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null
+    },
+    {
+      "id": "[\"how long will i love you\",\"ellie goulding\"]",
+      "title": "How Long Will I Love You",
+      "artist": "Ellie Goulding",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null
+    },
+    {
+      "id": "[\"how long will i love you\",\"pop in love\"]",
+      "title": "How Long Will I Love You",
+      "artist": "Pop in Love",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null
+    },
+    {
+      "id": "[\"simply the best\",\"billianne\"]",
+      "title": "Simply The Best",
+      "artist": "Billianne",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null
+    },
+    {
+      "id": "[\"from this moment on\",\"shania twain\"]",
+      "title": "From This Moment On",
+      "artist": "Shania Twain",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null
+    },
+    {
+      "id": "[\"se eu nao te amasse tanto assim\",\"ivete sangalo\"]",
+      "title": "Se Eu Não Te Amasse Tanto Assim",
+      "artist": "Ivete Sangalo",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null,
+      "favoriteUrl": "https://www.cifraclub.com.br/ivete-sangalo/se-eu-nao-te-amasse-tanto-assim/simplificada.html"
+    },
+    {
+      "id": "[\"love love\",\"gilsons\"]",
+      "title": "Love Love",
+      "artist": "Gilsons",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null
+    },
+    {
+      "id": "[\"devagarinho\",\"gilsons;mariana volker\"]",
+      "title": "Devagarinho",
+      "artist": "Gilsons;Mariana Volker",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null
+    },
+    {
+      "id": "[\"when you look me in the eyes\",\"jonas brothers\"]",
+      "title": "When You Look Me In The Eyes",
+      "artist": "Jonas Brothers",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null
+    },
+    {
+      "id": "[\"all about us\",\"he is we;owl city\"]",
+      "title": "All About Us",
+      "artist": "He Is We;Owl City",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null
+    },
+    {
+      "id": "[\"all star - ao vivo\",\"nando reis\"]",
+      "title": "All Star - Ao Vivo",
+      "artist": "Nando Reis",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null
+    },
+    {
+      "id": "[\"absofuckinglutely\",\"perrie\"]",
+      "title": "Absofuckinglutely",
+      "artist": "Perrie",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null,
+      "favoriteUrl": "https://tabs.ultimate-guitar.com/tab/perrie/absofuckinglutely-chords-5963354"
+    },
+    {
+      "id": "[\"someday we'll know\",\"mandy moore;jonathan foreman\"]",
+      "title": "Someday We'll Know",
+      "artist": "Mandy Moore;Jonathan Foreman",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null
+    },
+    {
+      "id": "[\"because you loved me (theme from \\\"up close and personal\\\")\",\"celine dion\"]",
+      "title": "Because You Loved Me (Theme from \"Up Close and Personal\")",
+      "artist": "Céline Dion",
+      "playlists": [
+        "Demonstração"
+      ],
+      "groups": [],
+      "status": "Quero tocar",
+      "lastPlayed": null
+    }
+  ]
+}

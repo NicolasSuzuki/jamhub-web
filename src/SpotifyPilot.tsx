@@ -1,8 +1,8 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import App from './App';
-import {normalize} from './domain';
+import {mergeSongs, newSong, normalize} from './domain';
 import {spotifyPlaylistId, startSpotify, type SpotifyLibrarySession, type SpotifyPlaylist, type SpotifyReader} from './spotify';
-import {loadSongs} from './storage';
+import {loadSongs, saveSongs} from './storage';
 
 type PlaylistResult = {
   id: string;
@@ -25,6 +25,7 @@ export default function SpotifyPilot({clientId, connection}: {
   const [playlistLink, setPlaylistLink] = useState('');
   const [result, setResult] = useState<PlaylistResult>();
   const [libraryView, setLibraryView] = useState(false);
+  const [importMessage, setImportMessage] = useState<string>();
   const [session, setSession] = useState<SpotifyLibrarySession>();
   const [notice, setNotice] = useState(connection ? 'Conectando ao Spotify…' : '');
   const [error, setError] = useState('');
@@ -166,12 +167,31 @@ export default function SpotifyPilot({clientId, connection}: {
     setLibraryView(true);
   }
 
-  if (libraryView) return <App initialLibrary spotifySession={session} onSpotifyDisconnect={disconnect} onOpenSpotify={() => {
+  function saveToLibrary() {
+    const library = loadSongs();
+    if (library.error) {
+      setError(library.error);
+      return;
+    }
+    try {
+      const imported = sessionTracks.map(({title, artist}) => newSong(title, artist, 'Importação Spotify'));
+      const next = mergeSongs(library.songs, imported);
+      saveSongs(next);
+      setImportMessage(`Importação concluída. Músicas novas: ${next.length - library.songs.length}.`);
+      setSession(undefined);
+      openLibrary();
+    } catch {
+      setError('Não foi possível salvar a importação. Verifique o armazenamento do navegador.');
+    }
+  }
+
+  if (libraryView) return <App initialLibrary initialMessage={importMessage} spotifySession={session} onSpotifyDisconnect={disconnect} onOpenSpotify={() => {
     history.replaceState(history.state, '', '/spotify?from=import');
     returnToPicker.current = true;
     setNotice('');
     setError('');
     setResult(undefined);
+    setImportMessage(undefined);
     setLibraryView(false);
   }} />;
 
@@ -231,12 +251,12 @@ export default function SpotifyPilot({clientId, connection}: {
         <button className="spotify-action" onClick={() => {returnToPicker.current = true; setResult(undefined);}}>Outra playlist</button>
       </div>
       {sessionTracks.length > 0 ? <>
-        <p>{sessionTracks.length === 1 ? '1 faixa disponível na Biblioteca durante esta sessão.'
-          : `${sessionTracks.length} faixas disponíveis na Biblioteca durante esta sessão.`}</p>
-        <button className="primary spotify-action spotify-import-button" onClick={() => {
+        <p>{sessionTracks.length} {sessionTracks.length === 1 ? 'faixa disponível' : 'faixas disponíveis'}. Ao salvar, o JamHub guarda título e artista no repertório deste aparelho e no próximo backup.</p>
+        <button className="primary spotify-action spotify-import-button" onClick={saveToLibrary}>Salvar no repertório</button>
+        <button className="spotify-action" onClick={() => {
           setSession({name: result.name ?? 'Playlist do Spotify', url: `https://open.spotify.com/playlist/${result.id}`, tracks: sessionTracks});
           openLibrary();
-        }}>Importar para a sessão</button>
+        }}>Usar só nesta sessão</button>
       </> : <p>O Spotify não retornou faixas disponíveis para esta playlist.</p>}
       <details className="disclosure spotify-details">
         <summary>Detalhes da leitura</summary>
@@ -252,7 +272,7 @@ export default function SpotifyPilot({clientId, connection}: {
         {!result && playlists && <button className="spotify-action" disabled={busy} onClick={() => void listPlaylists(reader)}>Atualizar playlists</button>}
         <button className="spotify-action" onClick={disconnect}>Desconectar</button>
       </div>}
-      <p>O JamHub consulta as playlists com permissão de leitura. A sessão e a prévia ficam em memória e são descartadas ao desconectar ou sair. Você pode revogar a permissão nos <a href="https://www.spotify.com/account/apps/" target="_blank" rel="noreferrer">apps da sua conta Spotify</a>.</p>
+      <p>O JamHub consulta as playlists com permissão de leitura. A sessão e a prévia são descartadas ao sair. Se você escolher salvar no repertório, os títulos e artistas passam a fazer parte da biblioteca local e dos backups. Você pode revogar a permissão nos <a href="https://www.spotify.com/account/apps/" target="_blank" rel="noreferrer">apps da sua conta Spotify</a>.</p>
     </details>
   </main>;
 }

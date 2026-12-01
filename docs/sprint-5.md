@@ -119,3 +119,7 @@ Em desenvolvimento local. Após escolher a playlist, **Importar para a sessão**
 As faixas ficam em memória, sem entrar no localStorage ou no backup. Desconectar ou recarregar retorna ao repertório salvo. O logotipo liga à playlist original e cada faixa expandida oferece um link para a gravação no Spotify, Cifra Club e Ultimate Guitar.
 
 Na prévia local do navegador do Codex, 32 itens sintéticos resultaram em 31 faixas únicas, das quais uma já estava salva. Foram conferidos o foco após importar, a busca sem acento, a cifra favorita, a troca de playlist, a alternância entre origens, a limpeza após desconectar ou recarregar e a ausência de rolagem horizontal em 320 e 390 px. A validação com Spotify real no Android/PWA segue pendente.
+
+### Salvamento solicitado pelo Product Owner
+
+A revisão local oferece **Salvar no repertório** como ação explícita. A opção converte apenas título e artista para o modelo de faixa já utilizado pelo CSV. A mesclagem preserva favoritos, domínio e prática existentes. As novas faixas passam a integrar a biblioteca local e o backup, sem guardar IDs ou URLs do Spotify, nomes das playlists da conta ou credenciais. **Usar só nesta sessão** continua disponível. A decisão de produto não representa confirmação do Spotify sobre retenção. A validação com conta real segue pendente.

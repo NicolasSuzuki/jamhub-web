@@ -220,3 +220,28 @@ input[aria-invalid=true]{border-color:#ffb4b4}
 .spotify-library-track-actions{padding:12px}
 .spotify-library-track-actions .sources{margin-top:0}
 .spotify-library-track-actions .chart-alternatives{margin-top:0}
+
+.home-track-dock{width:min(350px,calc(100vw - 40px));max-height:calc(100dvh - 40px);overflow:auto;border:1px solid #35754d;border-radius:16px;background:var(--panel);box-shadow:0 12px 32px #0006}
+.home-track-dock>summary{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 12px;min-height:52px;cursor:pointer;overflow-wrap:anywhere}
+.home-track-dock>summary strong{color:#b4f4c7}
+.home-track-dock[open]>summary strong{display:none}
+.home-track-dock .selected,.track-dialog .selected{border:0;border-radius:0}
+.home-track-dock .chart-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.home-track-dock .saved-chart{grid-column:1/-1}
+@media(min-width:1080px){
+  .shell.has-home-track{grid-template-columns:220px minmax(0,1fr) 370px}
+  .home-track-dock{position:sticky;top:24px;align-self:start;margin:24px 20px 0 0}
+  .has-home-track .home-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(min-width:701px) and (max-width:1079px){
+  .home-track-dock{position:fixed;right:16px;bottom:16px;z-index:2}
+  .shell.has-home-track>main{padding-bottom:100px}
+}
+.mobile-track-bar{position:fixed;z-index:3;inset-inline:8px;bottom:calc(64px + max(0px, env(safe-area-inset-bottom) - 8px));min-height:58px;display:flex;align-items:center;gap:10px;text-align:left;background:#24392c;border-color:#4b9969;padding:8px 12px}
+.mobile-track-bar .track-text>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.track-open-label{color:#b4f4c7;font-size:13px}
+.track-dialog{position:fixed;inset:0;width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);border:0;background:var(--panel);color:inherit;overflow:auto}
+.track-dialog-top{position:sticky;top:0;z-index:1;display:flex;justify-content:end;padding:8px 15px;background:var(--panel)}
+.track-dialog-top button{min-height:44px}
+body:has(.track-dialog[open]){overflow:hidden}
+@media(max-width:700px){.shell.has-home-track>main{padding-bottom:calc(152px + env(safe-area-inset-bottom))}}

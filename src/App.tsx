@@ -6,6 +6,8 @@ import ChartSearchPilot from './ChartSearchPilot';
 import SpotifyLibrary from './SpotifyLibrary';
 import type {SpotifyLibrarySession} from './spotify';
 import {chartSearchDemo} from './chart-candidates';
+import demoBackup from '../examples/repertoire-default.json?raw';
+import {parseBackup} from './backup';
 
 const labels = {cifra: 'Cifra Club', ultimate: 'Ultimate Guitar', youtube: 'YouTube', spotify: 'Spotify'};
 const chartProviders = ['cifra', 'ultimate'] as const;
@@ -23,16 +25,17 @@ function songCount(count: number) {
 
 const practiceDate = new Intl.DateTimeFormat('pt-BR', {dateStyle: 'medium'});
 
-export default function App({showImport = false, initialLibrary = false, spotifySession, onOpenSpotify, onSpotifyDisconnect}: {
+export default function App({showImport = false, initialLibrary = false, initialMessage, spotifySession, onOpenSpotify, onSpotifyDisconnect}: {
   showImport?: boolean;
   initialLibrary?: boolean;
+  initialMessage?: string;
   spotifySession?: SpotifyLibrarySession;
   onOpenSpotify?: () => void;
   onSpotifyDisconnect?: () => void;
 }) {
   const [initial] = useState(loadSongs);
   const [songs, setSongs] = useState(initial.songs);
-  const [message, setMessage] = useState(initial.error);
+  const [message, setMessage] = useState(initial.error ?? initialMessage);
   const [tab, setTab] = useState<Page>(showImport || initialLibrary ? 'library' : 'home');
   const [focusTarget, setFocusTarget] = useState<string | undefined>(showImport ? 'playlist-import' : initialLibrary ? 'page-title' : undefined);
   const [showSpotify, setShowSpotify] = useState(Boolean(spotifySession));
@@ -61,6 +64,11 @@ export default function App({showImport = false, initialLibrary = false, spotify
   const [roda, setRoda] = useState<{ids: string[]; index: number; label: string}>();
   const [rodaNotice, setRodaNotice] = useState('');
   const selectedHeading = useRef<HTMLHeadingElement>(null);
+  const trackDialog = useRef<HTMLDialogElement>(null);
+  const mobileTrackButton = useRef<HTMLButtonElement>(null);
+  const desktopTrackSummary = useRef<HTMLElement>(null);
+  const [mobile, setMobile] = useState(() => matchMedia('(max-width: 700px)').matches);
+  const [dockOpen, setDockOpen] = useState(() => matchMedia('(min-width: 1080px)').matches);
   const active = songs.find(s => s.id === selected);
   const playlists = [...new Set(songs.flatMap(s => s.playlists))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const filters = {query, group, status, playlist: playlistFilter, onlySavedCharts};
@@ -73,9 +81,26 @@ export default function App({showImport = false, initialLibrary = false, spotify
   const isEmptyHome = tab === 'home' && songs.length === 0;
   const currentSession = tab !== 'home' && showSpotify ? spotifySession : undefined;
   const songTotal = currentSession?.tracks.length ?? songs.length;
+  const hasHomeTrack = tab === 'home' && Boolean(active);
+
+  useEffect(() => {
+    const screen = matchMedia('(max-width: 700px)');
+    const resize = () => setMobile(screen.matches);
+    screen.addEventListener('change', resize);
+    return () => screen.removeEventListener('change', resize);
+  }, []);
 
   useEffect(() => {
     if (!selectionRequest) return;
+    if (mobileTrackButton.current && !trackDialog.current?.open) {
+      mobileTrackButton.current.focus({preventScroll: true});
+      return;
+    }
+    if (desktopTrackSummary.current) {
+      const dock = desktopTrackSummary.current.parentElement;
+      (dock instanceof HTMLDetailsElement && dock.open ? selectedHeading.current : desktopTrackSummary.current)?.focus({preventScroll: true});
+      return;
+    }
     selectedHeading.current?.focus({preventScroll: true});
     selectedHeading.current?.closest('.selected')?.scrollIntoView({
       block: 'start',
@@ -143,14 +168,27 @@ export default function App({showImport = false, initialLibrary = false, spotify
         setMessage('Arquivo acima de 5 MB. Divida a playlist.');
         return;
       }
-      const result = importCsv(await f.text(), playlist.trim() || f.name.replace(/\.csv$/i, ''));
-      const current = latestSongs.current;
-      const next = mergeSongs(current, result.songs);
-      if (commit(next)) setMessage(`${next.length - current.length} novas músicas; ${result.skipped} linhas sem título/artista ignoradas. ${result.songs.length} músicas únicas no arquivo.`);
+      const result = addCsv(await f.text(), playlist.trim() || f.name.replace(/\.csv$/i, ''));
+      if (result) setMessage(`${result.added} novas músicas; ${result.skipped} linhas sem título/artista ignoradas. ${result.songs.length} músicas únicas no arquivo.`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Falha ao importar.');
     } finally {
       if (file.current) file.current.value = '';
+    }
+  }
+
+  function addCsv(text: string, name: string) {
+    const result = importCsv(text, name);
+    const current = latestSongs.current;
+    const next = mergeSongs(current, result.songs);
+    return commit(next) ? {...result, added: next.length - current.length} : undefined;
+  }
+
+  function startDemo() {
+    if (commit(mergeSongs(latestSongs.current, parseBackup(demoBackup)))) {
+      clearFilters();
+      navigate('home');
+      setMessage('Repertório de demonstração carregado. Experimente Tocar agora.');
     }
   }
 
@@ -399,7 +437,7 @@ export default function App({showImport = false, initialLibrary = false, spotify
       </Fragment>)}</div>}
   </section>;
 
-  return <div className="shell">
+  return <div className={`shell${hasHomeTrack ? ' has-home-track' : ''}`}>
     <aside>
       <div className="brand"><span>♫</span> JamHub<small>nome provisório</small></div>
       <nav aria-label="Navegação principal">{navigation.map(({key, label, path}) =>
@@ -417,9 +455,10 @@ export default function App({showImport = false, initialLibrary = false, spotify
       </header>
       {message && <div role="status" className="message">{message}<button aria-label="Fechar aviso" onClick={() => setMessage('')}>×</button></div>}
       {tab === 'home' && (isEmptyHome ? <section className="hero">
-        <h2>Monte seu repertório</h2><p>Adicione músicas para receber sugestões e abrir cifras com um toque.</p>
+        <h2>Monte seu repertório</h2><p>Experimente sugestões e cifras com um repertório de exemplo, ou traga suas próprias faixas.</p>
         <div className="controls onboarding-actions">
-          <button className="primary" onClick={() => navigate('library', 'playlist-import')}>Importar CSV</button>
+          <button className="primary" onClick={startDemo}>Experimentar com músicas de exemplo</button>
+          <button onClick={() => navigate('library', 'playlist-import')}>Importar CSV</button>
           {spotifySession ? <button onClick={() => {setShowSpotify(true); navigate('library');}}>Ver sessão Spotify</button>
             : spotifyAvailable && <a href="/spotify?from=import">Consultar Spotify ↗</a>}
           <button onClick={() => navigate('search', 'manual-track-title')}>Adicionar música</button>
@@ -440,7 +479,6 @@ export default function App({showImport = false, initialLibrary = false, spotify
           <span>{roda ? `Faixa ${roda.index + 1} de ${roda.ids.length}` : 'Tocar a lista em ordem'}</span>
         </button>
       </section>)}
-      {tab === 'home' && trackPanel}
       {tab !== 'home' && roda && <button className="resume-roda" onClick={startRoda}>Retomar roda · faixa {roda.index + 1} de {roda.ids.length}</button>}
       {tab !== 'home' && spotifySession && <div className="library-scopes" role="group" aria-label="Origem das músicas">
         <button aria-pressed={!showSpotify} onClick={() => setShowSpotify(false)}>Repertório salvo</button>
@@ -529,5 +567,22 @@ export default function App({showImport = false, initialLibrary = false, spotify
         {import.meta.env.VITE_JAMHUB_REVISION && <span className="app-version">Versão {import.meta.env.VITE_JAMHUB_REVISION.slice(0, 7)}</span>}
       </footer>
     </main>
+    {hasHomeTrack && active && (mobile ? <>
+      <button ref={mobileTrackButton} className="mobile-track-bar" aria-haspopup="dialog" aria-controls="home-track-dialog" onClick={() => {
+        trackDialog.current?.showModal();
+        selectedHeading.current?.focus({preventScroll: true});
+      }}>
+        <span className="art" aria-hidden="true">♫</span>
+        <span className="track-text"><strong>{active.title}</strong><small>{active.artist}</small></span>
+        <span className="track-open-label">Abrir <span aria-hidden="true">⌃</span></span>
+      </button>
+      <dialog id="home-track-dialog" className="track-dialog" ref={trackDialog} aria-labelledby="selected-track-title" onClose={() => mobileTrackButton.current?.focus({preventScroll: true})}>
+        <div className="track-dialog-top"><button onClick={() => trackDialog.current?.close()}>Fechar faixa</button></div>
+        {trackPanel}
+      </dialog>
+    </> : <details className="home-track-dock" open={dockOpen} onToggle={event => setDockOpen(event.currentTarget.open)}>
+      <summary ref={desktopTrackSummary}><span className="art" aria-hidden="true">♫</span><span>Faixa selecionada</span><strong>{active.title}</strong></summary>
+      {trackPanel}
+    </details>)}
   </div>;
 }

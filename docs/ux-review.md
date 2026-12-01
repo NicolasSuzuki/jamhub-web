@@ -95,3 +95,9 @@ Com uma resposta sintética do Spotify, foram verificados o seletor, as contagen
 - **Controles de toque e reflow.** Mantivemos 44 px como referência para os controles principais. O seletor de origem ficou lado a lado em 320 px, e os nomes longos podem quebrar linha. [W3C, tamanho do alvo](https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html) · [W3C, reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html)
 
 Os testes com respostas sintéticas e os pontos pendentes do Android estão no [roteiro da Sprint 5](sprint-5.md#importação-para-a-biblioteca).
+
+## Faixa selecionada no Início
+
+Em desktop amplo, o cartão ocupa uma coluna lateral e acompanha a rolagem. Em desktop mais estreito, fica no canto e pode ser recolhido. No celular, o título e o artista aparecem em uma barra acima da navegação. Abrir a barra mostra as cifras, a prática e os controles da roda em tela cheia. Fechar devolve o foco à barra.
+
+No navegador do Codex, o painel lateral abriu a 1366 px sem rolagem horizontal. A 320 px, o diálogo ocupou o viewport, recebeu foco no título, permitiu avançar a roda e devolveu o foco à barra ao fechar.
