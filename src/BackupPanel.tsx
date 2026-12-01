@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
-import {maxBackupBytes, parseBackup, serializeBackup} from './backup';
+import {maxBackupBytes, parseBackup, prepareBackupMerge, serializeBackup} from './backup';
 import type {Song} from './domain';
 import {loadSongs} from './storage';
 
@@ -9,7 +9,8 @@ type Props = {
 };
 
 export default function BackupPanel({songs, onRestore}: Props) {
-  const [pending, setPending] = useState<{songs: Song[]; reviewed: Song[]}>();
+  const [pending, setPending] = useState<{songs: Song[]; reviewed: Song[]; merge: ReturnType<typeof prepareBackupMerge>}>();
+  const [favorites, setFavorites] = useState<Record<string, string>>({});
   const [reading, setReading] = useState(false);
   const [feedback, setFeedback] = useState<{text: string; error?: boolean}>();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -47,12 +48,13 @@ export default function BackupPanel({songs, onRestore}: Props) {
 
   async function readBackup(file: File) {
     setPending(undefined);
+    setFavorites({});
     setFeedback(undefined);
     setReading(true);
     try {
       if (file.size > maxBackupBytes) throw new Error('O backup excede o limite de 20 MB.');
       const replacement = parseBackup(await file.text());
-      setPending({songs: replacement, reviewed: songs});
+      setPending({songs: replacement, reviewed: songs, merge: prepareBackupMerge(songs, replacement)});
     } catch (error) {
       setFeedback({text: error instanceof Error ? error.message : 'Não foi possível ler o arquivo.', error: true});
     } finally {
@@ -60,14 +62,18 @@ export default function BackupPanel({songs, onRestore}: Props) {
     }
   }
 
-  function restoreBackup() {
+  function applyBackup(mode: 'merge' | 'replace') {
     if (!pending) return;
-    const error = onRestore(pending.songs, pending.reviewed);
+    if (mode === 'merge' && pending.merge.conflicts.some(conflict => !favorites[conflict.id])) return;
+    const next = mode === 'merge' ? pending.merge.songs.map(song =>
+      favorites[song.id] ? {...song, favoriteUrl: favorites[song.id]} : song) : pending.songs;
+    const error = onRestore(next, pending.reviewed);
     setPending(undefined);
+    setFavorites({});
     if (error) fileInput.current?.focus();
     setFeedback(error
       ? {text: error, error: true}
-      : {text: `Backup restaurado. Total de músicas na biblioteca: ${pending.songs.length}.`});
+      : {text: `${mode === 'merge' ? 'Backup mesclado.' : 'Backup restaurado.'} Total de músicas na biblioteca: ${next.length}.`});
   }
 
   return <section className="panel" id="repertoire-backup" tabIndex={-1} aria-labelledby="backup-heading">
@@ -87,11 +93,29 @@ export default function BackupPanel({songs, onRestore}: Props) {
     {pending && <div className="backup-review">
       <h3 ref={reviewHeading} tabIndex={-1}>Revise o backup</h3>
       <p id="backup-summary">Músicas no arquivo: <strong>{pending.songs.length}</strong>. Músicas na biblioteca atual: <strong>{songs.length}</strong>.</p>
-      <p id="backup-replace">O backup vai substituir todo o repertório deste endereço. Para guardar uma cópia da biblioteca atual, exporte antes de confirmar.</p>
+      <p id="backup-merge">A mesclagem adiciona <strong>{pending.merge.added}</strong> e mantém <strong>{pending.merge.songs.length}</strong> no total. Para faixas em comum, reúne grupos e playlists e preserva a prática mais recente e o domínio mais avançado.</p>
+      {pending.merge.conflicts.length > 0 && <div className="backup-conflicts">
+        <h4>Escolha qual cifra favorita manter</h4>
+        {pending.merge.conflicts.map(conflict => <label key={conflict.id}>
+          <strong>{conflict.title} · {conflict.artist}</strong>
+          <select value={favorites[conflict.id] ?? ''} onChange={event => setFavorites({...favorites, [conflict.id]: event.target.value})}>
+            <option value="">Selecione uma versão</option>
+            <option value={conflict.local}>Neste aparelho · {conflict.local}</option>
+            <option value={conflict.incoming}>No backup · {conflict.incoming}</option>
+          </select>
+          <small>Neste aparelho: {conflict.local}</small>
+          <small>No backup: {conflict.incoming}</small>
+        </label>)}
+      </div>}
       <div className="controls">
-        <button onClick={() => {setPending(undefined); fileInput.current?.focus();}}>Cancelar restauração</button>
-        <button className="primary" aria-describedby="backup-summary backup-replace" onClick={restoreBackup}>Substituir repertório</button>
+        <button className="primary" aria-describedby="backup-summary backup-merge" disabled={pending.merge.conflicts.some(conflict => !favorites[conflict.id])} onClick={() => applyBackup('merge')}>Mesclar backup</button>
+        <button onClick={() => {setPending(undefined); setFavorites({}); fileInput.current?.focus();}}>Cancelar</button>
       </div>
+      <details className="disclosure backup-replace">
+        <summary>Substituir em vez de mesclar</summary>
+        <p id="backup-replace">O backup substituirá todo o repertório deste aparelho. Exporte uma cópia antes de confirmar.</p>
+        <div className="controls"><button aria-describedby="backup-summary backup-replace" onClick={() => applyBackup('replace')}>Substituir repertório</button></div>
+      </details>
     </div>}
     {feedback && <p className={'form-feedback' + (feedback.error ? ' error' : '')} role={feedback.error ? 'alert' : 'status'}>{feedback.text}</p>}
   </section>;

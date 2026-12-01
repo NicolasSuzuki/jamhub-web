@@ -12,3 +12,9 @@ O build atual é estático e pode ser hospedado antes do backup para um piloto c
 Somente os arquivos do build limpo irão para o host. O backup circula como arquivo pessoal e é lido localmente. A hospedagem torna o app acessível pela internet, enquanto cada navegador mantém seu próprio repertório.
 
 A [revisão de design e uso](ux-review.md) registra os três ajustes feitos e validados em prévia local. A versão pública ainda usa o build anterior.
+
+## Mesclagem entre aparelhos
+
+**Biblioteca → Importar e fazer backup → Escolher backup → Mesclar backup** combina a biblioteca atual com o arquivo JSON v1. Reúne grupos e playlists, mantém a prática mais recente e o domínio mais avançado, e pede escolha quando há duas cifras favoritas diferentes. Ausência de faixa ou de favorita em um aparelho não propaga remoção. A opção de substituir o repertório permanece disponível. Se a biblioteca mudar durante a revisão, é preciso selecionar o arquivo novamente.
+
+No navegador do Codex, dois backups sintéticos resultaram em duas músicas únicas. A confirmação ficou desabilitada até resolver a cifra favorita. A cifra escolhida e o domínio mais avançado permaneceram após recarregar. Cancelar e mesclar o mesmo arquivo novamente mantiveram o total. A prévia a 320 px não teve rolagem horizontal. Mudança validada localmente.

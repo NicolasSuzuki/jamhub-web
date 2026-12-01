@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {parseBackup, serializeBackup} from '../src/backup.ts';
+import {parseBackup, prepareBackupMerge, serializeBackup} from '../src/backup.ts';
 import {newSong, type Song} from '../src/domain.ts';
 
 const practiced: Song = {
@@ -44,4 +44,28 @@ test('o backup carrega apenas os campos do repertório', () => {
   const raw = JSON.stringify({format: 'jamhub-backup', version: 1, songs: [song]});
   assert.deepEqual(parseBackup(raw), [practiced]);
   assert.deepEqual(JSON.parse(serializeBackup([song])).songs, [practiced]);
+});
+
+test('mesclar backup combina origens e progresso sem duplicar por acento ou caixa', () => {
+  const currentOnly = newSong('Só no aparelho', 'João', 'Local');
+  const backupOnly = newSong('Só no backup', 'João', 'Celular');
+  const newer = {...newSong('CORACAO', 'Joao', 'Celular'), groups: ['Internacional'] as Song['groups'], lastPlayed: '2026-12-01T11:00:00.000Z'};
+  const merged = prepareBackupMerge([practiced, currentOnly], [newer, backupOnly]);
+  assert.equal(merged.added, 1);
+  assert.deepEqual(merged.songs, [{...practiced, playlists: ['Favoritas', 'Violão', 'Celular'],
+    groups: [...practiced.groups, 'Internacional'], lastPlayed: newer.lastPlayed}, currentOnly, backupOnly]);
+  const repeated = prepareBackupMerge(merged.songs, [newer, backupOnly]);
+  assert.equal(repeated.added, 0);
+  assert.deepEqual(repeated.conflicts, []);
+  assert.equal(serializeBackup(repeated.songs), serializeBackup(merged.songs));
+});
+
+test('mesclar backup sinaliza favoritas diferentes e preserva prática válida ao receber data inválida', () => {
+  const alternative = 'https://tabs.ultimate-guitar.com/tab/artista/faixa-chords-123';
+  const incoming = {...practiced, favoriteUrl: alternative, lastPlayed: 'inválida'};
+  const merged = prepareBackupMerge([practiced], [incoming]);
+  assert.deepEqual(merged.conflicts, [{id: practiced.id, title: practiced.title, artist: practiced.artist, local: practiced.favoriteUrl, incoming: alternative}]);
+  assert.equal(merged.songs[0].lastPlayed, practiced.lastPlayed);
+  assert.deepEqual(prepareBackupMerge([{...practiced, favoriteUrl: undefined}], [incoming]).conflicts, []);
+  assert.equal(prepareBackupMerge([{...practiced, favoriteUrl: undefined}], [incoming]).songs[0].favoriteUrl, alternative);
 });

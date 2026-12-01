@@ -41,7 +41,9 @@ React + TypeScript + Vite, CSS puro, localStorage, funções de domínio puras. 
 
 1. Na origem que contém o repertório, abra **Biblioteca → Importar e fazer backup → Exportar backup** e guarde o JSON baixado. Ele inclui playlists, grupos, domínio, última prática e favoritos.
 2. No destino, use **Escolher backup** na mesma seção ou **Restaurar backup** no Início vazio. Selecione o JSON e confira os totais do arquivo e da biblioteca atual.
-3. Se o destino já tiver músicas que você queira preservar, exporte uma cópia dele. Para confirmar a restauração, clique em **Substituir repertório**. Recarregue para conferir os dados.
+3. Para combinar as bibliotecas, clique em **Mesclar backup**. Se houver cifras favoritas diferentes na mesma faixa, escolha qual manter. Para restaurar exatamente o conteúdo do arquivo, abra **Substituir em vez de mesclar** e confirme.
+
+A mesclagem adiciona faixas sem duplicar, reúne grupos e playlists e mantém a prática mais recente e o domínio mais avançado. Uma faixa ausente no arquivo continua na biblioteca atual. [Transferência entre aparelhos](docs/sprint-2-plan.md#mesclagem-entre-aparelhos).
 
 O arquivo é processado no navegador. O limite é de 20 MB e a gravação depende do espaço disponível no armazenamento do navegador. Guarde o JSON como um arquivo pessoal, fora de `public/` e do Git.
 
