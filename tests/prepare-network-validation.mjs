@@ -30,9 +30,9 @@ if (location.origin !== allowedOrigin) {
   const csv = ${literal(csv)};
   let count = 0;
   button.addEventListener('click', () => {
-    const input = document.querySelector('#root input[type="file"]');
+    const input = document.querySelector('#playlist-import input[type="file"]');
     if (!input) {
-      status.textContent = 'Aguarde o App carregar e tente novamente. Nenhum arquivo foi enviado ao campo.';
+      status.textContent = 'Abra Biblioteca e tente novamente. Nenhum arquivo foi enviado ao campo.';
       return;
     }
     const transfer = new DataTransfer();
@@ -45,7 +45,7 @@ if (location.origin !== allowedOrigin) {
   try {
     await import(${literal(modules[0])});
     button.disabled = false;
-    status.textContent = 'Envios ao campo do App: 0. Ensaio pronto; limpe o Network antes de importar.';
+    status.textContent = 'Envios ao campo do App: 0. Abra Biblioteca e limpe o Network antes de importar.';
   } catch {
     status.textContent = 'Falha ao carregar o build. Execute npm run build e gere o ensaio novamente.';
   }

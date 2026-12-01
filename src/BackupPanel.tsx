@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {maxBackupBytes, parseBackup, serializeBackup} from './backup';
 import type {Song} from './domain';
 import {loadSongs} from './storage';
@@ -12,6 +12,12 @@ export default function BackupPanel({songs, onRestore}: Props) {
   const [pending, setPending] = useState<{songs: Song[]; reviewed: Song[]}>();
   const [reading, setReading] = useState(false);
   const [feedback, setFeedback] = useState<{text: string; error?: boolean}>();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (pending) reviewHeading.current?.focus();
+  }, [pending]);
 
   function downloadBackup() {
     const saved = loadSongs();
@@ -58,6 +64,7 @@ export default function BackupPanel({songs, onRestore}: Props) {
     if (!pending) return;
     const error = onRestore(pending.songs, pending.reviewed);
     setPending(undefined);
+    if (error) fileInput.current?.focus();
     setFeedback(error
       ? {text: error, error: true}
       : {text: `Backup restaurado. Total de músicas na biblioteca: ${pending.songs.length}.`});
@@ -69,7 +76,7 @@ export default function BackupPanel({songs, onRestore}: Props) {
     <div className="backup-controls">
       <button onClick={downloadBackup}>Exportar backup</button>
       <label className="file-action">Escolher backup
-        <input aria-label="Arquivo de backup" type="file" accept=".json,application/json" disabled={reading} onChange={event => {
+        <input ref={fileInput} aria-label="Arquivo de backup" type="file" accept=".json,application/json" disabled={reading} onChange={event => {
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = '';
           if (file) void readBackup(file);
@@ -78,11 +85,12 @@ export default function BackupPanel({songs, onRestore}: Props) {
     </div>
     {reading && <p role="status">Lendo o arquivo…</p>}
     {pending && <div className="backup-review">
-      <p role="status" id="backup-summary">Músicas no arquivo: <strong>{pending.songs.length}</strong>. Músicas na biblioteca atual: <strong>{songs.length}</strong>.</p>
-      <p id="backup-replace">A restauração substitui toda a biblioteca deste endereço. Exporte a biblioteca atual para manter uma cópia antes de confirmar.</p>
+      <h3 ref={reviewHeading} tabIndex={-1}>Revise o backup</h3>
+      <p id="backup-summary">Músicas no arquivo: <strong>{pending.songs.length}</strong>. Músicas na biblioteca atual: <strong>{songs.length}</strong>.</p>
+      <p id="backup-replace">O backup vai substituir todo o repertório deste endereço. Para guardar uma cópia da biblioteca atual, exporte antes de confirmar.</p>
       <div className="controls">
-        <button onClick={() => setPending(undefined)}>Cancelar restauração</button>
-        <button className="primary" aria-describedby="backup-summary backup-replace" onClick={restoreBackup}>Restaurar backup</button>
+        <button onClick={() => {setPending(undefined); fileInput.current?.focus();}}>Cancelar restauração</button>
+        <button className="primary" aria-describedby="backup-summary backup-replace" onClick={restoreBackup}>Substituir repertório</button>
       </div>
     </div>}
     {feedback && <p className={'form-feedback' + (feedback.error ? ' error' : '')} role={feedback.error ? 'alert' : 'status'}>{feedback.text}</p>}

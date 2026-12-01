@@ -5,7 +5,7 @@ export type Status = typeof STATUSES[number];
 export type Song = { id: string; title: string; artist: string; playlists: string[]; groups: Group[]; status: Status; lastPlayed: string | null; favoriteUrl?: string };
 export type SongFilters = { query: string; group: Group | 'Todos'; status: Status | 'Todos'; playlist: string; onlySavedCharts: boolean };
 export type Provider = 'cifra' | 'ultimate' | 'youtube' | 'spotify';
-const normalize = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().trim().replace(/\s+/g,' ');
+export const normalize = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().trim().replace(/\s+/g,' ');
 export const songKey = (title: string, artist: string) => JSON.stringify([normalize(title), normalize(artist)]);
 
 type ChartProvider = 'cifra' | 'ultimate';
@@ -29,9 +29,11 @@ const knownCharts = new Map<string, Readonly<Partial<Record<ChartProvider, strin
   }],
   [songKey('Yellow', 'Coldplay'), {
     cifra: 'https://www.cifraclub.com.br/coldplay/yellow/',
+    ultimate: 'https://tabs.ultimate-guitar.com/tab/coldplay/yellow-chords-16492',
   }],
   [songKey('The Only Exception', 'Paramore'), {
     cifra: 'https://www.cifraclub.com.br/paramore/the-only-exception/',
+    ultimate: 'https://tabs.ultimate-guitar.com/tab/paramore/the-only-exception-chords-1203741',
   }],
 ]);
 

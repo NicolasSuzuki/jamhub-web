@@ -23,7 +23,7 @@ npm run preview
 
 ## Primeiro teste
 
-1. Importe `examples/playlist-demo.csv` ou um CSV de uma playlist sua. O arquivo de exemplo é curado e não representa seus dados reais.
+1. No Início vazio, use **Importar CSV**. Em um repertório preenchido, abra **Biblioteca → Importar e fazer backup**. Use `examples/playlist-demo.csv` ou um CSV de uma playlist sua. O exemplo contém dados de demonstração.
 2. Selecione uma faixa, defina seu nível, marque um ou mais grupos e abra uma fonte externa.
 3. Copie a URL da versão preferida da cifra e salve em Minha cifra. Depois, abra diretamente por esse atalho.
 4. Filtre por música/artista, playlist, grupo, domínio ou Só com cifra salva. Sugerir música, Quero aprender e Quero revisar usam o mesmo conjunto filtrado. Os grupos são classificados manualmente.
@@ -39,9 +39,9 @@ React + TypeScript + Vite, CSS puro, localStorage, funções de domínio puras. 
 
 ## Backup e restauração
 
-1. Na origem que contém o repertório, abra **Biblioteca → Exportar backup** e guarde o JSON baixado. Ele inclui playlists, grupos, domínio, última prática e favoritos.
-2. No navegador ou endereço de destino, abra **Biblioteca → Arquivo de backup** e escolha o JSON. A tela mostra a quantidade de músicas do arquivo e da biblioteca atual.
-3. Se o destino já tiver músicas que você queira preservar, exporte uma cópia dele. Quando estiver pronto para substituir a biblioteca do destino, clique em **Restaurar backup**. Recarregue para conferir os dados.
+1. Na origem que contém o repertório, abra **Biblioteca → Importar e fazer backup → Exportar backup** e guarde o JSON baixado. Ele inclui playlists, grupos, domínio, última prática e favoritos.
+2. No destino, use **Escolher backup** na mesma seção ou **Restaurar backup** no Início vazio. Selecione o JSON e confira os totais do arquivo e da biblioteca atual.
+3. Se o destino já tiver músicas que você queira preservar, exporte uma cópia dele. Para confirmar a restauração, clique em **Substituir repertório**. Recarregue para conferir os dados.
 
 O arquivo é processado no navegador. O limite é de 20 MB e a gravação depende do espaço disponível no armazenamento do navegador. Guarde o JSON como um arquivo pessoal, fora de `public/` e do Git.
 
@@ -65,6 +65,9 @@ O arquivo é processado no navegador. O limite é de 20 MB e a gravação depend
 - Sprint 3: revisão, sugestões por grupo e Modo roda publicados. O Product Owner informou que o fluxo pareceu funcionar no Android e pediu para avançar. [Roteiro](docs/sprint-3.md#aceite-no-android).
 - Sprint 4: PWA publicado com retorno geral positivo do Product Owner no Android. [Instalação na tela inicial](docs/pwa.md).
 - Sprint 5: piloto Spotify publicado. O Product Owner aprovou o fluxo no Android em retorno geral. No piloto local, a segunda consulta leu 101 itens com metadados e zero ignorados. A importação permanente segue em avaliação. [Sprint 5](docs/sprint-5.md).
+- Seleção de playlists Spotify por nome validada localmente com respostas sintéticas, inclusive em largura mobile. A consulta por link segue disponível. [Roteiro do seletor](docs/sprint-5.md#seleção-pelo-nome).
+- Na jornada simplificada, **Biblioteca → Playlists do Spotify** abre a conexão. Ao voltar da autorização, a lista carrega sozinha e tocar no nome abre a consulta. [Revisão da jornada Spotify](docs/sprint-5.md#jornada-spotify-com-menos-toques).
+- A revisão local de UX cobre primeiro acesso, busca, cifras favoritas, prática, Modo roda, backup e prévia do Spotify. [Auditoria e verificações](docs/ux-review.md#revisão-da-jornada-completa).
 - Sprint 6: catálogo de cifras ampliado em desenvolvimento, com piloto local de candidatos por fonte usando o CSV demo. [Sprint 6](docs/sprint-6.md).
 
 ## Documentação

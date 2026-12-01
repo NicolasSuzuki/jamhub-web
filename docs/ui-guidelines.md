@@ -20,20 +20,20 @@ Continue praticando
 
 Use os fundos de categoria do [Design System](design-system.md) com ícone e título. Uma descrição curta cabe quando ajuda a distinguir ações. Use a seção contextual de descoberta quando a fonte estiver disponível. Mostre dificuldade, afinação ou gênero somente com dados confiáveis. Salvar deve indicar o que será salvo quando houver ambiguidade. No Modo roda, mantenha cifra, avanço e prática acima dos detalhes de edição.
 
-## Importação · Sprint 5, condicionada à prova de conceito
+## Importação · piloto Spotify
 
 ```text
-Importar playlists
+Conectar Spotify
 [ Conectar minha conta Spotify ]
-Suas playlists
-[ ] Nome da playlist             N músicas
-[ ] Nome da playlist             N músicas
-2 playlists selecionadas
-[ Importar playlists ]
-Importar arquivo CSV
+Escolha uma playlist
+[ Nome da playlist → ]
+[ Consultar por link ]
+Nome da playlist
+Prontas para tocar nesta sessão
+[ Outra playlist ]  [ Abrir no Spotify ]
 ```
 
-Informe quais playlists são acessíveis e por quê quando o motivo for conhecido. Use placeholder musical como padrão e capa real apenas quando autorizada. Dê feedback de carregamento e progresso e, ao terminar, informe processadas, novas, duplicatas e falhas com unidades claras. Coloque reconexão ou nova tentativa junto ao erro. Preserve o caminho CSV também durante falhas. Use confirmação quando houver consequência para dados existentes.
+Liste automaticamente após conectar. Selecionar a playlist inicia a consulta e leva o foco ao resultado. Quando houver faixas em comum, mostre os atalhos de cifra na própria tela. Ofereça retorno direto à importação por CSV quando houver faixas novas. Preserve a consulta por link e indique falhas de acesso ou leitura.
 
 ## Telas previstas
 

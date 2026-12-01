@@ -9,7 +9,7 @@ Uso pessoal, orçamento adicional de R$ 0/mês, React + TypeScript + Vite e Clou
 | 2 | Backup, restauração e hospedagem | Entregue. Usuário confirmou exportação e importação. A conferência de totais, favoritos e progresso após reabertura no Android segue sem registro. [Evidências](sprint-2-plan.md) |
 | 3 | Revisão, sugestões por grupo e Modo roda | Publicada. Retorno geral positivo no Android e avanço solicitado pelo PO. [Roteiro](sprint-3.md#aceite-no-android) |
 | 4 | Instalação como app web no celular | Publicada. Retorno geral positivo do PO no Android e avanço solicitado. [Roteiro](pwa.md) |
-| 5 | Importação direta do Spotify | Piloto publicado. Retorno geral positivo no Android. Leitura e paginação verificadas no piloto local com 101 itens e zero ignorados. Importação permanente depende da validação do tratamento dos dados. [Decisão e aceite](sprint-5.md) |
+| 5 | Importação direta do Spotify | Piloto publicado. Retorno geral positivo no Android. Leitura e paginação verificadas no piloto local com 101 itens e zero ignorados. Seletor pelo nome validado localmente com respostas sintéticas. Importação permanente depende da validação do tratamento dos dados. [Decisão e aceite](sprint-5.md) |
 | 6 | Descoberta de cifras | Catálogo ampliado e busca sob demanda validada no piloto local. Integração pública ainda em avaliação. [Plano](sprint-6.md) |
 | 7 | Histórico e estatísticas de prática | Planejada. Formato de eventos e migração a validar. [Plano](sprint-7.md) |
 | 8 | Recomendações por artistas semelhantes | Planejada. Fontes e qualidade a validar. [Plano](sprint-8.md) |

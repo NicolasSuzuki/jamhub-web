@@ -27,6 +27,14 @@ test('Doomed abre os links confirmados no Cifra Club e Ultimate Guitar', () => {
     href: 'https://tabs.ultimate-guitar.com/tab/bring-me-the-horizon/doomed-chords-1766049',
   });
 });
+test('Yellow e The Only Exception abrem os candidatos conferidos no Ultimate Guitar', () => {
+  assert.deepEqual(sourceLinks('Yellow', 'Coldplay').ultimate, {
+    direct: true, href: 'https://tabs.ultimate-guitar.com/tab/coldplay/yellow-chords-16492',
+  });
+  assert.deepEqual(sourceLinks('The Only Exception', 'Paramore').ultimate, {
+    direct: true, href: 'https://tabs.ultimate-guitar.com/tab/paramore/the-only-exception-chords-1203741',
+  });
+});
 test('CSV Spotify, BOM, aspas e duplicatas',()=>{const r=importCsv('\uFEFFTrack Name,Artist Name(s)\r\n"Olá, Mundo",Artista\r\n"Ola, Mundo",ARTISTA\r\n,Ausente','P');assert.equal(r.songs.length,1);assert.equal(r.skipped,1);assert.equal(r.songs[0].title,'Olá, Mundo');});
 test('CSV ponto e vírgula, aspas escapadas e nova linha',()=>{assert.deepEqual(parseCsv('Título;Artista\n"A ""B""\nC";D'),[['Título','Artista'],['A "B"\nC','D']]);});
 test('CSV inválido sinaliza erro',()=>{assert.throws(()=>importCsv('x,y\n1,2','P'));assert.throws(()=>parseCsv('"abc'));});

@@ -68,3 +68,22 @@ Na prévia do navegador do Codex, a busca por Doomed abriu o cartão inline pelo
 O cartão aberto por uma recomendação no Início permite **Sugerir outra** sem voltar aos atalhos do topo. A ação usa o mesmo modo, os filtros atuais e a rodada já iniciada. Quando só há uma faixa elegível, o aviso fica junto do botão. O Modo roda continua usando seus próprios controles de avanço.
 
 No navegador do Codex, Enter em Sugerir outra trocou a faixa, o caso de uma única elegível mostrou um aviso e o botão ficou ausente no Modo roda. A 320 px, a tela ficou sem rolagem horizontal. Passaram 44 testes, typecheck e build.
+
+## Revisão da jornada completa
+
+A revisão percorreu primeiro acesso, busca e cadastro, acesso a cifras, prática, roda, importação e backup. A interface já distinguia os destinos diretos das buscas externas e mantinha as três áreas principais acessíveis. Os principais atritos estavam nas transições entre essas áreas, na visibilidade do favorito e nas etapas após uma consulta ao Spotify.
+
+| Jornada | Problema encontrado | Correção |
+|---|---|---|
+| Primeiro acesso | Restaurar tinha o maior destaque, e os formulários de backup e CSV competiam com os atalhos. | O Início vazio mostra CSV, Spotify, cadastro manual e restauração. Cada ação leva para seu destino e coloca o foco no ponto de entrada. |
+| Busca e cadastro | A faixa anterior podia aparecer acima de uma busca sem resultados. O formulário de cadastro ocupava a área anterior aos resultados. | Os detalhes seguem a linha visível. O estado sem resultados abre a busca externa ou o cadastro. Salvar uma música limpa os filtros somente quando eles ocultariam essa faixa. |
+| Cifras e prática | Salvar a favorita exigia abrir um controle genérico de edição. | A faixa tem ação própria para salvar, editar ou remover a favorita. Cifra Club e Ultimate Guitar continuam visíveis. O registro de prática mostra a atividade do dia. |
+| Modo roda | Selecionar outra faixa em Buscar ou Biblioteca podia descartar a fila. | O atalho Retomar roda mostra a posição e volta à mesma faixa. A fila continua em memória durante a sessão. |
+| Importação e backup | Na Biblioteca, o acesso à importação ficava abaixo da lista. A confirmação da restauração usava o mesmo verbo que a entrada inicial. | A seção recolhível fica antes da lista. A prévia recebe foco e a confirmação diz Substituir repertório. Cancelar volta o foco ao seletor. |
+| Spotify | A prévia ficava abaixo do formulário, com contagens difíceis de escanear e um botão que sugeria importação. | O foco segue para o resumo e para as faixas disponíveis na sessão. As contagens ficam agrupadas e a volta do Spotify abre os controles de importação. |
+
+No navegador do Codex, Biblioteca e os controles de dados couberam em viewports de 320, 390 e 1366 px sem rolagem horizontal. O CSV demo adicionou nove faixas, a reimportação adicionou zero e a recarga preservou as nove. Foram verificados o foco de navegação e do cadastro, a faixa ocultada pelo filtro, o favorito salvo com Enter, os destinos das duas fontes, a troca de sugestão, a retomada da roda na posição 2 de 10 e a prática registrada. A exportação iniciou o download. A prévia de um backup sintético recebeu foco, Cancelar voltou ao seletor e a confirmação posterior substituiu apenas a biblioteca de teste.
+
+A URL de favorito fora das fontes aceitas foi recusada com mensagem junto ao campo. O modo Revisar selecionou a faixa em Aprendendo, e o domínio e grupo marcados continuaram após recarregar. Os 46 testes automatizados, a verificação de tipos e o build passaram.
+
+Com uma resposta sintética do Spotify, foram verificados o seletor, as contagens, o foco na prévia, o acesso temporário à faixa que já estava no JamHub, o descarte da sessão e o retorno à importação. A revisão está local. O aceite no Android/PWA com conta Spotify real, o retorno dos aplicativos externos e os tempos e toques de uso continuam pendentes.

@@ -11,6 +11,7 @@ type Session = {accessToken: string; refreshToken: string; expiresAt: number};
 type Page<T> = {items: T[]; next: string | null};
 type PlaylistItem = {is_local?: boolean; item?: Track | null};
 type Track = {type: string; name: string; artists?: {name: string}[]; external_urls?: {spotify?: string}};
+export type SpotifyPlaylist = {id: string; name: string};
 
 export function spotifyRedirect(origin: string) {
   const url = new URL(origin);
@@ -172,13 +173,15 @@ export class SpotifyReader {
   }
 
   async playlists(signal: AbortSignal) {
-    const ids = new Set<string>();
-    await this.readPages<{id?: string} | null>('/v1/me/playlists', page => {
+    const playlists = new Map<string, SpotifyPlaylist>();
+    await this.readPages<Partial<SpotifyPlaylist> | null>('/v1/me/playlists', page => {
       for (const playlist of page) {
-        if (typeof playlist?.id === 'string') ids.add(playlist.id);
+        if (typeof playlist?.id !== 'string' || !/^[a-zA-Z0-9]+$/.test(playlist.id) ||
+            typeof playlist.name !== 'string' || !playlist.name.trim() || playlists.has(playlist.id)) continue;
+        playlists.set(playlist.id, {id: playlist.id, name: playlist.name});
       }
     }, signal);
-    return ids;
+    return [...playlists.values()];
   }
 
   async playlistPreview(id: string, signal: AbortSignal, onProgress: (count: number) => void, libraryIds?: ReadonlySet<string>) {

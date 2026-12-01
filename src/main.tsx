@@ -18,5 +18,5 @@ const connection = callbackRequest ? finishSpotify(clientId, params, callbackReq
 void connection?.catch(() => undefined);
 
 createRoot(document.getElementById('root')!).render(<React.StrictMode>
-  {pilot ? <SpotifyPilot clientId={clientId} connection={connection} /> : <App />}
+  {pilot ? <SpotifyPilot clientId={clientId} connection={connection} /> : <App showImport={params.get('view') === 'import'} />}
 </React.StrictMode>);

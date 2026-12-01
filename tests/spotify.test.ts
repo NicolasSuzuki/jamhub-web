@@ -53,12 +53,13 @@ test('Spotify renews once after 401, reuses a refresh token when omitted and fol
     if (token === 'Bearer initial') return new Response(null, {status: 401});
     assert.equal(token, 'Bearer renewed');
     return url.searchParams.has('offset')
-      ? Response.json({items: [{id: 'b', name: 'Playlist B'}], next: null})
-      : Response.json({items: [{id: 'a', name: 'Playlist A'}], next: '/v1/me/playlists?offset=50'});
+      ? Response.json({items: [{id: 'a', name: 'Repetida'}, {id: 'b', name: 'Playlist B'},
+        {id: '../other', name: 'Inválida'}, {id: 'empty', name: ' '}, null], next: null})
+      : Response.json({items: [{id: 'a', name: 'Playlist A', description: 'Ignorada'}], next: '/v1/me/playlists?offset=50'});
   });
   const reader = new SpotifyReader('client', {accessToken: 'initial', refreshToken: 'refresh', expiresAt: now + 300_000});
   const signal = new AbortController().signal;
-  assert.deepEqual(await reader.playlists(signal), new Set(['a', 'b']));
+  assert.deepEqual(await reader.playlists(signal), [{id: 'a', name: 'Playlist A'}, {id: 'b', name: 'Playlist B'}]);
   assert.deepEqual(paths, ['/v1/me/playlists?limit=50', '/api/token', '/v1/me/playlists?limit=50', '/v1/me/playlists?offset=50']);
   reader.disconnect();
   await assert.rejects(reader.playlists(signal), /Sessão encerrada/);
