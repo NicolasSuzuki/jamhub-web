@@ -12,6 +12,7 @@ type Page<T> = {items: T[]; next: string | null};
 type PlaylistItem = {is_local?: boolean; item?: Track | null};
 type Track = {type: string; name: string; artists?: {name: string}[]; external_urls?: {spotify?: string}};
 export type SpotifyPlaylist = {id: string; name: string};
+type SpotifySessionTrack = {key: string; title: string; artist: string; url: string};
 
 export function spotifyRedirect(origin: string) {
   const url = new URL(origin);
@@ -184,10 +185,11 @@ export class SpotifyReader {
     return [...playlists.values()];
   }
 
-  async playlistPreview(id: string, signal: AbortSignal, onProgress: (count: number) => void, libraryIds?: ReadonlySet<string>) {
+  async playlistPreview(id: string, signal: AbortSignal, onProgress: (count: number) => void, libraryIds?: ReadonlySet<string>, showNewTracks = false) {
     let processed = 0;
     let valid = 0;
     const trackKeys = new Set<string>();
+    const sessionTracks: SpotifySessionTrack[] = [];
     await this.readPages<PlaylistItem | null>(`/v1/playlists/${encodeURIComponent(id)}/items`, page => {
       for (const entry of page) {
         processed++;
@@ -199,7 +201,11 @@ export class SpotifyReader {
             !artist || typeof url !== 'string' ||
             !/^https:\/\/open\.spotify\.com\/track\/[a-zA-Z0-9]+$/.test(url)) continue;
         valid++;
-        trackKeys.add(songKey(track.name, artist));
+        const key = songKey(track.name, artist);
+        if (showNewTracks && libraryIds && !libraryIds.has(key) && !trackKeys.has(key)) {
+          sessionTracks.push({key, title: track.name, artist, url});
+        }
+        trackKeys.add(key);
       }
       onProgress(processed);
     }, signal);
@@ -207,6 +213,7 @@ export class SpotifyReader {
     return {
       processed, valid, skipped: processed - valid, duplicates: valid - trackKeys.size,
       comparison: matchedIds ? {matchedIds, alreadyInLibrary: matchedIds.length, newTracks: trackKeys.size - matchedIds.length} : undefined,
+      ...(showNewTracks ? {sessionTracks} : {}),
     };
   }
 }

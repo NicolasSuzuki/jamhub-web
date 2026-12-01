@@ -107,3 +107,7 @@ Na revisão local, **Playlists do Spotify** ganhou um atalho direto na Bibliotec
 No caminho direto, da Biblioteca até o resultado são três toques no JamHub: abrir Spotify, conectar e escolher a playlist. A autorização do Spotify pode exigir interações adicionais. A contagem foi feita com base nas ações da interface e ainda precisa ser medida no Android após publicação.
 
 No navegador do Codex, com respostas sintéticas, a lista carregou automaticamente e um toque exibiu os três atalhos da faixa de teste. Foram verificados o resultado com 30 faixas novas, o retorno ao CSV, a busca por nome sem acentos, a paginação, a consulta por link, a recusa de acesso, a nova tentativa após falha e a limpeza ao desconectar. A tela coube em 320 e 390 px sem rolagem horizontal.
+
+### Faixas novas na sessão
+
+A seleção da playlist também torna as faixas novas disponíveis na própria sessão do Spotify, com atribuição, link para a faixa original e atalhos para Cifra Club e Ultimate Guitar. O teste automatizado confere que a lista nova exclui as faixas locais e as duplicatas normalizadas. Os dados desta sessão não são gravados na biblioteca nem no backup. A importação permanente depende da decisão de retenção registrada nesta sprint.

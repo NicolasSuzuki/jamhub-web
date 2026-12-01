@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
-import {normalize, sourceLinks, type Song} from './domain';
+import {links, normalize, sourceLinks, type Song} from './domain';
 import {spotifyPlaylistId, startSpotify, type SpotifyPlaylist, type SpotifyReader} from './spotify';
 import {loadSongs} from './storage';
 
@@ -145,7 +145,7 @@ export default function SpotifyPilot({clientId, connection}: {
       const library = loadSongs();
       const libraryById = new Map(library.songs.map(song => [song.id, song]));
       const ids = library.error ? undefined : new Set(libraryById.keys());
-      const read = await reader.playlistPreview(id, signal, count => setNotice(`Itens lidos: ${count}…`), ids);
+      const read = await reader.playlistPreview(id, signal, count => setNotice(`Itens lidos: ${count}…`), ids, true);
       signal.throwIfAborted();
       const tracks = read.comparison?.matchedIds.flatMap(match => {
         const song = libraryById.get(match);
@@ -229,12 +229,37 @@ export default function SpotifyPilot({clientId, connection}: {
                 <a href={charts.cifra.href} target="_blank" rel="noreferrer">Cifra Club ↗</a>
                 <a href={charts.ultimate.href} target="_blank" rel="noreferrer">Ultimate Guitar ↗</a>
               </div>
+              {(charts.cifra.direct || charts.ultimate.direct) && <details className="chart-alternatives">
+                <summary>Buscar outras versões</summary>
+                <div className="sources">
+                  {charts.cifra.direct && <a href={links(song.title, song.artist).cifra} target="_blank" rel="noreferrer">Buscar no Cifra Club ↗</a>}
+                  {charts.ultimate.direct && <a href={links(song.title, song.artist).ultimate} target="_blank" rel="noreferrer">Buscar no Ultimate Guitar ↗</a>}
+                </div>
+              </details>}
             </li>;
           })}
         </ol>
       </>}
       {!comparison && <p>O repertório local está indisponível para comparação.</p>}
       {comparison && !result.tracks.length && <p>Nenhuma faixa desta playlist já está no seu repertório.</p>}
+      {Boolean(result.read.sessionTracks?.length) && <>
+        <h3>Faixas novas nesta sessão</h3>
+        <p>Disponíveis até você sair ou desconectar.</p>
+        <ol className="spotify-session-tracks">
+          {result.read.sessionTracks?.map(track => {
+            const charts = sourceLinks(track.title, track.artist);
+            return <li key={track.key}>
+              <strong>{track.title}</strong>
+              <p>{track.artist}</p>
+              <div className="sources">
+                <a href={charts.cifra.href} target="_blank" rel="noreferrer">Cifra Club ↗</a>
+                <a href={charts.ultimate.href} target="_blank" rel="noreferrer">Ultimate Guitar ↗</a>
+                <a href={track.url} target="_blank" rel="noreferrer">Abrir faixa no Spotify ↗</a>
+              </div>
+            </li>;
+          })}
+        </ol>
+      </>}
       {newTracks > 0 && <div className="spotify-csv-recovery">
         <p>{newTracks === 1 ? '1 faixa nova. Para adicioná-la ao repertório, importe um CSV.'
           : `${newTracks} faixas novas. Para adicioná-las ao repertório, importe um CSV.`}</p>

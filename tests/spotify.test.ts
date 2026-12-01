@@ -92,6 +92,8 @@ test('Spotify preview compares normalized tracks across pages without returning 
     comparison: {matchedIds: [songKey('Canção', 'Artista')], alreadyInLibrary: 1, newTracks: 1}});
   assert.deepEqual(counts, [1, 4]);
   assert.equal(library.size, 1);
+  const session = await reader.playlistPreview('test', new AbortController().signal, () => {}, library, true);
+  assert.deepEqual(session.sessionTracks, [{key: songKey('Outra', 'Artista'), title: 'Outra', artist: 'Artista', url: 'https://open.spotify.com/track/id3'}]);
 });
 
 test('Spotify disconnect cancels an in-flight token refresh before another API call', async t => {
