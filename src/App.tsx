@@ -3,6 +3,8 @@ import {GROUPS, STATUSES, filterSongs, importCsv, links, mergeSongs, newSong, sa
 import {loadSongs, saveSongs} from './storage';
 import BackupPanel from './BackupPanel';
 import ChartSearchPilot from './ChartSearchPilot';
+import SpotifyLibrary from './SpotifyLibrary';
+import type {SpotifyLibrarySession} from './spotify';
 import {chartSearchDemo} from './chart-candidates';
 
 const labels = {cifra: 'Cifra Club', ultimate: 'Ultimate Guitar', youtube: 'YouTube', spotify: 'Spotify'};
@@ -21,13 +23,21 @@ function songCount(count: number) {
 
 const practiceDate = new Intl.DateTimeFormat('pt-BR', {dateStyle: 'medium'});
 
-export default function App({showImport = false}: {showImport?: boolean}) {
+export default function App({showImport = false, initialLibrary = false, spotifySession, onOpenSpotify, onSpotifyDisconnect}: {
+  showImport?: boolean;
+  initialLibrary?: boolean;
+  spotifySession?: SpotifyLibrarySession;
+  onOpenSpotify?: () => void;
+  onSpotifyDisconnect?: () => void;
+}) {
   const [initial] = useState(loadSongs);
   const [songs, setSongs] = useState(initial.songs);
   const [message, setMessage] = useState(initial.error);
-  const [tab, setTab] = useState<Page>(showImport ? 'library' : 'home');
-  const [focusTarget, setFocusTarget] = useState<string | undefined>(showImport ? 'playlist-import' : undefined);
+  const [tab, setTab] = useState<Page>(showImport || initialLibrary ? 'library' : 'home');
+  const [focusTarget, setFocusTarget] = useState<string | undefined>(showImport ? 'playlist-import' : initialLibrary ? 'page-title' : undefined);
+  const [showSpotify, setShowSpotify] = useState(Boolean(spotifySession));
   const [query, setQuery] = useState('');
+  const [spotifyQuery, setSpotifyQuery] = useState('');
   const [group, setGroup] = useState<Group | 'Todos'>('Todos');
   const [status, setStatus] = useState<Status | 'Todos'>('Todos');
   const [playlistFilter, setPlaylistFilter] = useState('');
@@ -61,6 +71,8 @@ export default function App({showImport = false}: {showImport?: boolean}) {
     + Number(status !== 'Todos') + Number(onlySavedCharts);
   const hasFilters = Boolean(query.trim() || advancedFilterCount);
   const isEmptyHome = tab === 'home' && songs.length === 0;
+  const currentSession = tab !== 'home' && showSpotify ? spotifySession : undefined;
+  const songTotal = currentSession?.tracks.length ?? songs.length;
 
   useEffect(() => {
     if (!selectionRequest) return;
@@ -401,14 +413,15 @@ export default function App({showImport = false}: {showImport?: boolean}) {
     <main>
       <header>
         <div>{tab === 'home' && <p className="eyebrow">JAMHUB</p>}<h1 id="page-title" tabIndex={-1}>{tab === 'home' ? 'O que vamos tocar hoje?' : tab === 'search' ? 'Buscar música' : 'Meu repertório'}</h1></div>
-        {songs.length > 0 && <span className="pill">{songCount(songs.length)}</span>}
+        {songTotal > 0 && <span className="pill">{songCount(songTotal)}</span>}
       </header>
       {message && <div role="status" className="message">{message}<button aria-label="Fechar aviso" onClick={() => setMessage('')}>×</button></div>}
       {tab === 'home' && (isEmptyHome ? <section className="hero">
         <h2>Monte seu repertório</h2><p>Adicione músicas para receber sugestões e abrir cifras com um toque.</p>
         <div className="controls onboarding-actions">
           <button className="primary" onClick={() => navigate('library', 'playlist-import')}>Importar CSV</button>
-          {spotifyAvailable && <a href="/spotify?from=import">Consultar Spotify ↗</a>}
+          {spotifySession ? <button onClick={() => {setShowSpotify(true); navigate('library');}}>Ver sessão Spotify</button>
+            : spotifyAvailable && <a href="/spotify?from=import">Consultar Spotify ↗</a>}
           <button onClick={() => navigate('search', 'manual-track-title')}>Adicionar música</button>
           <button onClick={() => navigate('library', 'repertoire-backup')}>Restaurar backup</button>
         </div>
@@ -429,12 +442,33 @@ export default function App({showImport = false}: {showImport?: boolean}) {
       </section>)}
       {tab === 'home' && trackPanel}
       {tab !== 'home' && roda && <button className="resume-roda" onClick={startRoda}>Retomar roda · faixa {roda.index + 1} de {roda.ids.length}</button>}
-      {tab === 'library' && spotifyAvailable && <a className="spotify-action import-spotify" href="/spotify?from=import">Playlists do Spotify ↗</a>}
-      {songs.length > 0 && <section className="library-filters" aria-label="Filtros do repertório">
-        <label className="search-label">Buscar no repertório
-          <input id="repertoire-filter" className="filter-input" type="search" placeholder="Música, artista ou playlist…" value={query} onChange={e => setQuery(e.target.value)} />
+      {tab !== 'home' && spotifySession && <div className="library-scopes" role="group" aria-label="Origem das músicas">
+        <button aria-pressed={!showSpotify} onClick={() => setShowSpotify(false)}>Repertório salvo</button>
+        <button aria-pressed={showSpotify} onClick={() => setShowSpotify(true)}>Sessão Spotify</button>
+      </div>}
+      {currentSession && <details className="disclosure session-options">
+        <summary>Opções da sessão Spotify</summary>
+        <p>As faixas ficam disponíveis até você sair, recarregar ou desconectar.</p>
+        <div className="controls">
+          <button onClick={onOpenSpotify}>Trocar playlist</button>
+            <button onClick={() => {
+              setShowSpotify(false);
+              setSpotifyQuery('');
+              onSpotifyDisconnect?.();
+              setMessage('Sessão Spotify encerrada.');
+              setFocusTarget('page-title');
+            }}>Desconectar Spotify</button>
+        </div>
+      </details>}
+      {tab === 'library' && spotifyAvailable && !spotifySession && (onOpenSpotify
+        ? <button className="spotify-action" onClick={onOpenSpotify}>Playlists do Spotify</button>
+        : <a className="spotify-action import-spotify" href="/spotify?from=import">Playlists do Spotify ↗</a>)}
+      {(songs.length > 0 || currentSession) && <section className="library-filters" aria-label="Filtros do repertório">
+        <label className="search-label">{currentSession ? 'Buscar na playlist' : 'Buscar no repertório'}
+          <input id="repertoire-filter" className="filter-input" type="search" placeholder={currentSession ? 'Música ou artista…' : 'Música, artista ou playlist…'}
+            value={currentSession ? spotifyQuery : query} onChange={e => (currentSession ? setSpotifyQuery : setQuery)(e.target.value)} />
         </label>
-        <details className="disclosure">
+        {!currentSession && <details className="disclosure">
           <summary>Filtros avançados{advancedFilterCount > 0 && <span className="filter-badge">{advancedFilterCount} {advancedFilterCount === 1 ? 'ativo' : 'ativos'}</span>}</summary>
           <div className="controls filters">
             <label>Playlist <select value={playlistFilter} onChange={e => setPlaylistFilter(e.target.value)}>
@@ -448,13 +482,13 @@ export default function App({showImport = false}: {showImport?: boolean}) {
             </select></label>
             <label><input type="checkbox" checked={onlySavedCharts} onChange={e => setOnlySavedCharts(e.target.checked)} />Só com cifra salva</label>
           </div>
-        </details>
-        <div className="filter-result">
+        </details>}
+        {!currentSession && (hasFilters || tab === 'home') && <div className="filter-result">
           <p className="muted filter-count" aria-live="polite">{visible.length} de {songCount(songs.length)} nos filtros{tab === 'home' ? ' · As sugestões usam estes filtros.' : '.'}</p>
           {hasFilters && <button className="clear-filters" onClick={clearFilters}>Limpar filtros</button>}
-        </div>
+        </div>}
       </section>}
-      {tab === 'library' && <details className="disclosure data-tools" open={dataToolsOpen}
+      {tab === 'library' && !currentSession && <details className="disclosure data-tools" open={dataToolsOpen}
         onToggle={event => setDataToolsOpen(event.currentTarget.open)}>
         <summary>Importar e fazer backup</summary>
         <div className="data-tools-content">
@@ -473,8 +507,8 @@ export default function App({showImport = false}: {showImport?: boolean}) {
           <BackupPanel songs={songs} onRestore={restoreBackup} />
         </div>
       </details>}
-      {!isEmptyHome && results}
-      {tab === 'search' && <details className="disclosure add-track" open={addTrackOpen}
+      {currentSession ? <SpotifyLibrary session={currentSession} songs={songs} query={spotifyQuery} /> : !isEmptyHome && results}
+      {tab === 'search' && !currentSession && <details className="disclosure add-track" open={addTrackOpen}
         onToggle={event => setAddTrackOpen(event.currentTarget.open)}>
         <summary>Adicionar música ou buscar cifra</summary>
         <div className="add-track-content">

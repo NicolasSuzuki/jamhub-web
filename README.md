@@ -66,7 +66,7 @@ O arquivo é processado no navegador. O limite é de 20 MB e a gravação depend
 - Sprint 4: PWA publicado com retorno geral positivo do Product Owner no Android. [Instalação na tela inicial](docs/pwa.md).
 - Sprint 5: piloto Spotify publicado. O Product Owner aprovou o fluxo no Android em retorno geral. No piloto local, a segunda consulta leu 101 itens com metadados e zero ignorados. A importação permanente segue em avaliação. [Sprint 5](docs/sprint-5.md).
 - Seleção de playlists Spotify por nome validada localmente com respostas sintéticas, inclusive em largura mobile. A consulta por link segue disponível. [Roteiro do seletor](docs/sprint-5.md#seleção-pelo-nome).
-- Na jornada simplificada, **Biblioteca → Playlists do Spotify** abre a conexão. Ao voltar da autorização, a lista carrega sozinha e tocar no nome abre a consulta. [Revisão da jornada Spotify](docs/sprint-5.md#jornada-spotify-com-menos-toques).
+- Na prévia local, **Biblioteca → Playlists do Spotify → escolher playlist → Importar para a sessão** leva as faixas à Biblioteca. Elas ficam disponíveis em **Sessão Spotify**, inclusive na busca, até sair, recarregar ou desconectar. [Importação para a Biblioteca](docs/sprint-5.md#importação-para-a-biblioteca).
 - A revisão local de UX cobre primeiro acesso, busca, cifras favoritas, prática, Modo roda, backup e prévia do Spotify. [Auditoria e verificações](docs/ux-review.md#revisão-da-jornada-completa).
 - Sprint 6: catálogo de cifras ampliado em desenvolvimento, com piloto local de candidatos por fonte usando o CSV demo. [Sprint 6](docs/sprint-6.md).
 

@@ -111,3 +111,11 @@ No navegador do Codex, com respostas sintéticas, a lista carregou automaticamen
 ### Faixas novas na sessão
 
 A seleção da playlist também torna as faixas novas disponíveis na própria sessão do Spotify, com atribuição, link para a faixa original e atalhos para Cifra Club e Ultimate Guitar. O teste automatizado confere que a lista nova exclui as faixas locais e as duplicatas normalizadas. Os dados desta sessão não são gravados na biblioteca nem no backup. A importação permanente depende da decisão de retenção registrada nesta sprint.
+
+## Importação para a Biblioteca
+
+Em desenvolvimento local. Após escolher a playlist, **Importar para a sessão** abre a Biblioteca com a origem **Sessão Spotify** ativa. A mesma origem está disponível em Buscar, com busca por música ou artista. A lista usa a ordem da playlist, elimina duplicatas normalizadas e reaproveita a cifra favorita de uma faixa salva quando houver correspondência. **Repertório salvo** abre a biblioteca que contém progresso e ferramentas de backup. Trocar playlist substitui a seleção temporária somente após confirmar a importação.
+
+As faixas ficam em memória, sem entrar no localStorage ou no backup. Desconectar ou recarregar retorna ao repertório salvo. O logotipo liga à playlist original e cada faixa expandida oferece um link para a gravação no Spotify, Cifra Club e Ultimate Guitar.
+
+Na prévia local do navegador do Codex, 32 itens sintéticos resultaram em 31 faixas únicas, das quais uma já estava salva. Foram conferidos o foco após importar, a busca sem acento, a cifra favorita, a troca de playlist, a alternância entre origens, a limpeza após desconectar ou recarregar e a ausência de rolagem horizontal em 320 e 390 px. A validação com Spotify real no Android/PWA segue pendente.

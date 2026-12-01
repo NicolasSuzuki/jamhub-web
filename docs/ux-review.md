@@ -87,3 +87,11 @@ No navegador do Codex, Biblioteca e os controles de dados couberam em viewports 
 A URL de favorito fora das fontes aceitas foi recusada com mensagem junto ao campo. O modo Revisar selecionou a faixa em Aprendendo, e o domínio e grupo marcados continuaram após recarregar. Os 46 testes automatizados, a verificação de tipos e o build passaram.
 
 Com uma resposta sintética do Spotify, foram verificados o seletor, as contagens, o foco na prévia, o acesso temporário à faixa que já estava no JamHub, o descarte da sessão e o retorno à importação. A revisão está local. O aceite no Android/PWA com conta Spotify real, o retorno dos aplicativos externos e os tempos e toques de uso continuam pendentes.
+
+## Spotify e Biblioteca no mobile
+
+- **Uma etapa, uma ação principal.** A confirmação mostra a quantidade de faixas e uma ação de importação. As cifras ficam na Biblioteca. Isso elimina a lista de músicas que ocupava tanto a consulta quanto a área de uso. [Nielsen Norman Group, design minimalista](https://www.nngroup.com/articles/ten-usability-heuristics/)
+- **Opções sob demanda.** Detalhes técnicos e conexão ficam em controles recolhíveis com rótulos claros. No repertório, apenas uma faixa pode ficar expandida de cada vez, com os atalhos lado a lado. [Nielsen Norman Group, divulgação progressiva](https://www.nngroup.com/articles/progressive-disclosure/)
+- **Controles de toque e reflow.** Mantivemos 44 px como referência para os controles principais. O seletor de origem ficou lado a lado em 320 px, e os nomes longos podem quebrar linha. [W3C, tamanho do alvo](https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html) · [W3C, reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html)
+
+Os testes com respostas sintéticas e os pontos pendentes do Android estão no [roteiro da Sprint 5](sprint-5.md#importação-para-a-biblioteca).

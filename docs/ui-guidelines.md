@@ -29,11 +29,13 @@ Escolha uma playlist
 [ Nome da playlist → ]
 [ Consultar por link ]
 Nome da playlist
-Prontas para tocar nesta sessão
-[ Outra playlist ]  [ Abrir no Spotify ]
+[ Importar para a sessão ]
+Biblioteca
+[ Repertório salvo ] [ Sessão Spotify ]
+[ Buscar na playlist ]
 ```
 
-Liste automaticamente após conectar. Selecionar a playlist inicia a consulta e leva o foco ao resultado. Quando houver faixas em comum, mostre os atalhos de cifra na própria tela. Ofereça retorno direto à importação por CSV quando houver faixas novas. Preserve a consulta por link e indique falhas de acesso ou leitura.
+Liste automaticamente após conectar. Selecionar a playlist inicia a consulta e leva o foco à confirmação. Depois de importar, abra a Biblioteca. Use uma linha por faixa e revele as fontes de cifra ao expandir a faixa. Deixe métricas técnicas e opções da conexão recolhidas. Preserve a consulta por link e indique falhas de acesso ou leitura.
 
 ## Telas previstas
 

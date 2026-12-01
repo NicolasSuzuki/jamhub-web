@@ -14,4 +14,4 @@ Uso pessoal, orçamento adicional de R$ 0/mês, React + TypeScript + Vite e Clou
 | 7 | Histórico e estatísticas de prática | Planejada. Formato de eventos e migração a validar. [Plano](sprint-7.md) |
 | 8 | Recomendações por artistas semelhantes | Planejada. Fontes e qualidade a validar. [Plano](sprint-8.md) |
 
-O Spotify segue em leitura por sessão. A importação direta permanente aguarda esclarecimento sobre retenção após desconexão e exportação em backup. O piloto em produção e a importação por CSV continuam disponíveis. [Decisão de retenção](sprint-5.md#retenção-desconexão-e-backup)
+O Spotify segue em leitura por sessão. A integração da sessão à Biblioteca foi validada localmente com respostas sintéticas. A importação direta permanente aguarda esclarecimento sobre retenção após desconexão e exportação em backup. [Importação para a Biblioteca](sprint-5.md#importação-para-a-biblioteca)
