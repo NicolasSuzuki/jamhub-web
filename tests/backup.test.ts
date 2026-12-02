@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {parseBackup, prepareBackupMerge, removableDemoSongs, serializeBackup} from '../src/backup.ts';
+import {parseBackup, parseLibraryBackup, prepareBackupMerge, removableDemoSongs, serializeBackup} from '../src/backup.ts';
+import type {PracticeEvent} from '../src/practice.ts';
 import {newSong, type Song} from '../src/domain.ts';
 
 const practiced: Song = {
@@ -28,6 +29,20 @@ test('backup v1 preserva a biblioteca inteira e aceita uma biblioteca vazia', ()
   assert.equal(JSON.parse(exported).version, 1);
   assert.deepEqual(parseBackup('\uFEFF' + exported), songs.map(song => ({...song, favoriteUrl: song.favoriteUrl})));
   assert.deepEqual(parseBackup(serializeBackup([])), []);
+});
+
+test('backups v1 e v2 ainda restauram e mesclam favoritas antigas com link da raiz', () => {
+  const legacy = {...practiced, favoriteUrl: 'https://www.cifraclub.com.br/?antigo=1#cifra'};
+  const events: PracticeEvent[] = [{kind: 'practice', songId: legacy.id,
+    localDate: '2026-11-30', recordedAt: '2026-11-30T12:00:00.000Z'}];
+  for (const [version, history] of [[1, []], [2, events]] as const) {
+    const file = JSON.stringify({format: 'jamhub-backup', version, songs: [legacy], events: history});
+    const restored = parseLibraryBackup(file);
+    assert.deepEqual(restored, {songs: [legacy], events: history});
+    assert.deepEqual(prepareBackupMerge([{...practiced, favoriteUrl: undefined}], restored.songs).songs, [legacy]);
+    const exported = serializeBackup(restored.songs, version === 2 ? restored.events : undefined);
+    assert.deepEqual(parseLibraryBackup(exported), restored);
+  }
 });
 
 test('distingue JSON inválido, formato externo e versão desconhecida', () => {

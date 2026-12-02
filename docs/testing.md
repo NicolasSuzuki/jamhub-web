@@ -215,3 +215,18 @@ No navegador do Codex, dois previews do build em `127.0.0.1:5191` e `127.0.0.1:5
 Deploy confirmado no painel do Cloudflare Pages e acesso verificado no navegador do Codex em [jamhub-web.pages.dev](https://jamhub-web.pages.dev/). A origem publicada abriu com biblioteca vazia. O mesmo backup sintético foi restaurado e a faixa apareceu com status Dominada. Após recarga, o grupo Emo e Rock continuou marcado e Minha cifra manteve o endereço original. Os dados dessa verificação ficaram no navegador de teste. O ZIP publicado continha apenas o HTML e os dois assets do build.
 
 Pendente: migrar o repertório real no Android e confirmar os dados após reabrir o site.
+
+## Tocar agora e cifras — Sprint 6
+
+Com o Chrome ou Chromium disponível, defina `JAMHUB_CHROME` com o caminho do executável e rode:
+
+```powershell
+npm run build
+node --experimental-strip-types --test tests/home-track.browser.mjs
+```
+
+O teste usa o build local, uma biblioteca sintética e um perfil descartável do navegador. Em 320 e 390 px, aciona os caminhos de favorita, catálogo e busca pelo toque. Os destinos são conferidos antes de abrir páginas externas. O roteiro também cobre teclado, seleção repetida, filtros, **Sugerir outra**, prática, retomada da roda e o painel em 900 e 1440 px. Repita no Chrome Android e no PWA instalado para o aceite presencial e para medir o tempo em uso.
+
+O mesmo teste conferiu **Cedo ou Tarde** sem corte e um título longo em duas linhas na barra com favorita a 320 px. Verificou a rejeição de raízes das duas fontes, a gravação de caminhos válidos, a preservação da favorita anterior, a remoção e o resultado de **Só com cifra salva** após recarregar. A prévia também restaurou um backup v1 sintético com link de raiz. Os testes de domínio, backup e armazenamento cobrem segurança da URL, leituras existentes e restauração e mesclagem de v1 e v2.
+
+Em **Revisar**, o navegador conferiu os dois avisos. Com o repertório inteiro em **Quero tocar**, o app orientou usar **Tocar agora** ou alterar o domínio. Após classificar uma faixa e excluí-la por um filtro, orientou ajustar os filtros. Ao limpar o recorte, a faixa voltou a ser recomendada e **Sugerir outra** continuou indicando quando só havia uma opção ou nenhuma no recorte.

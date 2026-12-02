@@ -73,3 +73,15 @@ A prévia sem rede confirmou a configuração dos 12 pares de faixa e fonte. A r
 | Doomed | Catálogo direto, página de cifra confirmada novamente. | Catálogo direto, acordes para violão confirmados. |
 
 **Decisão técnica proposta.** Manter a busca sob demanda como piloto local. Nesta amostra, o fluxo convencional chegou a oito destinos úteis, seis por link direto e dois pelo primeiro resultado da busca. A prova REST anterior usou outro critério, correspondência aparente por URL, e esses números não são comparáveis. Antes de publicar, medir o ganho com os mesmos pares, incluindo casos sem link direto em ambas as fontes, e comparar acerto em primeiro lugar, utilidade nos três primeiros resultados e falsos positivos. Nenhuma consulta adicional à API foi executada nesta rodada.
+
+### Tocar agora no celular
+
+- Com favorita, **Tocar agora** mostra **Minha cifra** na barra da faixa. O próximo toque abre o link salvo. **Ver ficha** dá acesso às outras fontes e à prática.
+- Sem favorita, **Tocar agora** abre a ficha e leva o foco ao título. O próximo toque em **Abrir cifra** segue para o link de catálogo ou, em **Buscar no Google**, abre a busca preenchida com música, artista e fonte. Fechar a ficha ou usar Escape devolve o foco a **Ver cifras**.
+- Na prévia do Chrome, o teste automatizado emulou toques a 320 e 390 px e interceptou os links para conferir os destinos. Também verificou título longo, alvos de 44 px ou mais, ausência de rolagem horizontal, foco visível pelo teclado, seleção repetida, filtros, **Sugerir outra**, prática e retomada da roda. A 900 e 1440 px, a seleção continuou no painel de desktop.
+- A medição de tempo em uso e o aceite presencial no Chrome Android e no PWA instalado seguem pendentes.
+
+### Salvamento de Minha cifra
+
+- Novos favoritos exigem uma URL HTTPS de uma fonte aceita com caminho além da raiz. Query e fragmento na página inicial também recebem o aviso **Cole o link da página da música** junto ao campo. A verificação usa o endereço colado. Favoritos antigos continuam legíveis e os backups v1 e v2 preservam esses links na restauração e na mesclagem.
+- Na prévia do Chrome a 320 px, **Cedo ou Tarde** coube na barra com favorita após a retirada do ícone decorativo e da seta em **Ver ficha**. Um título longo ocupou até duas linhas e **Minha cifra** continuou a um toque da barra. Os controles permaneceram com alvos de pelo menos 44 px.

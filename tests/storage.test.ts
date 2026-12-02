@@ -28,6 +28,15 @@ test('persistência v1 recupera músicas e todo o progresso',t=>{
  assert.deepEqual(loadLibrary(),{songs,events,error:''});
 });
 
+test('biblioteca antiga com link da raiz continua legível em v1 e v2', t => {
+  const {data} = storage(t);
+  const songs = [{...newSong('Faixa legada', 'Artista', 'Playlist'), favoriteUrl: 'https://tabs.ultimate-guitar.com/'}];
+  data.set(key, JSON.stringify(songs));
+  assert.deepEqual(loadLibrary(), {songs, events: [], error: ''});
+  saveLibrary({songs, events: []});
+  assert.deepEqual(loadLibrary(), {songs, events: [], error: ''});
+});
+
 test('dados corrompidos não são apagados durante leitura',t=>{
  const {data}=storage(t);
  const valid=newSong('A','B','P');

@@ -1,5 +1,5 @@
 import {Fragment, useEffect, useRef, useState} from 'react';
-import {GROUPS, STATUSES, filterSongs, importCsv, links, mergeSongs, newSong, safeFavorite, sourceLinks, suggest, type Group, type Song, type Status, type SuggestionMode} from './domain';
+import {GROUPS, STATUSES, favoriteForSave, filterSongs, importCsv, isReviewEligible, links, mergeSongs, newSong, sourceLinks, suggest, type Group, type Song, type Status, type SuggestionMode} from './domain';
 import {loadLibrary, saveLibrary, type Library} from './storage';
 import {localDay, type PracticeEvent} from './practice';
 import Evolution from './Evolution';
@@ -54,7 +54,7 @@ export default function App({showImport = false, initialLibrary = false, initial
   const [selected, setSelected] = useState<string>();
   const [suggestionMode, setSuggestionMode] = useState<SuggestionMode>();
   const [suggestionNotice, setSuggestionNotice] = useState('');
-  const [selectionRequest, setSelectionRequest] = useState(0);
+  const [selectionRequest, setSelectionRequest] = useState<{openMobileTrack: boolean}>();
   const [title, setTitle] = useState('');
   const [artist, setArtist] = useState('');
   const [url, setUrl] = useState('');
@@ -98,6 +98,7 @@ export default function App({showImport = false, initialLibrary = false, initial
   const demoRemovals = tab === 'library' && !currentSession ? removableDemoSongs(songs, demoSongs) : undefined;
   if (demoRemovals?.size) for (const event of events) demoRemovals.delete(event.songId);
   const hasHomeTrack = tab === 'home' && Boolean(active);
+  const mobileTrackLabel = active?.favoriteUrl ? 'Ver ficha' : 'Ver cifras';
 
   useEffect(() => {
     const refresh = () => setToday(localDay(new Date()));
@@ -120,8 +121,9 @@ export default function App({showImport = false, initialLibrary = false, initial
 
   useEffect(() => {
     if (!selectionRequest) return;
-    if (mobileTrackButton.current && !trackDialog.current?.open) {
-      mobileTrackButton.current.focus({preventScroll: true});
+    if (mobileTrackButton.current) {
+      if (selectionRequest.openMobileTrack || trackDialog.current?.open) showTrackDialog();
+      else mobileTrackButton.current.focus({preventScroll: true});
       return;
     }
     if (desktopTrackSummary.current) {
@@ -178,7 +180,15 @@ export default function App({showImport = false, initialLibrary = false, initial
     }
   }
 
-  function choose(song: Song, keepRoda = false) {
+  function showTrackDialog() {
+    const dialog = trackDialog.current;
+    if (!dialog) return;
+    if (!dialog.open) dialog.showModal();
+    dialog.scrollTop = 0;
+    selectedHeading.current?.focus({preventScroll: true});
+  }
+
+  function choose(song: Song, {keepRoda = false, openMobileTrack = false} = {}) {
     if (!keepRoda) setRoda(undefined);
     setRodaNotice('');
     setSuggestionMode(undefined);
@@ -189,7 +199,7 @@ export default function App({showImport = false, initialLibrary = false, initial
     setFavoriteError(false);
     setTrackWriteError('');
     setAddError('');
-    setSelectionRequest(value => value + 1);
+    setSelectionRequest({openMobileTrack});
   }
 
   function update(patch: Partial<Song>, event?: PracticeEvent) {
@@ -276,27 +286,31 @@ export default function App({showImport = false, initialLibrary = false, initial
     }
   }
 
-  function recommend(mode: SuggestionMode, fromCard = false) {
+  function recommend(mode: SuggestionMode, from: 'home' | 'play-now' | 'track' = 'home') {
     const scope = JSON.stringify(filters);
     const previous = suggestionRounds.current.get(mode);
     const shown = previous?.scope === scope ? previous.shown : new Set<string>();
     suggestionRounds.current.set(mode, {scope, shown});
     const song = suggest(visible, group, mode, selected, undefined, shown);
-    if (fromCard && song?.id === selected) {
+    if (from === 'track' && song?.id === selected) {
       setSuggestionNotice('Esta é a única faixa elegível. Ajuste os filtros para ver outras opções.');
       return;
     }
     if (song) {
       if (shown.has(song.id)) shown.clear();
       shown.add(song.id);
-      choose(song);
+      choose(song, {openMobileTrack: from === 'play-now' && mobile && !song.favoriteUrl});
       setSuggestionMode(mode);
       setMessage('');
+    } else if (mode === 'review' && from !== 'track') {
+      setMessage(songs.some(isReviewEligible)
+        ? 'Nenhuma faixa em Aprendendo ou Dominada nos filtros atuais. Ajuste os filtros para revisar.'
+        : 'Seu repertório ainda não tem faixas em Aprendendo ou Dominada. Use Tocar agora ou altere o domínio de uma faixa.');
     } else {
       const target = group === 'Todos' ? 'nos filtros atuais' : `no grupo ${group} com os filtros atuais`;
       const eligible = mode === 'review' ? ' em Aprendendo ou Dominada' : mode === 'discover' ? ' para aprender' : '';
       const notice = `Nenhuma música${eligible} ${target}. Ajuste os filtros ou classifique seu repertório.`;
-      if (fromCard) setSuggestionNotice(notice);
+      if (from === 'track') setSuggestionNotice(notice);
       else setMessage(notice);
     }
   }
@@ -306,7 +320,7 @@ export default function App({showImport = false, initialLibrary = false, initial
       const song = songs.find(song => song.id === roda.ids[roda.index]);
       if (song) {
         setTab('home');
-        choose(song, true);
+        choose(song, {keepRoda: true});
         return;
       }
     }
@@ -318,7 +332,7 @@ export default function App({showImport = false, initialLibrary = false, initial
     }
     setRoda({ids: candidates.map(song => song.id), index: 0, label: homeFilters.group === 'Todos' ? 'Repertório' : homeFilters.group});
     setMessage('');
-    choose(first, true);
+    choose(first, {keepRoda: true});
   }
 
   function advanceRoda() {
@@ -331,7 +345,7 @@ export default function App({showImport = false, initialLibrary = false, initial
     }
     setRoda({...roda, index});
     setTab('home');
-    choose(next, true);
+    choose(next, {keepRoda: true});
   }
 
   function finishRoda(notice: string) {
@@ -351,7 +365,7 @@ export default function App({showImport = false, initialLibrary = false, initial
     if (commit(next)) {
       const saved = next.find(s => s.id === song.id)!;
       if (!filterSongs([saved], filters).length) clearFilters();
-      choose(saved, true);
+      choose(saved, {keepRoda: true});
       setMessage('Música disponível na biblioteca.');
       setTitle('');
       setArtist('');
@@ -360,16 +374,18 @@ export default function App({showImport = false, initialLibrary = false, initial
   }
 
   function saveFavorite(value = url) {
-    const safe = safeFavorite(value);
-    if (value.trim() && !safe) {
-      setFavoriteFeedback('Use um endereço HTTPS do Cifra Club ou Ultimate Guitar.');
+    const favorite = favoriteForSave(value);
+    if ('error' in favorite) {
+      setFavoriteFeedback(favorite.error === 'root'
+        ? 'Cole o link da página da música.'
+        : 'Use um endereço HTTPS do Cifra Club ou Ultimate Guitar.');
       setFavoriteError(true);
       setMessage('');
       return false;
     }
-    if (update({favoriteUrl: safe})) {
-      setUrl(safe ?? '');
-      setFavoriteFeedback(safe ? 'Cifra favorita salva.' : 'Cifra favorita removida.');
+    if (update({favoriteUrl: favorite.url})) {
+      setUrl(favorite.url ?? '');
+      setFavoriteFeedback(favorite.url ? 'Cifra favorita salva.' : 'Cifra favorita removida.');
       setFavoriteError(false);
       return true;
     } else {
@@ -412,13 +428,16 @@ export default function App({showImport = false, initialLibrary = false, initial
   const sources = sourceLinks(active?.title ?? title, active?.artist ?? artist);
   const externalSearches = links(active?.title ?? title, active?.artist ?? artist);
   const alternateChartProviders = chartProviders.filter(key => sources[key].direct && sources[key].href !== active?.favoriteUrl);
+  function chartLink(key: typeof chartProviders[number], href: string, direct: boolean) {
+    return <a className="provider-chart" key={key} href={href} target="_blank" rel="noopener noreferrer">
+      <strong>{direct ? 'Abrir cifra' : 'Buscar no Google'} <span aria-hidden="true">↗</span></strong>
+      <span>{labels[key]}</span>
+    </a>;
+  }
   const chartButtons = chartProviders.map(key => {
     const repeatsFavorite = Boolean(active?.favoriteUrl && sources[key].href === active.favoriteUrl);
     const href = repeatsFavorite ? externalSearches[key] : sources[key].href;
-    return <a className="provider-chart" key={key} href={href} target="_blank" rel="noopener noreferrer">
-      <strong>{labels[key]} <span aria-hidden="true">↗</span></strong>
-      <span>{sources[key].direct && !repeatsFavorite ? 'Abrir cifra' : 'Buscar cifra'}</span>
-    </a>;
+    return chartLink(key, href, sources[key].direct && !repeatsFavorite);
   });
   const listeningButtons = listeningProviders.map(key =>
     <a key={key} href={sources[key].href} target="_blank" rel="noopener noreferrer">{labels[key]} ↗</a>);
@@ -453,7 +472,7 @@ export default function App({showImport = false, initialLibrary = false, initial
       {currentRoda && <button className="primary" onClick={advanceRoda}>
         {lastInRoda ? 'Concluir roda' : 'Próxima música'} {!lastInRoda && <span aria-hidden="true">→</span>}
       </button>}
-      {canSuggestAnother && <button onClick={() => recommend(suggestionMode, true)}>Sugerir outra</button>}
+      {canSuggestAnother && <button onClick={() => recommend(suggestionMode, 'track')}>Sugerir outra</button>}
     </div>
     {trackWriteError && <p className="form-feedback error" role="alert">{trackWriteError}</p>}
     {canSuggestAnother && suggestionNotice && <p className="form-feedback" role="status">{suggestionNotice}</p>}
@@ -461,9 +480,8 @@ export default function App({showImport = false, initialLibrary = false, initial
     {rodaNotice && <p className="form-feedback" role="status">{rodaNotice}</p>}
     {alternateChartProviders.length > 0 && <details className="chart-alternatives" key={`chart-alternatives-${active.id}`}>
       <summary>Buscar outras versões</summary>
-      <div className="sources" role="group" aria-label="Buscar outras versões">
-        {alternateChartProviders.map(key => <a className="provider-chart" href={externalSearches[key]} key={key}
-          target="_blank" rel="noopener noreferrer">Buscar no {labels[key]} <span aria-hidden="true">↗</span></a>)}
+      <div className="sources chart-actions" role="group" aria-label="Buscar outras versões">
+        {alternateChartProviders.map(key => chartLink(key, externalSearches[key], false))}
       </div>
     </details>}
     {import.meta.env.DEV && import.meta.env.MODE === 'chart-pilot' && location.hostname === '127.0.0.1' && !currentRoda && chartSearchDemo.has(active.id) &&
@@ -506,7 +524,7 @@ export default function App({showImport = false, initialLibrary = false, initial
           <button className={'track ' + (s.id === selected ? 'chosen' : '')} aria-expanded={tab !== 'home' ? s.id === selected : undefined}
             aria-pressed={tab === 'home' ? s.id === selected : undefined} onClick={() => {
               if (tab !== 'home' && s.id === selected) setSelected(undefined);
-              else choose(s, tab !== 'home');
+              else choose(s, {keepRoda: tab !== 'home'});
             }}>
             <span className="art" aria-hidden="true">♫</span>
             <span className="track-text">
@@ -560,7 +578,7 @@ export default function App({showImport = false, initialLibrary = false, initial
           <p id="suggestion-scope" aria-live="polite">Sugestões filtradas · {songCount(visible.length)} no repertório filtrado</p>
           <button onClick={() => {clearFilters(); document.getElementById('play-now')?.focus();}}>Limpar filtros de sugestão</button>
         </div>}
-        <button id="play-now" className="home-action home-action-play" aria-describedby={hasFilters ? 'suggestion-scope' : undefined} onClick={() => recommend('any')}>
+        <button id="play-now" className="home-action home-action-play" aria-describedby={hasFilters ? 'suggestion-scope' : undefined} onClick={() => recommend('any', 'play-now')}>
           <strong>Tocar agora</strong><span>Sugerir uma música</span>
         </button>
         <button className="home-action home-action-learn" onClick={() => recommend('discover')}>
@@ -685,16 +703,13 @@ export default function App({showImport = false, initialLibrary = false, initial
     </main>
     {hasHomeTrack && active && (mobile ? <>
       <div className="mobile-track-bar">
-      <button ref={mobileTrackButton} className="mobile-track-open" aria-haspopup="dialog" aria-controls="home-track-dialog" onClick={() => {
-        trackDialog.current?.showModal();
-        selectedHeading.current?.focus({preventScroll: true});
-      }}>
-        <span className="art" aria-hidden="true">♫</span>
-        <span className="track-text"><strong>{active.title}</strong><small>{active.artist}</small></span>
-        <span className="track-open-label">Abrir <span aria-hidden="true">⌃</span></span>
-      </button>
-      {active.favoriteUrl && <a className="mobile-track-favorite" href={active.favoriteUrl} target="_blank" rel="noopener noreferrer"
-        aria-label={`Abrir cifra favorita de ${active.title} — ${active.artist}`}>Cifra <span aria-hidden="true">↗</span></a>}
+        <button ref={mobileTrackButton} className="mobile-track-open" aria-haspopup="dialog" aria-controls="home-track-dialog"
+          aria-label={`${mobileTrackLabel} de ${active.title} — ${active.artist}`} onClick={showTrackDialog}>
+          <span className="track-text"><strong>{active.title}</strong><small>{active.artist}</small></span>
+          <span className="track-open-label">{mobileTrackLabel}</span>
+        </button>
+        {active.favoriteUrl && <a className="mobile-track-favorite" href={active.favoriteUrl} target="_blank" rel="noopener noreferrer"
+          aria-label={`Minha cifra de ${active.title} — ${active.artist}`}>Minha cifra <span aria-hidden="true">↗</span></a>}
       </div>
       <dialog id="home-track-dialog" className="track-dialog" ref={trackDialog} aria-labelledby="selected-track-title" onClose={() => mobileTrackButton.current?.focus({preventScroll: true})}>
         <div className="track-dialog-top"><button onClick={() => trackDialog.current?.close()}>Fechar faixa</button></div>

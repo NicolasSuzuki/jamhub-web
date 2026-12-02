@@ -80,7 +80,20 @@ export function filterSongs(songs:Song[], filters:SongFilters):Song[]{
 }
 export function links(title:string,artist:string):Record<Provider,string>{const q=`${title} ${artist}`.trim();return {cifra:'https://www.google.com/search?q='+encodeURIComponent(`site:cifraclub.com.br ${q}`),ultimate:'https://www.google.com/search?q='+encodeURIComponent(`site:ultimate-guitar.com ${q}`),youtube:'https://www.youtube.com/results?search_query='+encodeURIComponent(`${q} violão karaoke`),spotify:'https://open.spotify.com/search/'+encodeURIComponent(q)};}
 export function safeFavorite(raw:string):string|undefined {try{const url=new URL(raw.trim());const host=url.hostname.toLowerCase();if(url.protocol==='https:'&&!url.username&&!url.password&&!url.port&&['cifraclub.com.br','ultimate-guitar.com'].some(domain=>host===domain||host.endsWith('.'+domain)))return url.href;}catch{}return undefined;}
+
+export function favoriteForSave(raw: string): {url: string | undefined} | {error: 'unsafe' | 'root'} {
+  if (!raw.trim()) return {url: undefined};
+  const url = safeFavorite(raw);
+  if (!url) return {error: 'unsafe'};
+  if (new URL(url).pathname === '/') return {error: 'root'};
+  return {url};
+}
+
 export type SuggestionMode = 'discover' | 'review' | 'any';
+
+export function isReviewEligible(song: Song) {
+  return song.status !== 'Quero tocar';
+}
 
 function practiceOrder(song: Song) {
   const time = song.lastPlayed ? Date.parse(song.lastPlayed) : NaN;
@@ -92,7 +105,7 @@ export function suggest(
   current?: string, random = Math.random, shown?: ReadonlySet<string>,
 ): Song | undefined {
   let pool = songs.filter(song => (group === 'Todos' || song.groups.includes(group))
-    && (mode === 'any' || (mode === 'discover' ? song.status !== 'Dominada' : song.status !== 'Quero tocar')));
+    && (mode === 'any' || (mode === 'discover' ? song.status !== 'Dominada' : isReviewEligible(song))));
   if (pool.length > 1) pool = pool.filter(song => song.id !== current);
   if (pool.length === 0) return undefined;
   const remaining = pool.filter(song => !shown?.has(song.id));

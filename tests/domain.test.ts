@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {importCsv,parseCsv,mergeSongs,newSong,safeFavorite,links,sourceLinks,suggest,matches,filterSongs,type SongFilters} from '../src/domain.ts';
+import {importCsv,parseCsv,mergeSongs,newSong,safeFavorite,favoriteForSave,links,sourceLinks,suggest,matches,filterSongs,type SongFilters} from '../src/domain.ts';
 
 test('uma faixa com links nas duas fontes abre as versões verificadas', () => {
   const sources = sourceLinks(' cedo ou TARDE ', 'NX  Zero');
@@ -83,6 +83,27 @@ test('atalhos preservam termos completos e domínio da fonte',()=>{
 test('favoritos rejeitam protocolos, credenciais, portas e hosts enganosos',()=>{
  for(const value of ['http://www.cifraclub.com.br/a','https://evil.com/ultimate-guitar.com','https://ultimate-guitar.com.evil.com/a','https://user:pass@cifraclub.com.br/a','https://cifraclub.com.br:8080/a','data:text/html,a','/relativo',''])assert.equal(safeFavorite(value),undefined);
  assert.equal(safeFavorite(' https://tabs.ultimate-guitar.com/tab/example '),'https://tabs.ultimate-guitar.com/tab/example');
+});
+
+test('novo favorito recusa a raiz de ambas as fontes, mesmo com query ou fragmento', () => {
+  for (const host of ['www.cifraclub.com.br', 'tabs.ultimate-guitar.com']) {
+    for (const suffix of ['', '/', '?versao=1', '/#acordes', '/?versao=1#acordes', '/faixa/..']) {
+      assert.deepEqual(favoriteForSave(`https://${host}${suffix}`), {error: 'root'});
+    }
+  }
+});
+
+test('novo favorito respeita a segurança do URL e permite caminhos e remoção', () => {
+  const cifra = 'https://www.cifraclub.com.br/artista/faixa/?versao=1#acordes';
+  const ultimate = 'https://tabs.ultimate-guitar.com/tab/artista/faixa-chords-123';
+  for (const url of [cifra, ultimate]) {
+    assert.deepEqual(favoriteForSave(` ${url} `), {url});
+  }
+  for (const url of ['http://cifraclub.com.br/a', 'https://user@cifraclub.com.br/a',
+    'https://ultimate-guitar.com.evil.test/a', 'https://tabs.ultimate-guitar.com:8080/a']) {
+    assert.deepEqual(favoriteForSave(url), {error: 'unsafe'});
+  }
+  assert.deepEqual(favoriteForSave(' '), {url: undefined});
 });
 
 test('revisão prioriza nunca tocadas, depois a data mais antiga, sem mutar entrada',()=>{
