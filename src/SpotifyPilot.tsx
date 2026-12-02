@@ -2,7 +2,7 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import App from './App';
 import {mergeSongs, newSong, normalize} from './domain';
 import {spotifyPlaylistId, startSpotify, type SpotifyLibrarySession, type SpotifyPlaylist, type SpotifyReader} from './spotify';
-import {loadSongs, saveSongs} from './storage';
+import {loadLibrary, saveLibrary} from './storage';
 
 type PlaylistResult = {
   id: string;
@@ -147,7 +147,7 @@ export default function SpotifyPilot({clientId, connection}: {
     void run(reader, 'Consultando faixas…', async signal => {
       const id = selected?.id ?? spotifyPlaylistId(playlistLink);
       const name = selected?.name ?? playlists?.find(playlist => playlist.id === id)?.name;
-      const library = loadSongs();
+      const library = loadLibrary();
       const ids = library.error ? undefined : new Set(library.songs.map(song => song.id));
       const read = await reader.playlistPreview(id, signal, count => setNotice(`Itens lidos: ${count}…`), ids, true);
       signal.throwIfAborted();
@@ -173,7 +173,7 @@ export default function SpotifyPilot({clientId, connection}: {
   }
 
   function saveToLibrary() {
-    const library = loadSongs();
+    const library = loadLibrary();
     if (library.error) {
       setError(library.error);
       return;
@@ -181,7 +181,7 @@ export default function SpotifyPilot({clientId, connection}: {
     try {
       const imported = sessionTracks.map(({title, artist}) => newSong(title, artist, localPlaylistName.trim() || 'Importação Spotify'));
       const next = mergeSongs(library.songs, imported);
-      saveSongs(next);
+      saveLibrary({songs: next, events: library.events});
       setImportMessage(`Importação concluída. Músicas novas: ${next.length - library.songs.length}.`);
       setSession(undefined);
       openLibrary();

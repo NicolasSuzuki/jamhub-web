@@ -1,6 +1,8 @@
 import {Fragment, useEffect, useRef, useState} from 'react';
 import {GROUPS, STATUSES, filterSongs, importCsv, links, mergeSongs, newSong, safeFavorite, sourceLinks, suggest, type Group, type Song, type Status, type SuggestionMode} from './domain';
-import {loadSongs, saveSongs} from './storage';
+import {loadLibrary, saveLibrary, type Library} from './storage';
+import {localDay, type PracticeEvent} from './practice';
+import Evolution from './Evolution';
 import BackupPanel from './BackupPanel';
 import ChartSearchPilot from './ChartSearchPilot';
 import SpotifyLibrary from './SpotifyLibrary';
@@ -16,6 +18,7 @@ const navigation = [
   {key: 'home', label: 'Início', path: 'M3 10.5 12 3l9 7.5M5 9v11h5v-6h4v6h5V9'},
   {key: 'search', label: 'Buscar', path: 'M15.6 15.6 21 21M17.5 10.5a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z'},
   {key: 'library', label: 'Biblioteca', path: 'M4 4h4v16H4zM11 4h4v16h-4zM17.5 5l2.5-1 3 15-2.5 1z'},
+  {key: 'evolution', label: 'Sua evolução', path: 'M4 4v16h16M8 16l4-5 3 2 5-7'},
 ] as const;
 type Page = typeof navigation[number]['key'];
 
@@ -36,8 +39,11 @@ export default function App({showImport = false, initialLibrary = false, initial
   onOpenSpotify?: () => void;
   onSpotifyDisconnect?: () => void;
 }) {
-  const [initial] = useState(loadSongs);
+  const [initial] = useState(loadLibrary);
   const [songs, setSongs] = useState(initial.songs);
+  const [events, setEvents] = useState(initial.events);
+  const [today, setToday] = useState(() => localDay(new Date()));
+  const [trackWriteError, setTrackWriteError] = useState('');
   const [message, setMessage] = useState(initial.error ?? initialMessage);
   const [tab, setTab] = useState<Page>(showImport || initialLibrary ? 'library' : 'home');
   const [focusTarget, setFocusTarget] = useState<string | undefined>(showImport ? 'playlist-import' : initialLibrary ? 'page-title' : undefined);
@@ -62,6 +68,7 @@ export default function App({showImport = false, initialLibrary = false, initial
   const [addTrackOpen, setAddTrackOpen] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const latestSongs = useRef(songs);
+  const latestEvents = useRef(events);
   const suggestionRounds = useRef(new Map<SuggestionMode, {scope: string; shown: Set<string>}>());
   const [roda, setRoda] = useState<{ids: string[]; index: number; label: string}>();
   const [rodaNotice, setRodaNotice] = useState('');
@@ -79,15 +86,28 @@ export default function App({showImport = false, initialLibrary = false, initial
   const {query, group, status, playlist: playlistFilter, onlySavedCharts} = filters;
   const visible = filterSongs(songs, filters);
   const lastPractice = active?.lastPlayed ? Date.parse(active.lastPlayed) : NaN;
-  const playedToday = Number.isFinite(lastPractice) && new Date(lastPractice).toDateString() === new Date().toDateString();
+  const playedToday = Boolean(active && events.some(event =>
+    event.kind === 'practice' && event.songId === active.id && event.localDate === today));
   const advancedFilterCount = Number(Boolean(playlistFilter)) + Number(group !== 'Todos')
     + Number(status !== 'Todos') + Number(onlySavedCharts);
   const hasFilters = Boolean(query.trim() || advancedFilterCount);
   const isEmptyHome = tab === 'home' && songs.length === 0;
-  const currentSession = tab !== 'home' && showSpotify ? spotifySession : undefined;
+  const hasLibraryView = tab === 'search' || tab === 'library';
+  const currentSession = hasLibraryView && showSpotify ? spotifySession : undefined;
   const songTotal = currentSession?.tracks.length ?? songs.length;
   const demoRemovals = tab === 'library' && !currentSession ? removableDemoSongs(songs, demoSongs) : undefined;
+  if (demoRemovals?.size) for (const event of events) demoRemovals.delete(event.songId);
   const hasHomeTrack = tab === 'home' && Boolean(active);
+
+  useEffect(() => {
+    const refresh = () => setToday(localDay(new Date()));
+    const timer = window.setInterval(refresh, 30_000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
 
   useEffect(() => {
     const screen = matchMedia('(max-width: 700px)');
@@ -133,15 +153,23 @@ export default function App({showImport = false, initialLibrary = false, initial
     setFocusTarget(target);
   }
 
-  function commit(next: Song[]) {
+  function commit(next: Song[], nextEvents = latestEvents.current) {
     if (initial.error) {
       setMessage('Biblioteca original não pôde ser lida. Faça backup e recupere ou limpe os dados locais antes de salvar.');
       return false;
     }
     try {
-      saveSongs(next);
+      const current = loadLibrary();
+      if (current.error || JSON.stringify(current.songs) !== JSON.stringify(latestSongs.current) ||
+        JSON.stringify(current.events) !== JSON.stringify(latestEvents.current)) {
+        setMessage('O repertório mudou em outra página. Recarregue antes de salvar.');
+        return false;
+      }
+      saveLibrary({songs: next, events: nextEvents});
       latestSongs.current = next;
+      latestEvents.current = nextEvents;
       setSongs(next);
+      setEvents(nextEvents);
       setMessage('');
       return true;
     } catch {
@@ -159,16 +187,45 @@ export default function App({showImport = false, initialLibrary = false, initial
     setUrl(song.favoriteUrl ?? '');
     setFavoriteFeedback('');
     setFavoriteError(false);
+    setTrackWriteError('');
     setAddError('');
     setSelectionRequest(value => value + 1);
   }
 
-  function update(patch: Partial<Song>) {
-    if (!active) return false;
-    const updated = {...active, ...patch};
-    if (!commit(songs.map(song => song.id === updated.id ? updated : song))) return false;
+  function update(patch: Partial<Song>, event?: PracticeEvent) {
+    const previous = latestSongs.current.find(song => song.id === active?.id);
+    if (!previous) return false;
+    const updated = {...previous, ...patch};
+    const nextEvents = event ? [...latestEvents.current, event] : latestEvents.current;
+    if (!commit(latestSongs.current.map(song => song.id === updated.id ? updated : song), nextEvents)) {
+      setTrackWriteError('Não foi possível salvar a alteração. Recarregue a página e tente novamente.');
+      return false;
+    }
+    setTrackWriteError('');
     if (tab !== 'home' && !filterSongs([updated], filters).length) setFocusTarget('repertoire-filter');
     return true;
+  }
+
+  function recordPractice() {
+    if (!active) return;
+    const now = new Date();
+    const localDate = localDay(now);
+    setToday(localDate);
+    if (latestEvents.current.some(event => event.kind === 'practice' && event.songId === active.id && event.localDate === localDate)) return;
+    const recordedAt = now.toISOString();
+    const previous = latestSongs.current.find(song => song.id === active.id);
+    const last = Date.parse(previous?.lastPlayed ?? '');
+    const patch = last > now.getTime() ? {} : {lastPlayed: recordedAt};
+    update(patch, {kind: 'practice', songId: active.id, localDate, recordedAt});
+  }
+
+  function changeStatus(to: Status) {
+    const previous = latestSongs.current.find(song => song.id === active?.id);
+    if (!previous || previous.status === to) return;
+    const now = new Date();
+    const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+    update({status: to}, {kind: 'status', id, songId: previous.id,
+      localDate: localDay(now), recordedAt: now.toISOString(), from: previous.status, to});
   }
 
   async function handleFile(f: File) {
@@ -203,7 +260,7 @@ export default function App({showImport = false, initialLibrary = false, initial
 
   function removeDemo() {
     if (!demoRemovals?.size) return;
-    const current = loadSongs();
+    const current = loadLibrary();
     if (current.error || JSON.stringify(current.songs) !== JSON.stringify(latestSongs.current)) {
       setMessage('O repertório mudou. Recarregue antes de remover os exemplos.');
       return;
@@ -326,15 +383,16 @@ export default function App({showImport = false, initialLibrary = false, initial
     setFilters(emptyFilters);
   }
 
-  function restoreBackup(replacement: Song[], reviewed: Song[]) {
-    const current = loadSongs();
+  function restoreBackup(replacement: Library, reviewed: Library) {
+    const current = loadLibrary();
     if (initial.error || current.error) {
       return 'Não foi possível verificar a biblioteca original. Resolva o erro de armazenamento e recarregue antes de restaurar.';
     }
-    if (reviewed !== latestSongs.current || JSON.stringify(current.songs) !== JSON.stringify(reviewed)) {
+    if (reviewed.songs !== latestSongs.current || reviewed.events !== latestEvents.current ||
+      JSON.stringify(current.songs) !== JSON.stringify(reviewed.songs) || JSON.stringify(current.events) !== JSON.stringify(reviewed.events)) {
       return 'A biblioteca mudou desde a revisão. Recarregue o app e selecione o backup novamente.';
     }
-    if (!commit(replacement)) {
+    if (!commit(replacement.songs, replacement.events)) {
       return 'Não foi possível gravar o backup. Verifique o armazenamento do navegador.';
     }
     setSelected(undefined);
@@ -389,7 +447,7 @@ export default function App({showImport = false, initialLibrary = false, initial
     <div className={currentRoda ? 'performance-actions in-roda' : 'performance-actions'}>
       <button className={playedToday ? 'practice-done' : currentRoda ? undefined : 'primary'}
         aria-disabled={playedToday || undefined}
-        onClick={() => {if (!playedToday) update({lastPlayed: new Date().toISOString()});}}>
+        onClick={recordPractice}>
         {playedToday ? <>Tocada hoje <span aria-hidden="true">✓</span></> : 'Toquei hoje'}
       </button>
       {currentRoda && <button className="primary" onClick={advanceRoda}>
@@ -397,6 +455,7 @@ export default function App({showImport = false, initialLibrary = false, initial
       </button>}
       {canSuggestAnother && <button onClick={() => recommend(suggestionMode, true)}>Sugerir outra</button>}
     </div>
+    {trackWriteError && <p className="form-feedback error" role="alert">{trackWriteError}</p>}
     {canSuggestAnother && suggestionNotice && <p className="form-feedback" role="status">{suggestionNotice}</p>}
     <p className="muted practice-date" aria-live="polite">{playedToday ? 'Última prática: hoje' : Number.isFinite(lastPractice) ? `Última prática: ${practiceDate.format(lastPractice)}` : 'Nenhuma prática registrada.'}</p>
     {rodaNotice && <p className="form-feedback" role="status">{rodaNotice}</p>}
@@ -427,7 +486,7 @@ export default function App({showImport = false, initialLibrary = false, initial
       <details className="disclosure track-extras" key={`details-${active.id}`}>
         <summary>Domínio, grupos e links para ouvir</summary>
         <div className="controls">
-          <label>Domínio <select value={active.status} onChange={e => update({status: e.target.value as Status})}>{STATUSES.map(s => <option key={s}>{s}</option>)}</select></label>
+          <label>Domínio <select value={active.status} onChange={e => changeStatus(e.target.value as Status)}>{STATUSES.map(s => <option key={s}>{s}</option>)}</select></label>
         </div>
         <div className="groups" role="group" aria-label="Grupos da música">{GROUPS.map(g => <label key={g}><input type="checkbox" checked={active.groups.includes(g)} onChange={e => update({groups: e.target.checked ? [...active.groups, g] : active.groups.filter(x => x !== g)})} />{g}</label>)}</div>
         <div className="sources" role="group" aria-label="Ouvir música">{listeningButtons}</div>
@@ -483,8 +542,8 @@ export default function App({showImport = false, initialLibrary = false, initial
     </aside>
     <main>
       <header>
-        <div>{tab === 'home' && <p className="eyebrow">JAMHUB</p>}<h1 id="page-title" tabIndex={-1}>{tab === 'home' ? 'O que vamos tocar hoje?' : tab === 'search' ? 'Buscar música' : 'Meu repertório'}</h1></div>
-        {songTotal > 0 && <span className="pill">{songCount(songTotal)}</span>}
+        <div>{tab === 'home' && <p className="eyebrow">JAMHUB</p>}<h1 id="page-title" tabIndex={-1}>{tab === 'home' ? 'O que vamos tocar hoje?' : tab === 'search' ? 'Buscar música' : tab === 'evolution' ? 'Sua evolução' : 'Meu repertório'}</h1></div>
+        {tab !== 'evolution' && songTotal > 0 && <span className="pill">{songCount(songTotal)}</span>}
       </header>
       {message && <div role="status" className="message">{message}<button className="message-dismiss" aria-label="Fechar aviso" onClick={() => setMessage('')}>×</button></div>}
       {tab === 'home' && (isEmptyHome ? <section className="hero">
@@ -517,7 +576,7 @@ export default function App({showImport = false, initialLibrary = false, initial
       </section>)}
       {compactDesktop && desktopDock}
       {tab !== 'home' && roda && <button className="resume-roda" onClick={startRoda}>Retomar roda · faixa {roda.index + 1} de {roda.ids.length}</button>}
-      {tab !== 'home' && spotifySession && <div className="library-scopes" role="group" aria-label="Origem das músicas">
+      {hasLibraryView && spotifySession && <div className="library-scopes" role="group" aria-label="Origem das músicas">
         <button aria-pressed={!showSpotify} onClick={() => setShowSpotify(false)}>Repertório salvo</button>
         <button aria-pressed={showSpotify} onClick={() => setShowSpotify(true)}>Sessão Spotify</button>
       </div>}
@@ -535,7 +594,7 @@ export default function App({showImport = false, initialLibrary = false, initial
             }}>Desconectar Spotify</button>
         </div>
       </details>}
-      {(songs.length > 0 || currentSession) && <section className="library-filters" aria-label="Filtros do repertório">
+      {tab !== 'evolution' && (songs.length > 0 || currentSession) && <section className="library-filters" aria-label="Filtros do repertório">
         <label className="search-label">{currentSession ? 'Buscar na playlist' : 'Buscar no repertório'}
           <input id="repertoire-filter" className="filter-input" type="search" placeholder={currentSession ? 'Música ou artista…' : 'Música, artista ou playlist…'}
             value={currentSession ? spotifyQuery : query} onChange={e => {
@@ -590,7 +649,7 @@ export default function App({showImport = false, initialLibrary = false, initial
         <details className="disclosure data-tools" open={dataToolsOpen} onToggle={event => setDataToolsOpen(event.currentTarget.open)}>
         <summary>Backup e repertório de exemplo</summary>
         <div className="data-tools-content">
-          <BackupPanel songs={songs} onRestore={restoreBackup} />
+          <BackupPanel songs={songs} events={events} onRestore={restoreBackup} />
           {Boolean(demoRemovals?.size) && <section className="panel demo-management">
             <h2>Repertório de exemplo</h2>
             {reviewDemoRemoval ? <>
@@ -601,7 +660,8 @@ export default function App({showImport = false, initialLibrary = false, initial
         </div>
         </details>
       </>}
-      {currentSession ? <SpotifyLibrary session={currentSession} songs={songs} query={spotifyQuery} /> : !isEmptyHome && results}
+      {tab === 'evolution' ? <Evolution songs={songs} events={events} today={today} />
+        : currentSession ? <SpotifyLibrary session={currentSession} songs={songs} query={spotifyQuery} /> : !isEmptyHome && results}
       {tab === 'search' && !currentSession && <details className="disclosure add-track" open={addTrackOpen}
         onToggle={event => setAddTrackOpen(event.currentTarget.open)}>
         <summary>Adicionar música ou buscar cifra</summary>

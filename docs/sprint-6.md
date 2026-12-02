@@ -61,3 +61,15 @@ O navegador do Codex confirmou a cifra de [Doomed no Cifra Club](https://www.cif
 - Os destinos de [Yellow](https://tabs.ultimate-guitar.com/tab/coldplay/yellow-chords-16492) e [The Only Exception](https://tabs.ultimate-guitar.com/tab/paramore/the-only-exception-chords-1203741) abriram como páginas de acordes dos artistas esperados no Ultimate Guitar. Foram adicionados ao catálogo local. Isso confirma a identidade e o tipo de página no navegador do Codex. A preferência de versão e a abertura no Android ainda precisam de validação.
 - Próximas verificações: validar a nova seção no PWA após publicar, classificar o restante dos candidatos com destino verificável e comparar tempo e toques com os atalhos atuais antes de planejar integração pública.
 - A sessão do Spotify também oferece **Buscar outras versões** para faixas do repertório com um destino direto no catálogo. A validação no Android segue pendente.
+### Conferência das fontes originais · 02/12/2026
+
+A prévia sem rede confirmou a configuração dos 12 pares de faixa e fonte. A rodada manual abaixo abriu oito destinos de quatro músicas a partir das URLs fornecidas pelo catálogo ou pela busca convencional. Cifra útil nesta rodada significa página acessível com título, artista e versão de acordes ou menu de cifras correspondente. A avaliação não inclui transcrição nem julgamento do arranjo.
+
+| Faixa | Cifra Club | Ultimate Guitar |
+|---|---|---|
+| Alguém Que Te Faz Sorrir | Catálogo direto, versão simplificada confirmada. | Primeiro resultado da busca convencional, [cifra confirmada](https://tabs.ultimate-guitar.com/tab/fresno/alguem-que-te-faz-sorrir-chords-2173383). |
+| Tempo Perdido | Catálogo direto, versão principal confirmada. | Primeiro resultado da busca convencional, [cifra confirmada](https://tabs.ultimate-guitar.com/tab/1480057). O endereço usa apenas o ID, o que explica por que a identidade não pôde ser confirmada pelo endereço na prova REST. |
+| Yellow | Catálogo direto, página de cifra confirmada. | Catálogo direto, acordes para violão confirmados. |
+| Doomed | Catálogo direto, página de cifra confirmada novamente. | Catálogo direto, acordes para violão confirmados. |
+
+**Decisão técnica proposta.** Manter a busca sob demanda como piloto local. Nesta amostra, o fluxo convencional chegou a oito destinos úteis, seis por link direto e dois pelo primeiro resultado da busca. A prova REST anterior usou outro critério, correspondência aparente por URL, e esses números não são comparáveis. Antes de publicar, medir o ganho com os mesmos pares, incluindo casos sem link direto em ambas as fontes, e comparar acerto em primeiro lugar, utilidade nos três primeiros resultados e falsos positivos. Nenhuma consulta adicional à API foi executada nesta rodada.

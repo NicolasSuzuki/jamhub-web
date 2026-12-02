@@ -1,5 +1,6 @@
 import {STATUSES, type Song} from './domain.ts';
-import {isStoredSong} from './storage.ts';
+import {isStoredSong, type Library} from './storage.ts';
+import {validateEvents, type PracticeEvent} from './practice.ts';
 
 const format = 'jamhub-backup';
 const version = 1;
@@ -56,11 +57,18 @@ function validateLibrary(value: unknown): Song[] {
   return value.map(backupSong);
 }
 
-export function serializeBackup(songs: readonly Song[]): string {
-  return JSON.stringify({format, version, songs: validateLibrary(songs)});
+export function serializeBackup(songs: readonly Song[], events?: readonly PracticeEvent[]): string {
+  const library = validateLibrary(songs);
+  return JSON.stringify(events === undefined
+    ? {format, version, songs: library}
+    : {format, version: 2, songs: library, events: validateEvents(events, library)});
 }
 
 export function parseBackup(text: string): Song[] {
+  return parseLibraryBackup(text).songs;
+}
+
+export function parseLibraryBackup(text: string): Library {
   let data: unknown;
   try {
     data = JSON.parse(text.replace(/^\uFEFF/, ''));
@@ -70,8 +78,10 @@ export function parseBackup(text: string): Song[] {
   if (!data || typeof data !== 'object' || !('format' in data) || data.format !== format) {
     throw new Error('Este arquivo não é um backup do JamHub.');
   }
-  if (!('version' in data) || data.version !== version) {
+  if (!('version' in data) || (data.version !== version && (data.version !== 2 || !('events' in data)))) {
     throw new Error('Esta versão de backup não é compatível com o JamHub.');
   }
-  return validateLibrary('songs' in data ? data.songs : undefined);
+  const songs = validateLibrary('songs' in data ? data.songs : undefined);
+  const events = data.version === 2 && 'events' in data ? validateEvents(data.events, songs) : [];
+  return {songs, events};
 }

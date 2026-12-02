@@ -259,6 +259,22 @@ input[aria-invalid=true]{border-color:#ffb4b4}
 .home-repertoire-heading h2{margin:0}
 .home-repertoire-heading button,.demo-management button{min-height:var(--touch-target)}
 body:has(.track-dialog[open]){overflow:hidden}
+.evolution-panel{min-width:0}
+.evolution-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,112px),1fr));gap:8px;margin:12px 0 0}
+.evolution-metrics div{padding:12px;border-radius:8px;background:#252525}
+.evolution-metrics dt{font-size:13px;color:var(--muted)}
+.evolution-metrics dd{margin:4px 0 0;font-size:24px;font-weight:700}
+.practice-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;max-width:490px;text-align:center;font-size:12px}
+.practice-days{list-style:none;margin:6px 0 0;padding:0}
+.practice-day{min-height:38px;display:grid;place-content:center;justify-items:center;border:1px solid transparent;border-radius:6px;background:#262626}
+.practice-day.active{background:#264932;color:#d1f8dc}
+.practice-day[aria-current=date]{border-color:#73a784}
+.practice-day strong{font-size:12px;overflow-wrap:anywhere}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.evolution-list{margin:0 0 12px;padding-inline-start:24px}
+.evolution-list li{padding:8px 0;overflow-wrap:anywhere}
+.evolution-list li span{display:block;color:var(--muted);font-size:13px}
+.evolution-panel button{min-height:44px}
 @media(max-width:700px){.shell.has-home-track>main{padding-bottom:calc(152px + env(safe-area-inset-bottom))}}
 @media(max-width:700px){
   html:has(.shell){scroll-padding-bottom:calc(72px + env(safe-area-inset-bottom))}

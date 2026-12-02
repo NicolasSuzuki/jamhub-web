@@ -45,7 +45,11 @@ React + TypeScript + Vite, CSS puro, localStorage, funções de domínio puras. 
 
 A mesclagem adiciona faixas sem duplicar, reúne grupos e playlists e mantém a prática mais recente e o domínio mais avançado. Uma faixa ausente no arquivo continua na biblioteca atual. [Transferência entre aparelhos](docs/sprint-2-plan.md#mesclagem-entre-aparelhos).
 
-O arquivo é processado no navegador. O limite é de 20 MB e a gravação depende do espaço disponível no armazenamento do navegador. Guarde o JSON como um arquivo pessoal, fora de `public/` e do Git.
+O arquivo é processado no navegador. O limite é de 20 MB e a gravação depende do espaço disponível no armazenamento do navegador. O backup v2 inclui o histórico de prática. Arquivos v1 continuam restauráveis e preservam o progresso antigo. Guarde o JSON como um arquivo pessoal, fora de `public/` e do Git.
+
+## Sua evolução
+
+Marque **Toquei hoje** na ficha da música para registrar uma prática por faixa e por dia. **Sua evolução** exibe o resumo semanal ou mensal, a sequência, o calendário, as mais praticadas e as mudanças de domínio. A atividade começa no primeiro registro feito nessa versão e permanece local. [Sprint 7](docs/sprint-7.md)
 
 ## Deploy opcional
 

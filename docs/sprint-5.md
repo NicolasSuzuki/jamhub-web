@@ -123,3 +123,10 @@ Na prévia local do navegador do Codex, 32 itens sintéticos resultaram em 31 fa
 ### Salvamento solicitado pelo Product Owner
 
 A revisão local oferece **Salvar no repertório** como ação explícita. A opção converte apenas título e artista para o modelo de faixa já utilizado pelo CSV. A mesclagem preserva favoritos, domínio e prática existentes. As novas faixas passam a integrar a biblioteca local e o backup, sem guardar IDs ou URLs do Spotify, nomes das playlists da conta ou credenciais. **Usar só nesta sessão** continua disponível. A decisão de produto não representa confirmação do Spotify sobre retenção. A validação com conta real segue pendente.
+### Medição da importação em produção · 02/12/2026
+
+Na versão `d4941ed`, o navegador do Codex percorreu três ações desde o Início até a tela desconectada: **Biblioteca → Importar playlist → Escolher playlist do Spotify**. A partir de uma Biblioteca aberta, foram duas ações. A área exibiu **Conectar minha conta**, sem sessão ativa. A contagem observada termina nessa tela e não inclui login, consentimento, escolha da playlist ou confirmação.
+
+No código, **Salvar no repertório** mescla título, artista e o nome local escolhido para a playlist com o repertório existente. A exportação usa os campos do repertório salvo. **Usar só nesta sessão** mantém as faixas em memória e não usa a gravação da biblioteca. Isso confirma os caminhos implementados. A inspeção de dois backups produzidos pela interface com conta real ainda está pendente.
+
+Para o aceite, use uma playlist de teste com uma faixa ausente do repertório. Comece pela sessão temporária, exporte e confira que a faixa não entrou no JSON. Depois salve a mesma playlist, exporte novamente e confira que a faixa aparece sem tokens ou IDs do Spotify. Conte separadamente ações de navegação, autenticação e seleção, incluindo busca ou paginação quando necessárias. Registre o total e o tempo somente após completar cada cenário. Preserve o backup pessoal fora do Git.
