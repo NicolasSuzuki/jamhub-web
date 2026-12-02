@@ -109,3 +109,9 @@ O Início destaca Tocar agora e mostra até cinco faixas com acesso à Bibliotec
 Na Biblioteca, a remoção da demonstração exige revisão da quantidade antes de confirmar. Em 320 px, remover 38 exemplos preservou uma faixa com prática registrada e outra adicionada pelo Spotify simulado, inclusive após recarga. No ensaio Spotify, a faixa ficou associada ao nome escolhido no JamHub; o nome original da playlist simulada ficou fora da biblioteca salva.
 
 Entre 701 e 1079 px, o painel recolhível fica logo abaixo das ações do Início. No navegador do Codex, com o painel aberto, ele ficou fora da área da lista em 701, 768 e 1079 px. O painel lateral foi conferido em 1080 e 1366 px. A 320 px, a faixa fechou com Escape e o botão Fechar aviso mediu 44 × 44 px. Nenhuma das seis larguras apresentou rolagem horizontal. Os estilos do painel e da barra usam tokens para o estado selecionado e o tamanho de toque.
+# Verificação da revisão de navegação e importação
+
+- [ ] Com o repertório preenchido, faça uma busca sem resultados, volte ao Início e confirme que **Tocar agora** ainda sugere uma faixa. Volte a Buscar e confira se a consulta foi preservada.
+- [ ] Aplique um filtro no Início, confira a indicação junto de **Tocar agora** e limpe o filtro pelo mesmo bloco.
+- [ ] No mobile, selecione uma faixa com cifra favorita e abra a cifra pela barra recolhida. Abra a ficha em seguida, confirme os atalhos para Cifra Club e Ultimate Guitar e feche com Escape para conferir o retorno do foco.
+- [ ] Na Biblioteca, confira as opções de importação CSV e Spotify sob **Importar playlist**. Com uma conta conectada, meça as ações da escolha do Spotify até salvar. Teste também a opção de sessão e confira o conteúdo do backup.

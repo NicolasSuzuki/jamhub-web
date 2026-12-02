@@ -256,15 +256,17 @@ export default function SpotifyPilot({clientId, connection}: {
         <button className="spotify-action" onClick={() => {returnToPicker.current = true; setResult(undefined);}}>Outra playlist</button>
       </div>
       {sessionTracks.length > 0 ? <>
-        <p>{sessionTracks.length} {sessionTracks.length === 1 ? 'faixa disponível' : 'faixas disponíveis'}. Ao salvar, o JamHub guarda título e artista no repertório deste aparelho e no próximo backup.</p>
+        <p>{sessionTracks.length} {sessionTracks.length === 1 ? 'faixa disponível' : 'faixas disponíveis'}.</p>
         <label className="spotify-search">Nome no JamHub
           <input value={localPlaylistName} maxLength={100} onChange={event => setLocalPlaylistName(event.target.value)} />
         </label>
-        <button className="primary spotify-action spotify-import-button" onClick={saveToLibrary}>Salvar no repertório</button>
-        <button className="spotify-action" onClick={() => {
+        <button className="primary spotify-action spotify-import-button" aria-describedby="spotify-save-help" onClick={saveToLibrary}>Salvar no repertório</button>
+        <p id="spotify-save-help">Guarda título e artista neste aparelho e inclui as faixas no próximo backup.</p>
+        <button className="spotify-action" aria-describedby="spotify-session-help" onClick={() => {
           setSession({name: result.name ?? 'Playlist do Spotify', url: `https://open.spotify.com/playlist/${result.id}`, tracks: sessionTracks});
           openLibrary();
         }}>Usar só nesta sessão</button>
+        <p id="spotify-session-help">Disponível até sair, recarregar ou desconectar. As faixas da sessão ficam fora do backup.</p>
       </> : <p>O Spotify não retornou faixas disponíveis para esta playlist.</p>}
       <details className="disclosure spotify-details">
         <summary>Detalhes da leitura</summary>

@@ -23,10 +23,10 @@ npm run preview
 
 ## Primeiro teste
 
-1. No Início vazio, use **Experimentar com músicas de exemplo** para carregar 39 faixas e 20 links de cifras, sem conta ou arquivo. A amostra começa sem histórico, domínio registrado ou grupos pessoais. Para usar uma playlist sua, escolha **Importar CSV**. Em um repertório preenchido, a importação fica em **Biblioteca → Importar e fazer backup**.
+1. No Início vazio, use **Experimentar com músicas de exemplo** para carregar 39 faixas e 20 links de cifras, sem conta ou arquivo. A amostra começa sem histórico, domínio registrado ou grupos pessoais. Para usar uma playlist sua, abra **Biblioteca → Importar playlist** e escolha CSV ou Spotify, quando configurado.
 2. Selecione uma faixa, defina seu nível, marque um ou mais grupos e abra uma fonte externa.
 3. Copie a URL da versão preferida da cifra e salve em Minha cifra. Depois, abra diretamente por esse atalho.
-4. Filtre por música/artista, playlist, grupo, domínio ou Só com cifra salva. Sugerir música, Quero aprender e Quero revisar usam o mesmo conjunto filtrado. Os grupos são classificados manualmente.
+4. Filtre por música/artista, playlist, grupo, domínio ou **Só com cifra salva**. As sugestões usam os filtros do Início. A consulta em Buscar e Biblioteca fica em um conjunto separado. No celular, a faixa recolhida dá acesso direto à cifra favorita quando ela existir.
 5. Recarregue a página; confirme a persistência. Reimporte o mesmo CSV e confira que o progresso não foi perdido.
 
 ## CSV
@@ -39,7 +39,7 @@ React + TypeScript + Vite, CSS puro, localStorage, funções de domínio puras. 
 
 ## Backup e restauração
 
-1. Na origem que contém o repertório, abra **Biblioteca → Importar e fazer backup → Exportar backup** e guarde o JSON baixado. Ele inclui playlists, grupos, domínio, última prática e favoritos.
+1. Na origem que contém o repertório, abra **Biblioteca → Backup e repertório de exemplo → Exportar backup** e guarde o JSON baixado. Ele inclui playlists, grupos, domínio, última prática e favoritos.
 2. No destino, use **Escolher backup** na mesma seção ou **Restaurar backup** no Início vazio. Selecione o JSON e confira os totais do arquivo e da biblioteca atual.
 3. Para combinar as bibliotecas, clique em **Mesclar backup**. Se houver cifras favoritas diferentes na mesma faixa, escolha qual manter. Para restaurar exatamente o conteúdo do arquivo, abra **Substituir em vez de mesclar** e confirme.
 

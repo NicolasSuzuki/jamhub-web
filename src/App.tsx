@@ -26,6 +26,7 @@ function songCount(count: number) {
 const practiceDate = new Intl.DateTimeFormat('pt-BR', {dateStyle: 'medium'});
 const demoSongs = parseBackup(demoBackup);
 const homePreviewSize = 5;
+const emptyFilters = {query: '', group: 'Todos' as Group | 'Todos', status: 'Todos' as Status | 'Todos', playlist: '', onlySavedCharts: false};
 
 export default function App({showImport = false, initialLibrary = false, initialMessage, spotifySession, onOpenSpotify, onSpotifyDisconnect}: {
   showImport?: boolean;
@@ -41,12 +42,9 @@ export default function App({showImport = false, initialLibrary = false, initial
   const [tab, setTab] = useState<Page>(showImport || initialLibrary ? 'library' : 'home');
   const [focusTarget, setFocusTarget] = useState<string | undefined>(showImport ? 'playlist-import' : initialLibrary ? 'page-title' : undefined);
   const [showSpotify, setShowSpotify] = useState(Boolean(spotifySession));
-  const [query, setQuery] = useState('');
+  const [homeFilters, setHomeFilters] = useState(emptyFilters);
+  const [libraryFilters, setLibraryFilters] = useState(emptyFilters);
   const [spotifyQuery, setSpotifyQuery] = useState('');
-  const [group, setGroup] = useState<Group | 'Todos'>('Todos');
-  const [status, setStatus] = useState<Status | 'Todos'>('Todos');
-  const [playlistFilter, setPlaylistFilter] = useState('');
-  const [onlySavedCharts, setOnlySavedCharts] = useState(false);
   const [selected, setSelected] = useState<string>();
   const [suggestionMode, setSuggestionMode] = useState<SuggestionMode>();
   const [suggestionNotice, setSuggestionNotice] = useState('');
@@ -58,7 +56,8 @@ export default function App({showImport = false, initialLibrary = false, initial
   const [favoriteError, setFavoriteError] = useState(false);
   const [addError, setAddError] = useState('');
   const [playlist, setPlaylist] = useState('');
-  const [dataToolsOpen, setDataToolsOpen] = useState(showImport);
+  const [importOpen, setImportOpen] = useState(showImport);
+  const [dataToolsOpen, setDataToolsOpen] = useState(false);
   const [reviewDemoRemoval, setReviewDemoRemoval] = useState(false);
   const [addTrackOpen, setAddTrackOpen] = useState(false);
   const file = useRef<HTMLInputElement>(null);
@@ -75,7 +74,9 @@ export default function App({showImport = false, initialLibrary = false, initial
   const [dockOpen, setDockOpen] = useState(() => matchMedia('(min-width: 1080px)').matches);
   const active = songs.find(s => s.id === selected);
   const playlists = [...new Set(songs.flatMap(s => s.playlists))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  const filters = {query, group, status, playlist: playlistFilter, onlySavedCharts};
+  const filters = tab === 'home' ? homeFilters : libraryFilters;
+  const setFilters = tab === 'home' ? setHomeFilters : setLibraryFilters;
+  const {query, group, status, playlist: playlistFilter, onlySavedCharts} = filters;
   const visible = filterSongs(songs, filters);
   const lastPractice = active?.lastPlayed ? Date.parse(active.lastPlayed) : NaN;
   const playedToday = Number.isFinite(lastPractice) && new Date(lastPractice).toDateString() === new Date().toDateString();
@@ -125,7 +126,8 @@ export default function App({showImport = false, initialLibrary = false, initial
   }, [focusTarget]);
 
   function navigate(page: Page, target = 'page-title') {
-    if (target === 'playlist-import' || target === 'repertoire-backup') setDataToolsOpen(true);
+    if (target === 'playlist-import') setImportOpen(true);
+    if (target === 'repertoire-backup') setDataToolsOpen(true);
     if (target === 'manual-track-title') setAddTrackOpen(true);
     setTab(page);
     setFocusTarget(target);
@@ -251,12 +253,13 @@ export default function App({showImport = false, initialLibrary = false, initial
         return;
       }
     }
-    const first = visible[0];
+    const candidates = filterSongs(songs, homeFilters);
+    const first = candidates[0];
     if (!first) {
       setMessage('Nenhuma música disponível para a roda. Ajuste os filtros.');
       return;
     }
-    setRoda({ids: visible.map(song => song.id), index: 0, label: group === 'Todos' ? 'Repertório filtrado' : group});
+    setRoda({ids: candidates.map(song => song.id), index: 0, label: homeFilters.group === 'Todos' ? 'Repertório' : homeFilters.group});
     setMessage('');
     choose(first, true);
   }
@@ -320,11 +323,7 @@ export default function App({showImport = false, initialLibrary = false, initial
   }
 
   function clearFilters() {
-    setQuery('');
-    setGroup('Todos');
-    setStatus('Todos');
-    setPlaylistFilter('');
-    setOnlySavedCharts(false);
+    setFilters(emptyFilters);
   }
 
   function restoreBackup(replacement: Song[], reviewed: Song[]) {
@@ -347,7 +346,8 @@ export default function App({showImport = false, initialLibrary = false, initial
     suggestionRounds.current.clear();
     setRoda(undefined);
     setRodaNotice('');
-    clearFilters();
+    setHomeFilters(emptyFilters);
+    setLibraryFilters(emptyFilters);
     navigate('library', 'repertoire-backup');
   }
 
@@ -470,7 +470,9 @@ export default function App({showImport = false, initialLibrary = false, initial
 
   return <div className={`shell${hasHomeTrack ? ' has-home-track' : ''}`}>
     <aside>
-      <div className="brand"><span>♫</span> JamHub<small>nome provisório</small></div>
+      <div className="brand"><span className="brand-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M12 3c3.7 0 7 1.5 7 5.1 0 4.8-4.5 12.9-7 12.9S5 12.9 5 8.1C5 4.5 8.3 3 12 3Z M9 8v4m3-5v7m3-6v4"/></svg>
+      </span> JamHub</div>
       <nav aria-label="Navegação principal">{navigation.map(({key, label, path}) =>
         <button key={key} className={tab === key ? 'nav active' : 'nav'} aria-current={tab === key ? 'page' : undefined} onClick={() => navigate(key)}>
           <svg className="nav-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={path} /></svg>
@@ -489,14 +491,17 @@ export default function App({showImport = false, initialLibrary = false, initial
         <h2>Monte seu repertório</h2><p>Experimente sugestões e cifras com um repertório de exemplo, ou traga suas próprias faixas.</p>
         <div className="controls onboarding-actions">
           <button className="primary" onClick={startDemo}>Experimentar com músicas de exemplo</button>
-          <button onClick={() => navigate('library', 'playlist-import')}>Importar CSV</button>
-          {spotifySession ? <button onClick={() => {setShowSpotify(true); navigate('library');}}>Ver sessão Spotify</button>
-            : spotifyAvailable && <a href="/spotify?from=import">Consultar Spotify ↗</a>}
+          <button onClick={() => navigate('library', 'playlist-import')}>Importar playlist</button>
+          {spotifySession && <button onClick={() => {setShowSpotify(true); navigate('library');}}>Ver sessão Spotify</button>}
           <button onClick={() => navigate('search', 'manual-track-title')}>Adicionar música</button>
           <button onClick={() => navigate('library', 'repertoire-backup')}>Restaurar backup</button>
         </div>
       </section> : <section className="home-actions" aria-label="Escolher o que tocar">
-        <button className="home-action home-action-play" onClick={() => recommend('any')}>
+        {hasFilters && <div className="suggestion-scope">
+          <p id="suggestion-scope" aria-live="polite">Sugestões filtradas · {songCount(visible.length)} no repertório filtrado</p>
+          <button onClick={() => {clearFilters(); document.getElementById('play-now')?.focus();}}>Limpar filtros de sugestão</button>
+        </div>}
+        <button id="play-now" className="home-action home-action-play" aria-describedby={hasFilters ? 'suggestion-scope' : undefined} onClick={() => recommend('any')}>
           <strong>Tocar agora</strong><span>Sugerir uma música</span>
         </button>
         <button className="home-action home-action-learn" onClick={() => recommend('discover')}>
@@ -530,27 +535,28 @@ export default function App({showImport = false, initialLibrary = false, initial
             }}>Desconectar Spotify</button>
         </div>
       </details>}
-      {tab === 'library' && spotifyAvailable && !spotifySession && (onOpenSpotify
-        ? <button className="spotify-action" onClick={onOpenSpotify}>Playlists do Spotify</button>
-        : <a className="spotify-action import-spotify" href="/spotify?from=import">Playlists do Spotify ↗</a>)}
       {(songs.length > 0 || currentSession) && <section className="library-filters" aria-label="Filtros do repertório">
         <label className="search-label">{currentSession ? 'Buscar na playlist' : 'Buscar no repertório'}
           <input id="repertoire-filter" className="filter-input" type="search" placeholder={currentSession ? 'Música ou artista…' : 'Música, artista ou playlist…'}
-            value={currentSession ? spotifyQuery : query} onChange={e => (currentSession ? setSpotifyQuery : setQuery)(e.target.value)} />
+            value={currentSession ? spotifyQuery : query} onChange={e => {
+              const value = e.target.value;
+              if (currentSession) setSpotifyQuery(value);
+              else setFilters(previous => ({...previous, query: value}));
+            }} />
         </label>
         {!currentSession && <details className="disclosure">
           <summary>Filtros avançados{advancedFilterCount > 0 && <span className="filter-badge">{advancedFilterCount} {advancedFilterCount === 1 ? 'ativo' : 'ativos'}</span>}</summary>
           <div className="controls filters">
-            <label>Playlist <select value={playlistFilter} onChange={e => setPlaylistFilter(e.target.value)}>
+            <label>Playlist <select value={playlistFilter} onChange={e => setFilters({...filters, playlist: e.target.value})}>
               <option value="">Todas as playlists</option>{playlists.map(p => <option key={p} value={p}>{p}</option>)}
             </select></label>
-            <label>Grupo <select value={group} onChange={e => setGroup(e.target.value as Group | 'Todos')}>
+            <label>Grupo <select value={group} onChange={e => setFilters({...filters, group: e.target.value as Group | 'Todos'})}>
               <option>Todos</option>{GROUPS.map(g => <option key={g}>{g}</option>)}
             </select></label>
-            <label>Domínio <select value={status} onChange={e => setStatus(e.target.value as Status | 'Todos')}>
+            <label>Domínio <select value={status} onChange={e => setFilters({...filters, status: e.target.value as Status | 'Todos'})}>
               <option>Todos</option>{STATUSES.map(s => <option key={s}>{s}</option>)}
             </select></label>
-            <label><input type="checkbox" checked={onlySavedCharts} onChange={e => setOnlySavedCharts(e.target.checked)} />Só com cifra salva</label>
+            <label><input type="checkbox" checked={onlySavedCharts} onChange={e => setFilters({...filters, onlySavedCharts: e.target.checked})} />Só com cifra salva</label>
           </div>
         </details>}
         {!currentSession && (hasFilters || tab === 'home') && <div className="filter-result">
@@ -558,12 +564,17 @@ export default function App({showImport = false, initialLibrary = false, initial
           {hasFilters && <button className="clear-filters" onClick={clearFilters}>Limpar filtros</button>}
         </div>}
       </section>}
-      {tab === 'library' && !currentSession && <details className="disclosure data-tools" open={dataToolsOpen}
-        onToggle={event => setDataToolsOpen(event.currentTarget.open)}>
-        <summary>Importar e fazer backup</summary>
+      {tab === 'library' && !currentSession && <>
+        <details className="disclosure data-tools" open={importOpen} onToggle={event => setImportOpen(event.currentTarget.open)}>
+        <summary>Importar playlist</summary>
         <div className="data-tools-content">
           <section className="panel import" id="playlist-import" tabIndex={-1} aria-labelledby="playlist-import-heading">
-            <h2 id="playlist-import-heading">Importar playlist</h2>
+            {spotifyAvailable && <div className="import-source">
+              <h2>Spotify</h2>
+              {onOpenSpotify ? <button className="spotify-action" onClick={onOpenSpotify}>Escolher playlist do Spotify</button>
+                : <a className="spotify-action import-spotify" href="/spotify?from=import">Escolher playlist do Spotify</a>}
+            </div>}
+            <h2 id="playlist-import-heading">Importar arquivo CSV</h2>
             <p>Use um CSV com título e artista. O arquivo fica no dispositivo.</p>
             <div className="import-fields">
               <label htmlFor="playlist-name">Nome da playlist <span>(opcional)</span></label>
@@ -574,6 +585,11 @@ export default function App({showImport = false, initialLibrary = false, initial
               </label>
             </div>
           </section>
+        </div>
+        </details>
+        <details className="disclosure data-tools" open={dataToolsOpen} onToggle={event => setDataToolsOpen(event.currentTarget.open)}>
+        <summary>Backup e repertório de exemplo</summary>
+        <div className="data-tools-content">
           <BackupPanel songs={songs} onRestore={restoreBackup} />
           {Boolean(demoRemovals?.size) && <section className="panel demo-management">
             <h2>Repertório de exemplo</h2>
@@ -583,7 +599,8 @@ export default function App({showImport = false, initialLibrary = false, initial
             </> : <button onClick={() => setReviewDemoRemoval(true)}>Remover músicas de exemplo</button>}
           </section>}
         </div>
-      </details>}
+        </details>
+      </>}
       {currentSession ? <SpotifyLibrary session={currentSession} songs={songs} query={spotifyQuery} /> : !isEmptyHome && results}
       {tab === 'search' && !currentSession && <details className="disclosure add-track" open={addTrackOpen}
         onToggle={event => setAddTrackOpen(event.currentTarget.open)}>
@@ -607,7 +624,8 @@ export default function App({showImport = false, initialLibrary = false, initial
       </footer>
     </main>
     {hasHomeTrack && active && (mobile ? <>
-      <button ref={mobileTrackButton} className="mobile-track-bar" aria-haspopup="dialog" aria-controls="home-track-dialog" onClick={() => {
+      <div className="mobile-track-bar">
+      <button ref={mobileTrackButton} className="mobile-track-open" aria-haspopup="dialog" aria-controls="home-track-dialog" onClick={() => {
         trackDialog.current?.showModal();
         selectedHeading.current?.focus({preventScroll: true});
       }}>
@@ -615,6 +633,9 @@ export default function App({showImport = false, initialLibrary = false, initial
         <span className="track-text"><strong>{active.title}</strong><small>{active.artist}</small></span>
         <span className="track-open-label">Abrir <span aria-hidden="true">⌃</span></span>
       </button>
+      {active.favoriteUrl && <a className="mobile-track-favorite" href={active.favoriteUrl} target="_blank" rel="noopener noreferrer"
+        aria-label={`Abrir cifra favorita de ${active.title} — ${active.artist}`}>Cifra <span aria-hidden="true">↗</span></a>}
+      </div>
       <dialog id="home-track-dialog" className="track-dialog" ref={trackDialog} aria-labelledby="selected-track-title" onClose={() => mobileTrackButton.current?.focus({preventScroll: true})}>
         <div className="track-dialog-top"><button onClick={() => trackDialog.current?.close()}>Fechar faixa</button></div>
         {trackPanel}

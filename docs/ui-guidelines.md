@@ -22,6 +22,8 @@ Use os fundos de categoria do [Design System](design-system.md) com ícone e tí
 
 ## Importação · piloto Spotify
 
+Na Biblioteca, **Importar playlist** reúne o CSV e o Spotify quando configurado. Backup e gerenciamento da amostra ficam em **Backup e repertório de exemplo**. Na prévia do Spotify, explique junto de cada ação se os dados ficam salvos no dispositivo ou disponíveis durante a sessão.
+
 ```text
 Conectar Spotify
 [ Conectar minha conta Spotify ]
