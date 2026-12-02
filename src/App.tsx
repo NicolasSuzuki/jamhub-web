@@ -7,7 +7,7 @@ import SpotifyLibrary from './SpotifyLibrary';
 import type {SpotifyLibrarySession} from './spotify';
 import {chartSearchDemo} from './chart-candidates';
 import demoBackup from '../examples/repertoire-default.json?raw';
-import {parseBackup} from './backup';
+import {parseBackup, removableDemoSongs} from './backup';
 
 const labels = {cifra: 'Cifra Club', ultimate: 'Ultimate Guitar', youtube: 'YouTube', spotify: 'Spotify'};
 const chartProviders = ['cifra', 'ultimate'] as const;
@@ -24,6 +24,8 @@ function songCount(count: number) {
 }
 
 const practiceDate = new Intl.DateTimeFormat('pt-BR', {dateStyle: 'medium'});
+const demoSongs = parseBackup(demoBackup);
+const homePreviewSize = 5;
 
 export default function App({showImport = false, initialLibrary = false, initialMessage, spotifySession, onOpenSpotify, onSpotifyDisconnect}: {
   showImport?: boolean;
@@ -57,6 +59,7 @@ export default function App({showImport = false, initialLibrary = false, initial
   const [addError, setAddError] = useState('');
   const [playlist, setPlaylist] = useState('');
   const [dataToolsOpen, setDataToolsOpen] = useState(showImport);
+  const [reviewDemoRemoval, setReviewDemoRemoval] = useState(false);
   const [addTrackOpen, setAddTrackOpen] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const latestSongs = useRef(songs);
@@ -68,6 +71,7 @@ export default function App({showImport = false, initialLibrary = false, initial
   const mobileTrackButton = useRef<HTMLButtonElement>(null);
   const desktopTrackSummary = useRef<HTMLElement>(null);
   const [mobile, setMobile] = useState(() => matchMedia('(max-width: 700px)').matches);
+  const [compactDesktop, setCompactDesktop] = useState(() => matchMedia('(min-width: 701px) and (max-width: 1079px)').matches);
   const [dockOpen, setDockOpen] = useState(() => matchMedia('(min-width: 1080px)').matches);
   const active = songs.find(s => s.id === selected);
   const playlists = [...new Set(songs.flatMap(s => s.playlists))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -81,13 +85,16 @@ export default function App({showImport = false, initialLibrary = false, initial
   const isEmptyHome = tab === 'home' && songs.length === 0;
   const currentSession = tab !== 'home' && showSpotify ? spotifySession : undefined;
   const songTotal = currentSession?.tracks.length ?? songs.length;
+  const demoRemovals = tab === 'library' && !currentSession ? removableDemoSongs(songs, demoSongs) : undefined;
   const hasHomeTrack = tab === 'home' && Boolean(active);
 
   useEffect(() => {
     const screen = matchMedia('(max-width: 700px)');
-    const resize = () => setMobile(screen.matches);
+    const compact = matchMedia('(min-width: 701px) and (max-width: 1079px)');
+    const resize = () => {setMobile(screen.matches); setCompactDesktop(compact.matches);};
     screen.addEventListener('change', resize);
-    return () => screen.removeEventListener('change', resize);
+    compact.addEventListener('change', resize);
+    return () => {screen.removeEventListener('change', resize); compact.removeEventListener('change', resize);};
   }, []);
 
   useEffect(() => {
@@ -185,10 +192,28 @@ export default function App({showImport = false, initialLibrary = false, initial
   }
 
   function startDemo() {
-    if (commit(mergeSongs(latestSongs.current, parseBackup(demoBackup)))) {
+    if (commit(mergeSongs(latestSongs.current, demoSongs))) {
       clearFilters();
       navigate('home');
       setMessage('Repertório de demonstração carregado. Experimente Tocar agora.');
+    }
+  }
+
+  function removeDemo() {
+    if (!demoRemovals?.size) return;
+    const current = loadSongs();
+    if (current.error || JSON.stringify(current.songs) !== JSON.stringify(latestSongs.current)) {
+      setMessage('O repertório mudou. Recarregue antes de remover os exemplos.');
+      return;
+    }
+    if (commit(current.songs.filter(song => !demoRemovals.has(song.id)))) {
+      if (selected && demoRemovals.has(selected)) setSelected(undefined);
+      setRoda(undefined);
+      suggestionRounds.current.clear();
+      clearFilters();
+      setReviewDemoRemoval(false);
+      setMessage('Exemplos removidos. As músicas com alterações foram preservadas.');
+      setFocusTarget('page-title');
     }
   }
 
@@ -411,12 +436,13 @@ export default function App({showImport = false, initialLibrary = false, initial
   </section>;
 
   const results = <section aria-label="Resultados do repertório">
-    {tab !== 'library' && <h2>{tab === 'search' ? 'Resultados do repertório' : 'Biblioteca'}</h2>}
+    {tab === 'home' && <div className="home-repertoire-heading"><h2>Do seu repertório</h2><button onClick={() => navigate('library')}>Ver biblioteca</button></div>}
+    {tab === 'search' && <h2>Resultados do repertório</h2>}
     {visible.length === 0 ? <div className="empty empty-results">
       <p>{songs.length ? 'Nenhuma música com os filtros atuais.' : 'Seu repertório está vazio.'}</p>
       {tab === 'search' && <button onClick={() => navigate('search', 'manual-track-title')}>Buscar cifra de outra música</button>}
     </div> :
-      <div className="tracks">{visible.map(s => <Fragment key={s.id}>
+      <div className="tracks">{(tab === 'home' ? visible.slice(0, homePreviewSize) : visible).map(s => <Fragment key={s.id}>
         <div className="track-row">
           <button className={'track ' + (s.id === selected ? 'chosen' : '')} aria-expanded={tab !== 'home' ? s.id === selected : undefined}
             aria-pressed={tab === 'home' ? s.id === selected : undefined} onClick={() => {
@@ -431,11 +457,16 @@ export default function App({showImport = false, initialLibrary = false, initial
             </span>
             <span className="tag">{s.status}</span>
           </button>
-          {s.favoriteUrl && <a className="track-favorite" href={s.favoriteUrl} target="_blank" rel="noopener noreferrer" aria-label={`Abrir Minha cifra de ${s.title} — ${s.artist}`}><span className="favorite-prefix">Minha </span>cifra ↗</a>}
+          {s.favoriteUrl && <a className="track-favorite" href={s.favoriteUrl} target="_blank" rel="noopener noreferrer" aria-label={`Abrir Minha cifra de ${s.title} — ${s.artist}`}><span className="favorite-prefix">Minha</span><span>Cifra ↗</span></a>}
         </div>
         {tab !== 'home' && s.id === selected && trackPanel}
       </Fragment>)}</div>}
   </section>;
+
+  const desktopDock = hasHomeTrack && active && <details className="home-track-dock" open={dockOpen} onToggle={event => setDockOpen(event.currentTarget.open)}>
+    <summary ref={desktopTrackSummary}><span className="art" aria-hidden="true">♫</span><span>Faixa selecionada</span><strong>{active.title}</strong></summary>
+    {trackPanel}
+  </details>;
 
   return <div className={`shell${hasHomeTrack ? ' has-home-track' : ''}`}>
     <aside>
@@ -453,7 +484,7 @@ export default function App({showImport = false, initialLibrary = false, initial
         <div>{tab === 'home' && <p className="eyebrow">JAMHUB</p>}<h1 id="page-title" tabIndex={-1}>{tab === 'home' ? 'O que vamos tocar hoje?' : tab === 'search' ? 'Buscar música' : 'Meu repertório'}</h1></div>
         {songTotal > 0 && <span className="pill">{songCount(songTotal)}</span>}
       </header>
-      {message && <div role="status" className="message">{message}<button aria-label="Fechar aviso" onClick={() => setMessage('')}>×</button></div>}
+      {message && <div role="status" className="message">{message}<button className="message-dismiss" aria-label="Fechar aviso" onClick={() => setMessage('')}>×</button></div>}
       {tab === 'home' && (isEmptyHome ? <section className="hero">
         <h2>Monte seu repertório</h2><p>Experimente sugestões e cifras com um repertório de exemplo, ou traga suas próprias faixas.</p>
         <div className="controls onboarding-actions">
@@ -479,6 +510,7 @@ export default function App({showImport = false, initialLibrary = false, initial
           <span>{roda ? `Faixa ${roda.index + 1} de ${roda.ids.length}` : 'Tocar a lista em ordem'}</span>
         </button>
       </section>)}
+      {compactDesktop && desktopDock}
       {tab !== 'home' && roda && <button className="resume-roda" onClick={startRoda}>Retomar roda · faixa {roda.index + 1} de {roda.ids.length}</button>}
       {tab !== 'home' && spotifySession && <div className="library-scopes" role="group" aria-label="Origem das músicas">
         <button aria-pressed={!showSpotify} onClick={() => setShowSpotify(false)}>Repertório salvo</button>
@@ -543,6 +575,13 @@ export default function App({showImport = false, initialLibrary = false, initial
             </div>
           </section>
           <BackupPanel songs={songs} onRestore={restoreBackup} />
+          {Boolean(demoRemovals?.size) && <section className="panel demo-management">
+            <h2>Repertório de exemplo</h2>
+            {reviewDemoRemoval ? <>
+              <p role="status">Remover {songCount(demoRemovals?.size ?? 0)} de exemplo? Faixas editadas ou presentes em outras playlists serão mantidas.</p>
+              <div className="controls"><button onClick={() => setReviewDemoRemoval(false)}>Cancelar</button><button onClick={removeDemo}>Confirmar remoção</button></div>
+            </> : <button onClick={() => setReviewDemoRemoval(true)}>Remover músicas de exemplo</button>}
+          </section>}
         </div>
       </details>}
       {currentSession ? <SpotifyLibrary session={currentSession} songs={songs} query={spotifyQuery} /> : !isEmptyHome && results}
@@ -580,9 +619,6 @@ export default function App({showImport = false, initialLibrary = false, initial
         <div className="track-dialog-top"><button onClick={() => trackDialog.current?.close()}>Fechar faixa</button></div>
         {trackPanel}
       </dialog>
-    </> : <details className="home-track-dock" open={dockOpen} onToggle={event => setDockOpen(event.currentTarget.open)}>
-      <summary ref={desktopTrackSummary}><span className="art" aria-hidden="true">♫</span><span>Faixa selecionada</span><strong>{active.title}</strong></summary>
-      {trackPanel}
-    </details>)}
+    </> : !compactDesktop && desktopDock)}
   </div>;
 }

@@ -5,6 +5,16 @@ const format = 'jamhub-backup';
 const version = 1;
 export const maxBackupBytes = 20 * 1024 * 1024;
 
+export function removableDemoSongs(current: readonly Song[], demo: readonly Song[]) {
+  const examples = new Map(demo.map(song => [song.id, song]));
+  return new Set(current.filter(song => {
+    const example = examples.get(song.id);
+    return example && song.playlists.length === 1 && song.playlists[0] === example.playlists[0] &&
+      song.title === example.title && song.artist === example.artist && song.status === example.status &&
+      song.groups.length === 0 && song.lastPlayed === example.lastPlayed && song.favoriteUrl === example.favoriteUrl;
+  }).map(song => song.id));
+}
+
 export function prepareBackupMerge(current: readonly Song[], incoming: readonly Song[]) {
   const merged = new Map(current.map(song => [song.id, song]));
   const conflicts: {id: string; title: string; artist: string; local: string; incoming: string}[] = [];

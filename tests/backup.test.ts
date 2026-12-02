@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {parseBackup, prepareBackupMerge, serializeBackup} from '../src/backup.ts';
+import {parseBackup, prepareBackupMerge, removableDemoSongs, serializeBackup} from '../src/backup.ts';
 import {newSong, type Song} from '../src/domain.ts';
 
 const practiced: Song = {
@@ -11,6 +11,16 @@ const practiced: Song = {
   lastPlayed: '2026-11-30T12:00:00.000Z',
   favoriteUrl: 'https://www.cifraclub.com.br/joao/coracao/',
 };
+
+test('remoção da demonstração preserva músicas editadas e de outras origens', () => {
+  const demo = newSong('Exemplo', 'Artista', 'Demonstração');
+  assert.deepEqual(removableDemoSongs([demo], [demo]), new Set([demo.id]));
+  for (const edited of [
+    {...demo, playlists: ['Demonstração', 'Pessoal']}, {...demo, status: 'Aprendendo' as const},
+    {...demo, lastPlayed: practiced.lastPlayed}, {...demo, favoriteUrl: practiced.favoriteUrl},
+    {...demo, groups: practiced.groups}, newSong('Faixa pessoal', 'Artista', 'Demonstração'),
+  ]) assert.equal(removableDemoSongs([edited], [demo]).size, 0);
+});
 
 test('backup v1 preserva a biblioteca inteira e aceita uma biblioteca vazia', () => {
   const songs = [practiced, newSong('Sem progresso', 'Artista', 'Demo')];

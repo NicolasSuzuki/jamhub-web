@@ -23,6 +23,7 @@ export default function SpotifyPilot({clientId, connection}: {
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
   const [playlistLink, setPlaylistLink] = useState('');
+  const [localPlaylistName, setLocalPlaylistName] = useState('');
   const [result, setResult] = useState<PlaylistResult>();
   const [libraryView, setLibraryView] = useState(false);
   const [importMessage, setImportMessage] = useState<string>();
@@ -150,6 +151,10 @@ export default function SpotifyPilot({clientId, connection}: {
       const ids = library.error ? undefined : new Set(library.songs.map(song => song.id));
       const read = await reader.playlistPreview(id, signal, count => setNotice(`Itens lidos: ${count}…`), ids, true);
       signal.throwIfAborted();
+      const names = new Set(library.songs.flatMap(song => song.playlists));
+      let number = 1;
+      while (names.has(`Importação Spotify ${number}`)) number++;
+      setLocalPlaylistName(`Importação Spotify ${number}`);
       setResult({id, name, read});
       setNotice('');
     });
@@ -174,7 +179,7 @@ export default function SpotifyPilot({clientId, connection}: {
       return;
     }
     try {
-      const imported = sessionTracks.map(({title, artist}) => newSong(title, artist, 'Importação Spotify'));
+      const imported = sessionTracks.map(({title, artist}) => newSong(title, artist, localPlaylistName.trim() || 'Importação Spotify'));
       const next = mergeSongs(library.songs, imported);
       saveSongs(next);
       setImportMessage(`Importação concluída. Músicas novas: ${next.length - library.songs.length}.`);
@@ -252,6 +257,9 @@ export default function SpotifyPilot({clientId, connection}: {
       </div>
       {sessionTracks.length > 0 ? <>
         <p>{sessionTracks.length} {sessionTracks.length === 1 ? 'faixa disponível' : 'faixas disponíveis'}. Ao salvar, o JamHub guarda título e artista no repertório deste aparelho e no próximo backup.</p>
+        <label className="spotify-search">Nome no JamHub
+          <input value={localPlaylistName} maxLength={100} onChange={event => setLocalPlaylistName(event.target.value)} />
+        </label>
         <button className="primary spotify-action spotify-import-button" onClick={saveToLibrary}>Salvar no repertório</button>
         <button className="spotify-action" onClick={() => {
           setSession({name: result.name ?? 'Playlist do Spotify', url: `https://open.spotify.com/playlist/${result.id}`, tracks: sessionTracks});

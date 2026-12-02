@@ -101,3 +101,11 @@ Os testes com respostas sintéticas e os pontos pendentes do Android estão no [
 Em desktop amplo, o cartão ocupa uma coluna lateral e acompanha a rolagem. Em desktop mais estreito, fica no canto e pode ser recolhido. No celular, o título e o artista aparecem em uma barra acima da navegação. Abrir a barra mostra as cifras, a prática e os controles da roda em tela cheia. Fechar devolve o foco à barra.
 
 No navegador do Codex, o painel lateral abriu a 1366 px sem rolagem horizontal. A 320 px, o diálogo ocupou o viewport, recebeu foco no título, permitiu avançar a roda e devolveu o foco à barra ao fechar.
+
+### Correções da auditoria responsiva
+
+O Início destaca Tocar agora e mostra até cinco faixas com acesso à Biblioteca completa. Na prévia local, os 40 itens do ensaio apareceram integralmente na Biblioteca. O atalho desktop exibe Minha cifra com espaço entre as palavras.
+
+Na Biblioteca, a remoção da demonstração exige revisão da quantidade antes de confirmar. Em 320 px, remover 38 exemplos preservou uma faixa com prática registrada e outra adicionada pelo Spotify simulado, inclusive após recarga. No ensaio Spotify, a faixa ficou associada ao nome escolhido no JamHub; o nome original da playlist simulada ficou fora da biblioteca salva.
+
+Entre 701 e 1079 px, o painel recolhível fica logo abaixo das ações do Início. No navegador do Codex, com o painel aberto, ele ficou fora da área da lista em 701, 768 e 1079 px. O painel lateral foi conferido em 1080 e 1366 px. A 320 px, a faixa fechou com Escape e o botão Fechar aviso mediu 44 × 44 px. Nenhuma das seis larguras apresentou rolagem horizontal. Os estilos do painel e da barra usam tokens para o estado selecionado e o tamanho de toque.
