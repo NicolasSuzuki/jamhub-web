@@ -1,56 +1,163 @@
 import {test, type TestContext} from 'node:test';
 import assert from 'node:assert/strict';
-import {loadLibrary,saveLibrary} from '../src/storage.ts';
+import {listRecoveryCopies, loadLibrary, readRecoveryCopy, recoverLibrary, saveLibrary} from '../src/storage.ts';
 import {newSong} from '../src/domain.ts';
+import {parseLibraryBackup} from '../src/backup.ts';
 
 const key='jamhub:v1:songs';
 function storage(t:TestContext){
  const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
  const data=new Map<string,string>();
- const fake={getItem:(k:string)=>data.get(k)??null,setItem:(k:string,v:string)=>{data.set(k,v);}};
+ const fake={
+  getItem:(k:string)=>data.get(k)??null,
+  setItem:(k:string,v:string)=>{data.set(k,v);},
+  key:(index:number)=>[...data.keys()][index]??null,
+  get length(){return data.size;},
+ };
  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:fake});
  t.after(()=>{if(original)Object.defineProperty(globalThis,'localStorage',original);else Reflect.deleteProperty(globalThis,'localStorage');});
  return {data,fake};
 }
 
 test('biblioteca ausente é vazia e sem erro',t=>{
- storage(t);assert.deepEqual(loadLibrary(),{songs:[],events:[],error:''});
+ const {data}=storage(t);
+ assert.deepEqual(loadLibrary(),{status:'ready',songs:[],events:[],error:''});
+ data.set(key,'[]');
+ assert.deepEqual(loadLibrary(),{status:'ready',songs:[],events:[],error:''});
 });
 
 test('persistência v1 recupera músicas e todo o progresso',t=>{
  const {data}=storage(t);
  const songs=[{...newSong('Coração','João','P'),status:'Dominada' as const,groups:['Clássicos e MPB' as const,'Emo e Rock' as const],favoriteUrl:'https://www.cifraclub.com.br/a/b/',lastPlayed:'2026-11-30T12:00:00.000Z'},newSong('Sem favorito','A','P')];
  data.set(key,JSON.stringify(songs));
- assert.deepEqual(loadLibrary(),{songs,events:[],error:''});
+ assert.deepEqual(loadLibrary(),{status:'ready',songs,events:[],error:''});
  const events = [{kind:'practice' as const,songId:songs[0].id,localDate:'2026-12-02',recordedAt:'2026-12-02T12:00:00.000Z'}];
  saveLibrary({songs,events});
  assert.equal(JSON.parse(data.get(key)!).version,2);
- assert.deepEqual(loadLibrary(),{songs,events,error:''});
+ assert.deepEqual(loadLibrary(),{status:'ready',songs,events,error:''});
 });
 
 test('biblioteca antiga com link da raiz continua legível em v1 e v2', t => {
   const {data} = storage(t);
   const songs = [{...newSong('Faixa legada', 'Artista', 'Playlist'), favoriteUrl: 'https://tabs.ultimate-guitar.com/'}];
   data.set(key, JSON.stringify(songs));
-  assert.deepEqual(loadLibrary(), {songs, events: [], error: ''});
+  assert.deepEqual(loadLibrary(), {status: 'ready', songs, events: [], error: ''});
   saveLibrary({songs, events: []});
-  assert.deepEqual(loadLibrary(), {songs, events: [], error: ''});
+  assert.deepEqual(loadLibrary(), {status: 'ready', songs, events: [], error: ''});
 });
 
 test('dados corrompidos não são apagados durante leitura',t=>{
  const {data}=storage(t);
  const valid=newSong('A','B','P');
- for(const raw of ['{','{}',JSON.stringify([{...valid,id:'inválido'}]),JSON.stringify([{...valid,groups:['Outro']}]),JSON.stringify([{...valid,favoriteUrl:'https://evil.com'}]),JSON.stringify([{...valid,status:'Outro'}])]){
-  data.set(key,raw);const result=loadLibrary();
-  assert.deepEqual(result.songs,[]);assert.match(result.error,/ler a biblioteca/);assert.equal(data.get(key),raw);
+ for(const raw of ['', '{','{}',JSON.stringify([{...valid,id:'inválido'}]),JSON.stringify([{...valid,groups:['Outro']}]),JSON.stringify([{...valid,favoriteUrl:'https://evil.com'}]),JSON.stringify([{...valid,status:'Outro'}])]){
+  data.set(key,raw);
+  const result=loadLibrary();
+  assert.equal(result.status,'corrupt');
+  assert.equal(result.original,raw);
+  assert.equal(data.get(key),raw);
+  assert.deepEqual(listRecoveryCopies(), []);
  }
 });
 
 test('armazenamento bloqueado ou cheio é sinalizado e preserva dados',t=>{
  const {data,fake}=storage(t);data.set(key,'[]');
  fake.getItem=()=>{throw new Error('SecurityError');};
- assert.match(loadLibrary().error,/ler a biblioteca/);
+ const blocked=loadLibrary();
+ assert.equal(blocked.status,'unavailable');
+ assert.match(blocked.error,/Permita que o navegador salve dados deste site e recarregue/);
  fake.setItem=()=>{throw new Error('QuotaExceededError');};
  assert.throws(()=>saveLibrary({songs:[newSong('A','B','P')],events:[]}),/QuotaExceededError/);
  assert.equal(data.get(key),'[]');
+});
+
+function corrupted(data: Map<string, string>, original: string) {
+  data.set(key, original);
+  const reviewed = loadLibrary();
+  assert.equal(reviewed.status, 'corrupt');
+  return reviewed;
+}
+
+const song = {...newSong('Faixa recuperada', 'Artista sintético', 'Cenário'), status: 'Dominada',
+  lastPlayed: '2026-12-02T10:00:00.000Z', favoriteUrl: 'https://www.cifraclub.com.br/artista/faixa/'};
+const event = {kind: 'practice', songId: song.id, localDate: '2026-12-02', recordedAt: '2026-12-02T10:00:00.000Z'};
+const backup = (version: number) => parseLibraryBackup(JSON.stringify({format: 'jamhub-backup', version,
+  songs: [song], ...(version === 2 ? {events: [event]} : {})}));
+
+test('recuperação copia o valor bruto antes de restaurar v1 ou v2 e preserva todas as cópias', t => {
+  const {data, fake} = storage(t);
+  const setItem = fake.setItem;
+  const originals = ['', '\uFEFF{\r\n inválido ' + String.fromCharCode(0xd800)];
+  for (const [index, original] of originals.entries()) {
+    const reviewed = corrupted(data, original);
+    const replacement = backup(index + 1);
+    fake.setItem = (target, value) => {
+      if (target === key) assert.ok(listRecoveryCopies().some(id => readRecoveryCopy(id) === original));
+      setItem(target, value);
+    };
+    recoverLibrary(reviewed, replacement);
+    assert.deepEqual(loadLibrary(), {...replacement, status: 'ready', error: ''});
+  }
+  assert.deepEqual(new Set(listRecoveryCopies().map(readRecoveryCopy)), new Set(originals));
+});
+
+test('recuperação recusa alterações no valor original antes e durante a cópia', t => {
+  const {data, fake} = storage(t);
+  const reviewed = corrupted(data, '{antigo');
+  data.set(key, '{mais recente');
+  assert.throws(() => recoverLibrary(reviewed, backup(1)), /mudaram desde a prévia/);
+  assert.equal(data.get(key), '{mais recente');
+  assert.deepEqual(listRecoveryCopies(), []);
+
+  data.set(key, reviewed.original);
+  const setItem = fake.setItem;
+  fake.setItem = (target, value) => {
+    setItem(target, value);
+    if (target !== key) data.set(key, '{editado durante a cópia');
+  };
+  assert.throws(() => recoverLibrary(reviewed, backup(2)), /mudaram desde a prévia/);
+  assert.equal(data.get(key), '{editado durante a cópia');
+  assert.deepEqual(listRecoveryCopies().map(readRecoveryCopy), [reviewed.original]);
+});
+
+test('recuperação preserva o original se a cópia falhar ou não puder ser conferida', t => {
+  const {data, fake} = storage(t);
+  const reviewed = corrupted(data, '{incompleto');
+  let replacements = 0;
+  for (const simulateFailure of [() => {throw new Error('QuotaExceededError');}, () => {}]) {
+    fake.setItem = target => {
+      if (target === key) replacements++;
+      simulateFailure();
+    };
+    assert.throws(() => recoverLibrary(reviewed, backup(2)), /guardar e conferir uma cópia/);
+    assert.equal(data.get(key), reviewed.original);
+  }
+  assert.equal(replacements, 0);
+  assert.deepEqual(listRecoveryCopies(), []);
+});
+
+test('recuperação bloqueia gravação se perder acesso após a prévia', t => {
+  const {data, fake} = storage(t);
+  const reviewed = corrupted(data, '{incompleto');
+  fake.getItem = () => {throw new Error('SecurityError');};
+  assert.throws(() => recoverLibrary(reviewed, backup(2)), /armazenamento do JamHub está inacessível/);
+  assert.equal(data.get(key), reviewed.original);
+  assert.deepEqual(listRecoveryCopies(), []);
+});
+
+test('recuperação mantém uma cópia se a gravação falhar e a reutiliza na nova tentativa', t => {
+  const {data, fake} = storage(t);
+  const reviewed = corrupted(data, '{incompleto');
+  const setItem = fake.setItem;
+  fake.setItem = (target, value) => {
+    if (target === key) throw new Error('QuotaExceededError');
+    setItem(target, value);
+  };
+  assert.throws(() => recoverLibrary(reviewed, backup(2)), /A cópia dos dados originais foi guardada/);
+  assert.equal(data.get(key), reviewed.original);
+  const copies = listRecoveryCopies();
+  assert.deepEqual(copies.map(readRecoveryCopy), [reviewed.original]);
+  fake.setItem = setItem;
+  recoverLibrary(reviewed, backup(2));
+  assert.deepEqual(listRecoveryCopies(), copies);
+  assert.deepEqual(loadLibrary(), {...backup(2), status: 'ready', error: ''});
 });

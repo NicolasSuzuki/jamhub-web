@@ -1,12 +1,9 @@
 import assert from 'node:assert/strict';
-import {spawn} from 'node:child_process';
-import {mkdtemp, readFile, realpath, rm, writeFile} from 'node:fs/promises';
-import {tmpdir} from 'node:os';
-import {dirname, join} from 'node:path';
+import {writeFile} from 'node:fs/promises';
+import {join} from 'node:path';
 import {test} from 'node:test';
-import {setTimeout as delay} from 'node:timers/promises';
-import {preview} from 'vite';
 import {newSong} from '../src/domain.ts';
+import {startChromePreview, until} from './chrome-preview.mjs';
 
 const favoriteUrl = 'https://www.cifraclub.com.br/nx-zero/cedo-ou-tarde/';
 const favorite = {...newSong('Cedo ou Tarde', 'NX Zero', 'Teste'), favoriteUrl};
@@ -21,74 +18,7 @@ const onlySaved = '.library-filters input[type="checkbox"]';
 const favoriteDetails = '.track-extras:has(.favorite-form)';
 
 test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_000}, async t => {
-  assert.ok(process.env.JAMHUB_CHROME, 'Defina JAMHUB_CHROME com o caminho do executável do Chrome ou Chromium.');
-  const temp = await realpath(tmpdir());
-  const profile = await mkdtemp(join(temp, 'jamhub-browser-'));
-  let server;
-  let browser;
-  let browserClosed;
-  let socket;
-  t.after(async () => {
-    socket?.close();
-    browser?.kill();
-    await browserClosed;
-    server?.httpServer.close();
-    assert.equal(dirname(profile), temp);
-    await rm(profile, {recursive: true, force: true, maxRetries: 5});
-  });
-
-  server = await preview({preview: {host: '127.0.0.1', port: 0}});
-  const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
-  assert.match(await (await fetch(origin)).text(), /id="root"/);
-  browser = spawn(process.env.JAMHUB_CHROME, [
-    '--headless=new', '--no-first-run', '--disable-background-networking', '--remote-debugging-port=0',
-    `--user-data-dir=${profile}`, 'about:blank',
-  ], {stdio: 'ignore', windowsHide: true});
-  let launchError;
-  browserClosed = new Promise(resolve => browser.once('close', resolve));
-  browser.on('error', error => {launchError = error;});
-
-  const port = await until(async () => {
-    if (launchError) throw launchError;
-    const portFile = await readFile(join(profile, 'DevToolsActivePort'), 'utf8').catch(() => '');
-    return portFile.split('\n')[0].trim();
-  }, 'Chrome iniciou');
-  const [page] = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-  socket = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise((resolve, reject) => {
-    socket.addEventListener('open', resolve, {once: true});
-    socket.addEventListener('error', reject, {once: true});
-  });
-  const pending = new Map();
-  const errors = [];
-  let nextId = 0;
-  socket.addEventListener('message', ({data}) => {
-    const message = JSON.parse(data);
-    if (message.id) {
-      const {resolve, reject} = pending.get(message.id);
-      pending.delete(message.id);
-      if (message.error) reject(new Error(message.error.message));
-      else resolve(message.result);
-    }
-    if (message.method === 'Runtime.exceptionThrown') {
-      const details = message.params.exceptionDetails;
-      errors.push(details.exception?.description ?? details.text);
-    }
-  });
-  function command(method, params = {}) {
-    return new Promise((resolve, reject) => {
-      const id = ++nextId;
-      pending.set(id, {resolve, reject});
-      socket.send(JSON.stringify({id, method, params}));
-    });
-  }
-  async function evaluate(fn, ...args) {
-    const result = await command('Runtime.evaluate', {
-      expression: `(${fn})(...${JSON.stringify(args)})`, returnByValue: true,
-    });
-    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description);
-    return result.result.value;
-  }
+  const {origin, profile, command, evaluate, chooseFile, setValue, click, text, focusIs, errors} = await startChromePreview(t);
   let loadId = 0;
   async function load(width, mobile, resetRepertoire = true) {
     await command('Emulation.setDeviceMetricsOverride', {width, height: 760, deviceScaleFactor: 1, mobile});
@@ -98,13 +28,6 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
     assert.equal(errorText, undefined);
     await until(() => evaluate(url => location.href === url && Boolean(window.destinations && document.querySelector('#play-now')), url),
       'A tela inicial deveria carregar');
-  }
-  async function setValue(selector, value) {
-    await evaluate((selector, value) => {
-      const input = document.querySelector(selector);
-      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value').set.call(input, value);
-      input.dispatchEvent(new Event(input instanceof HTMLSelectElement ? 'change' : 'input', {bubbles: true}));
-    }, selector, value);
   }
   async function filter(value) {
     await setValue('#repertoire-filter', value);
@@ -130,18 +53,13 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
     await command('Input.dispatchKeyEvent', {type: 'keyUp', ...event});
   }
   const open = () => evaluate(selector => Boolean(document.querySelector(selector)?.open), dialog);
-  const focusIs = selector => evaluate(selector => document.activeElement?.matches(selector), selector);
   const focusVisible = () => evaluate(() => getComputedStyle(document.activeElement).outlineStyle === 'solid');
   const destinations = () => evaluate(() => window.destinations);
-  const text = selector => evaluate(selector => document.querySelector(selector)?.textContent.trim(), selector);
-  const click = selector => evaluate(selector => document.querySelector(selector).click(), selector);
   const href = selector => evaluate(selector => document.querySelector(selector)?.href, selector);
   const overflow = () => evaluate(() => document.documentElement.scrollWidth > innerWidth ||
     Boolean(document.querySelector('dialog[open]')?.scrollWidth > innerWidth));
   const mainLinks = `${dialog} .chart-actions[aria-label="Cifras"]`;
 
-  await command('Runtime.enable');
-  await command('Page.enable');
   await command('Page.addScriptToEvaluateOnNewDocument', {source: `
     const locationUrl = new URL(location.href);
     if (locationUrl.searchParams.has('seed')) {
@@ -347,9 +265,7 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
     await writeFile(file, JSON.stringify({format: 'jamhub-backup', version: 1, songs: [legacy]}));
     await click('nav button:nth-child(3)');
     await click('.data-tools:has(#repertoire-backup) summary');
-    const {root} = await command('DOM.getDocument');
-    const {nodeId} = await command('DOM.querySelector', {nodeId: root.nodeId, selector: '[aria-label="Arquivo de backup"]'});
-    await command('DOM.setFileInputFiles', {nodeId, files: [file]});
+    await chooseFile('[aria-label="Arquivo de backup"]', file);
     await until(() => text('#backup-summary'), 'Prévia do backup legado');
     await click('.backup-replace summary');
     await click('.backup-replace button');
@@ -386,12 +302,3 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
   });
   assert.deepEqual(errors, []);
 });
-
-async function until(check, message) {
-  for (let attempt = 0; attempt < 75; attempt++) {
-    const result = await check();
-    if (result) return result;
-    await delay(40);
-  }
-  assert.fail(message);
-}

@@ -83,7 +83,8 @@ input[aria-invalid=true]{border-color:#ffb4b4}
 .home-action-roda{--action-surface:#32243d}
 @media (min-width:900px){.home-actions{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .backup-review{margin-top:14px;padding:12px;border:1px solid #494949;border-radius:8px}
-.backup-review button,.backup-conflicts select{min-height:44px}
+.backup-review button,.backup-conflicts select,.backup-reading button,.backup-copies button{min-height:44px}
+#backup-file-name{overflow-wrap:anywhere}
 .backup-conflicts{display:grid;gap:10px;margin-bottom:12px}
 .backup-conflicts h4{margin:0}
 .backup-conflicts label{display:grid;gap:6px;min-width:0;overflow-wrap:anywhere}

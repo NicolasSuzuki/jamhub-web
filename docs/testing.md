@@ -230,3 +230,28 @@ O teste usa o build local, uma biblioteca sintética e um perfil descartável do
 O mesmo teste conferiu **Cedo ou Tarde** sem corte e um título longo em duas linhas na barra com favorita a 320 px. Verificou a rejeição de raízes das duas fontes, a gravação de caminhos válidos, a preservação da favorita anterior, a remoção e o resultado de **Só com cifra salva** após recarregar. A prévia também restaurou um backup v1 sintético com link de raiz. Os testes de domínio, backup e armazenamento cobrem segurança da URL, leituras existentes e restauração e mesclagem de v1 e v2.
 
 Em **Revisar**, o navegador conferiu os dois avisos. Com o repertório inteiro em **Quero tocar**, o app orientou usar **Tocar agora** ou alterar o domínio. Após classificar uma faixa e excluí-la por um filtro, orientou ajustar os filtros. Ao limpar o recorte, a faixa voltou a ser recomendada e **Sugerir outra** continuou indicando quando só havia uma opção ou nenhuma no recorte.
+
+## Recuperação local, nomes de backup e CSV
+
+Sobre o baseline `493521c`, a prévia do Chrome em perfis descartáveis conferiu recuperação de v1 a 320 px e v2 a 390 px, cópia exata em armazenamento separado e no download, edição após restaurar, histórico após recarregar e exportação normal do v2. Cancelar, mudar o valor antes da confirmação, simular bloqueio de leitura ou provocar falha de gravação preservaram o valor que estava no armazenamento. Duas seleções válidas de mesmo total foram distinguidas pelo nome, com quebra de nomes longos, foco na prévia, cancelamento e descarte de leituras atrasadas. A reimportação de um CSV com uma das duas faixas, no mesmo nome de playlist, manteve ambas, a favorita, o domínio e o histórico ao reabrir.
+
+Para repetir a suíte completa de navegador, defina `JAMHUB_CHROME` com o executável do Chrome ou Chromium e rode:
+
+```powershell
+npm run build
+node --experimental-strip-types --test tests/home-track.browser.mjs tests/library-data.browser.mjs
+```
+
+O Chrome de desktop recebe arquivos por automação. O bloqueio e a quota são simulados. Os atalhos de cifra têm os destinos interceptados para verificação de URL.
+
+## Aceite no Chrome Android e no PWA instalado
+
+Repita os passos no Chrome Android e no PWA instalado com a mesma versão do app, em uma origem de teste com dados descartáveis. Registre a versão do JamHub, do Chrome e do Android e qual ambiente está sendo testado.
+
+1. Pelo seletor nativo de arquivos, escolha um CSV sintético com duas faixas e dê um nome à playlist. Marque domínio, favorita e prática em uma faixa. Reimporte um segundo CSV de um item com o mesmo nome de playlist, reabra o app e confira as duas faixas e o progresso.
+2. Exporte um backup v2 pelo navegador e confira o JSON na pasta de downloads. Inicie a seleção de outro arquivo e cancele. Selecione JSONs sintéticos de mesmo total e nomes diferentes, confirme que a prévia mostra o nome escolhido e tente um JSON inválido. Para recuperação, use um v1 de exemplo (`examples/repertoire-default.json`) e o v2 exportado, cada um em um ensaio com dados descartáveis. Em uma origem de teste, pelo DevTools remoto, grave um texto inválido como `{` na chave `jamhub:v1:songs` e recarregue. Confira o aviso, cancele uma vez com original intacto e então confirme a recuperação pelo seletor nativo. Baixe a cópia original e confira o campo `dadosOriginais`. Verifique que o v1 restaura o repertório com histórico vazio e que o v2 mantém o histórico que foi exportado.
+3. Registre **Toquei hoje** e mude o domínio. Confira o resumo semanal e mensal, reabra o app e confirme a persistência. No **Modo roda**, avance uma faixa, abra uma fonte e retorne ao JamHub na mesma posição.
+4. Com TalkBack, percorra o aviso de armazenamento, **Escolher backup**, nome e totais da prévia, cancelar e confirmação. Confira o anúncio do título da faixa, os nomes de **Minha cifra**, **Ver ficha** ou **Ver cifras** e a volta do foco ao fechar a ficha.
+5. Faça três passagens independentes por **Tocar agora**, com uma faixa com favorita, uma sem favorita com catálogo e outra só com busca. Registre **toques e tempo até escolher** desde o Início carregado até identificar a faixa sugerida. Registre separadamente **toques e tempo até uma cifra utilizável** a partir da faixa escolhida, incluindo a escolha de resultado externo. Em cada passagem, anote fonte, abertura efetiva e retorno ao JamHub. Confirme se **Minha cifra** abriu em um toque após a seleção. Se a cifra estiver inacessível nessa tentativa, registre o motivo observado e a passagem sem tempo de conclusão.
+
+O aceite presencial, a abertura ao vivo das fontes, os seletores nativos no Android, o TalkBack e as duas medições seguem pendentes.

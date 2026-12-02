@@ -1,6 +1,6 @@
 import {Fragment, useEffect, useRef, useState} from 'react';
 import {GROUPS, STATUSES, favoriteForSave, filterSongs, importCsv, isReviewEligible, links, mergeSongs, newSong, sourceLinks, suggest, type Group, type Song, type Status, type SuggestionMode} from './domain';
-import {loadLibrary, saveLibrary, type Library} from './storage';
+import {loadLibrary, recoverLibrary, saveLibrary, type Library, type LibraryRead} from './storage';
 import {localDay, type PracticeEvent} from './practice';
 import Evolution from './Evolution';
 import BackupPanel from './BackupPanel';
@@ -39,14 +39,15 @@ export default function App({showImport = false, initialLibrary = false, initial
   onOpenSpotify?: () => void;
   onSpotifyDisconnect?: () => void;
 }) {
-  const [initial] = useState(loadLibrary);
-  const [songs, setSongs] = useState(initial.songs);
-  const [events, setEvents] = useState(initial.events);
+  const [library, setLibrary] = useState(loadLibrary);
+  const {songs, events} = library;
+  const libraryReady = library.status === 'ready';
   const [today, setToday] = useState(() => localDay(new Date()));
   const [trackWriteError, setTrackWriteError] = useState('');
-  const [message, setMessage] = useState(initial.error ?? initialMessage);
+  const [message, setMessage] = useState(initialMessage);
   const [tab, setTab] = useState<Page>(showImport || initialLibrary ? 'library' : 'home');
-  const [focusTarget, setFocusTarget] = useState<string | undefined>(showImport ? 'playlist-import' : initialLibrary ? 'page-title' : undefined);
+  const [focusTarget, setFocusTarget] = useState<string | undefined>(
+    showImport && libraryReady ? 'playlist-import' : showImport || initialLibrary ? 'page-title' : undefined);
   const [showSpotify, setShowSpotify] = useState(Boolean(spotifySession));
   const [homeFilters, setHomeFilters] = useState(emptyFilters);
   const [libraryFilters, setLibraryFilters] = useState(emptyFilters);
@@ -63,7 +64,7 @@ export default function App({showImport = false, initialLibrary = false, initial
   const [addError, setAddError] = useState('');
   const [playlist, setPlaylist] = useState('');
   const [importOpen, setImportOpen] = useState(showImport);
-  const [dataToolsOpen, setDataToolsOpen] = useState(false);
+  const [dataToolsOpen, setDataToolsOpen] = useState(!libraryReady);
   const [reviewDemoRemoval, setReviewDemoRemoval] = useState(false);
   const [addTrackOpen, setAddTrackOpen] = useState(false);
   const file = useRef<HTMLInputElement>(null);
@@ -149,30 +150,34 @@ export default function App({showImport = false, initialLibrary = false, initial
 
   function navigate(page: Page, target = 'page-title') {
     if (target === 'playlist-import') setImportOpen(true);
-    if (target === 'repertoire-backup') setDataToolsOpen(true);
+    if (target === 'repertoire-backup' || (page === 'library' && !libraryReady)) setDataToolsOpen(true);
     if (target === 'manual-track-title') setAddTrackOpen(true);
     setTab(page);
     setFocusTarget(target);
   }
 
+  function showSavedLibrary(saved: Library) {
+    latestSongs.current = saved.songs;
+    latestEvents.current = saved.events;
+    setLibrary({...saved, status: 'ready', error: ''});
+    setMessage('');
+  }
+
   function commit(next: Song[], nextEvents = latestEvents.current) {
-    if (initial.error) {
-      setMessage('Biblioteca original não pôde ser lida. Faça backup e recupere ou limpe os dados locais antes de salvar.');
+    if (!libraryReady) {
+      setMessage(library.error);
       return false;
     }
     try {
       const current = loadLibrary();
-      if (current.error || JSON.stringify(current.songs) !== JSON.stringify(latestSongs.current) ||
+      if (current.status !== 'ready' || JSON.stringify(current.songs) !== JSON.stringify(latestSongs.current) ||
         JSON.stringify(current.events) !== JSON.stringify(latestEvents.current)) {
         setMessage('O repertório mudou em outra página. Recarregue antes de salvar.');
         return false;
       }
-      saveLibrary({songs: next, events: nextEvents});
-      latestSongs.current = next;
-      latestEvents.current = nextEvents;
-      setSongs(next);
-      setEvents(nextEvents);
-      setMessage('');
+      const saved = {songs: next, events: nextEvents};
+      saveLibrary(saved);
+      showSavedLibrary(saved);
       return true;
     } catch {
       setMessage('Não foi possível salvar. Verifique o armazenamento do navegador.');
@@ -399,17 +404,30 @@ export default function App({showImport = false, initialLibrary = false, initial
     setFilters(emptyFilters);
   }
 
-  function restoreBackup(replacement: Library, reviewed: Library) {
-    const current = loadLibrary();
-    if (initial.error || current.error) {
-      return 'Não foi possível verificar a biblioteca original. Resolva o erro de armazenamento e recarregue antes de restaurar.';
-    }
-    if (reviewed.songs !== latestSongs.current || reviewed.events !== latestEvents.current ||
-      JSON.stringify(current.songs) !== JSON.stringify(reviewed.songs) || JSON.stringify(current.events) !== JSON.stringify(reviewed.events)) {
+  function restoreBackup(replacement: Library, reviewed: LibraryRead) {
+    if (reviewed !== library || reviewed.songs !== latestSongs.current || reviewed.events !== latestEvents.current) {
       return 'A biblioteca mudou desde a revisão. Recarregue o app e selecione o backup novamente.';
     }
-    if (!commit(replacement.songs, replacement.events)) {
-      return 'Não foi possível gravar o backup. Verifique o armazenamento do navegador.';
+
+    if (reviewed.status === 'unavailable') return reviewed.error;
+    if (reviewed.status === 'corrupt') {
+      try {
+        recoverLibrary(reviewed, replacement);
+        showSavedLibrary(replacement);
+      } catch (error) {
+        return error instanceof Error ? error.message : 'Não foi possível recuperar a biblioteca. Recarregue e selecione o backup novamente.';
+      }
+    } else {
+      const current = loadLibrary();
+      if (current.status === 'unavailable') return current.error;
+      if (current.status === 'corrupt') return 'A biblioteca ficou ilegível desde a prévia. Recarregue o JamHub para iniciar a recuperação.';
+      if (JSON.stringify(current.songs) !== JSON.stringify(reviewed.songs) ||
+        JSON.stringify(current.events) !== JSON.stringify(reviewed.events)) {
+        return 'A biblioteca mudou desde a revisão. Recarregue o app e selecione o backup novamente.';
+      }
+      if (!commit(replacement.songs, replacement.events)) {
+        return 'Não foi possível gravar o backup. Verifique o armazenamento do navegador.';
+      }
     }
     setSelected(undefined);
     setSuggestionMode(undefined);
@@ -564,7 +582,14 @@ export default function App({showImport = false, initialLibrary = false, initial
         {tab !== 'evolution' && songTotal > 0 && <span className="pill">{songCount(songTotal)}</span>}
       </header>
       {message && <div role="status" className="message">{message}<button className="message-dismiss" aria-label="Fechar aviso" onClick={() => setMessage('')}>×</button></div>}
-      {tab === 'home' && (isEmptyHome ? <section className="hero">
+      {!libraryReady && (tab !== 'library' || currentSession) && <section className="panel">
+        <h2>Biblioteca local indisponível</h2>
+        <p>{library.error}</p>
+        {library.status === 'corrupt' && <div className="backup-controls">
+          <button onClick={() => {setShowSpotify(false); navigate('library', 'repertoire-backup');}}>Abrir restauração de backup</button>
+        </div>}
+      </section>}
+      {libraryReady && tab === 'home' && (isEmptyHome ? <section className="hero">
         <h2>Monte seu repertório</h2><p>Experimente sugestões e cifras com um repertório de exemplo, ou traga suas próprias faixas.</p>
         <div className="controls onboarding-actions">
           <button className="primary" onClick={startDemo}>Experimentar com músicas de exemplo</button>
@@ -642,7 +667,7 @@ export default function App({showImport = false, initialLibrary = false, initial
         </div>}
       </section>}
       {tab === 'library' && !currentSession && <>
-        <details className="disclosure data-tools" open={importOpen} onToggle={event => setImportOpen(event.currentTarget.open)}>
+        {libraryReady && <details className="disclosure data-tools" open={importOpen} onToggle={event => setImportOpen(event.currentTarget.open)}>
         <summary>Importar playlist</summary>
         <div className="data-tools-content">
           <section className="panel import" id="playlist-import" tabIndex={-1} aria-labelledby="playlist-import-heading">
@@ -658,16 +683,18 @@ export default function App({showImport = false, initialLibrary = false, initial
               <input id="playlist-name" value={playlist} onChange={e => setPlaylist(e.target.value)} />
               <label className="file-action primary-file-action">
                 Escolher CSV
-                <input ref={file} aria-label="Arquivo CSV da playlist" type="file" accept=".csv,text/csv" onChange={e => {const f = e.target.files?.[0]; if (f) void handleFile(f);}} />
+                <input ref={file} aria-label="Arquivo CSV da playlist" aria-describedby="csv-import-help"
+                  type="file" accept=".csv,text/csv" onChange={e => {const f = e.target.files?.[0]; if (f) void handleFile(f);}} />
               </label>
+              <p id="csv-import-help" className="muted">A importação adiciona faixas e preserva as músicas anteriores e seu progresso.</p>
             </div>
           </section>
         </div>
-        </details>
+        </details>}
         <details className="disclosure data-tools" open={dataToolsOpen} onToggle={event => setDataToolsOpen(event.currentTarget.open)}>
         <summary>Backup e repertório de exemplo</summary>
         <div className="data-tools-content">
-          <BackupPanel songs={songs} events={events} onRestore={restoreBackup} />
+          <BackupPanel library={library} onRestore={restoreBackup} />
           {Boolean(demoRemovals?.size) && <section className="panel demo-management">
             <h2>Repertório de exemplo</h2>
             {reviewDemoRemoval ? <>
@@ -678,9 +705,9 @@ export default function App({showImport = false, initialLibrary = false, initial
         </div>
         </details>
       </>}
-      {tab === 'evolution' ? <Evolution songs={songs} events={events} today={today} />
-        : currentSession ? <SpotifyLibrary session={currentSession} songs={songs} query={spotifyQuery} /> : !isEmptyHome && results}
-      {tab === 'search' && !currentSession && <details className="disclosure add-track" open={addTrackOpen}
+      {currentSession ? <SpotifyLibrary session={currentSession} songs={songs} query={spotifyQuery} /> : libraryReady &&
+        (tab === 'evolution' ? <Evolution songs={songs} events={events} today={today} /> : !isEmptyHome && results)}
+      {tab === 'search' && !currentSession && libraryReady && <details className="disclosure add-track" open={addTrackOpen}
         onToggle={event => setAddTrackOpen(event.currentTarget.open)}>
         <summary>Adicionar música ou buscar cifra</summary>
         <div className="add-track-content">

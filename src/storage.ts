@@ -1,25 +1,99 @@
 import { GROUPS, STATUSES, safeFavorite, songKey, type Song } from './domain.ts';
 import {validateEvents, type PracticeEvent} from './practice.ts';
 const KEY='jamhub:v1:songs';
+const recoveryPrefix = 'jamhub:recovery:';
+const unavailableError = 'O armazenamento do JamHub está inacessível. Permita que o navegador salve dados deste site e recarregue.';
+const changedError = 'Os dados locais mudaram desde a prévia. Recarregue o JamHub e selecione o backup novamente.';
 export function isStoredSong(x:unknown):x is Song {if(!x||typeof x!=='object')return false;const s=x as Song;return typeof s.title==='string'&&typeof s.artist==='string'&&s.id===songKey(s.title,s.artist)&&Array.isArray(s.playlists)&&s.playlists.every(v=>typeof v==='string')&&Array.isArray(s.groups)&&s.groups.every(g=>GROUPS.includes(g))&&STATUSES.includes(s.status)&&(s.lastPlayed===null||typeof s.lastPlayed==='string')&&(s.favoriteUrl===undefined||!!safeFavorite(s.favoriteUrl));}
 export type Library = {songs: Song[]; events: PracticeEvent[]};
+export type LibraryRead = Library & (
+  {status: 'ready'; error: ''}
+  | {status: 'corrupt'; error: string; original: string}
+  | {status: 'unavailable'; error: string}
+);
 
-export function loadLibrary(): Library & {error: string} {
+export function loadLibrary(): LibraryRead {
+  let raw: string | null;
   try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return {songs: [], events: [], error: ''};
+    raw = localStorage.getItem(KEY);
+  } catch {
+    return {status: 'unavailable', songs: [], events: [], error: unavailableError};
+  }
+  if (raw === null) return {status: 'ready', songs: [], events: [], error: ''};
+  try {
     const data: unknown = JSON.parse(raw);
-    if (Array.isArray(data) && data.every(isStoredSong)) return {songs: data, events: [], error: ''};
+    if (Array.isArray(data) && data.every(isStoredSong)) return {status: 'ready', songs: data, events: [], error: ''};
     if (data && typeof data === 'object' && 'version' in data && data.version === 2 &&
       'songs' in data && Array.isArray(data.songs) && data.songs.every(isStoredSong) && 'events' in data) {
-      return {songs: data.songs, events: validateEvents(data.events, data.songs), error: ''};
+      return {status: 'ready', songs: data.songs, events: validateEvents(data.events, data.songs), error: ''};
     }
-    throw new Error('Formato de armazenamento inválido.');
   } catch {
-    return {songs: [], events: [], error: 'Não foi possível ler a biblioteca local. Faça um backup dos dados do navegador antes de alterar a biblioteca.'};
+    // Preserve the exact stored string even if parsing or validation failed.
+  }
+  return {status: 'corrupt', songs: [], events: [], original: raw,
+    error: 'A biblioteca local está corrompida. Escolha um backup do JamHub para substituir o repertório e preservar uma cópia dos dados originais.'};
+}
+
+function serializeLibrary({songs, events}: Library) {
+  return JSON.stringify({version: 2, songs, events: validateEvents(events, songs)});
+}
+
+export function saveLibrary(library: Library) {
+  localStorage.setItem(KEY, serializeLibrary(library));
+}
+
+function recoveryKeys() {
+  const keys: string[] = [];
+  for (let index = 0; index < localStorage.length; index++) {
+    const key = localStorage.key(index);
+    if (key?.startsWith(recoveryPrefix)) keys.push(key);
+  }
+  return keys;
+}
+
+export function listRecoveryCopies() {
+  try {
+    return recoveryKeys().map(key => key.slice(recoveryPrefix.length)).sort().reverse();
+  } catch {
+    return [];
   }
 }
 
-export function saveLibrary({songs, events}: Library) {
-  localStorage.setItem(KEY, JSON.stringify({version: 2, songs, events: validateEvents(events, songs)}));
+export function readRecoveryCopy(id: string) {
+  return localStorage.getItem(recoveryPrefix + id);
+}
+
+export function recoverLibrary(reviewed: Extract<LibraryRead, {status: 'corrupt'}>, replacement: Library) {
+  const {original} = reviewed;
+  const restored = serializeLibrary(replacement);
+  function checkOriginal() {
+    let current: string | null;
+    try {
+      current = localStorage.getItem(KEY);
+    } catch {
+      throw new Error(unavailableError);
+    }
+    if (current !== original) throw new Error(changedError);
+  }
+
+  checkOriginal();
+  try {
+    // Reuse a verified copy when retrying the same original after a failed replacement.
+    if (!recoveryKeys().some(key => localStorage.getItem(key) === original)) {
+      const id = `${Date.now()}-${crypto.getRandomValues(new Uint32Array(2)).join('-')}`;
+      const key = recoveryPrefix + id;
+      if (localStorage.getItem(key) !== null) throw new Error();
+      localStorage.setItem(key, original);
+      if (localStorage.getItem(key) !== original) throw new Error();
+    }
+  } catch {
+    throw new Error('Não foi possível guardar e conferir uma cópia dos dados originais. Verifique o espaço e as permissões do navegador e selecione o backup novamente.');
+  }
+
+  checkOriginal();
+  try {
+    localStorage.setItem(KEY, restored);
+  } catch {
+    throw new Error('Não foi possível gravar o backup. A cópia dos dados originais foi guardada. Verifique o armazenamento e selecione o backup novamente.');
+  }
 }

@@ -18,3 +18,9 @@ A [revisão de design e uso](ux-review.md) registra os três ajustes feitos e va
 **Biblioteca → Importar e fazer backup → Escolher backup → Mesclar backup** combina a biblioteca atual com o arquivo JSON v1. Reúne grupos e playlists, mantém a prática mais recente e o domínio mais avançado, e pede escolha quando há duas cifras favoritas diferentes. Ausência de faixa ou de favorita em um aparelho não propaga remoção. A opção de substituir o repertório permanece disponível. Se a biblioteca mudar durante a revisão, é preciso selecionar o arquivo novamente.
 
 No navegador do Codex, dois backups sintéticos resultaram em duas músicas únicas. A confirmação ficou desabilitada até resolver a cifra favorita. A cifra escolhida e o domínio mais avançado permaneceram após recarregar. Cancelar e mesclar o mesmo arquivo novamente mantiveram o total. A prévia a 320 px não teve rolagem horizontal. Mudança validada localmente.
+
+## Recuperação de biblioteca local corrompida
+
+A prévia identifica o nome do backup validado e os totais. Quando o JamHub consegue ler o valor bruto de uma biblioteca corrompida, oferece **Preservar original e restaurar** para substituir por um backup v1 ou v2. Antes de gravar, guarda e verifica o valor bruto em uma chave separada e volta a conferir o original. As cópias ficam em **Backup do repertório → Cópias dos dados originais**. O JSON baixado guarda a string exata no campo `dadosOriginais`, preservando inclusive caracteres inválidos para um backup normal.
+
+Cancelamento, alteração do valor desde a prévia e falha na cópia impedem a substituição. Se a gravação final falhar, o original e a cópia já conferida ficam disponíveis. Se o navegador bloquear a leitura, permita armazenar dados do site e recarregue antes de restaurar. A recuperação e o download foram verificados em um perfil descartável do Chrome. [Roteiro de aceite](testing.md#aceite-no-chrome-android-e-no-pwa-instalado)

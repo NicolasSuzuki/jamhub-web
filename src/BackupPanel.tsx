@@ -1,22 +1,55 @@
-import {useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import {maxBackupBytes, parseLibraryBackup, prepareBackupMerge, serializeBackup} from './backup';
-import type {Song} from './domain';
-import {mergeEvents, type PracticeEvent} from './practice';
-import {loadLibrary, type Library} from './storage';
+import {mergeEvents} from './practice';
+import {listRecoveryCopies, loadLibrary, readRecoveryCopy, type Library, type LibraryRead} from './storage';
 
 type Props = {
-  songs: Song[];
-  events: PracticeEvent[];
-  onRestore: (replacement: Library, reviewed: Library) => string | undefined;
+  library: LibraryRead;
+  onRestore: (replacement: Library, reviewed: LibraryRead) => string | undefined;
 };
 
-export default function BackupPanel({songs, events, onRestore}: Props) {
-  const [pending, setPending] = useState<{backup: Library; reviewed: Library; merge: ReturnType<typeof prepareBackupMerge>}>();
+function downloadJson(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  try {
+    link.click();
+  } finally {
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  }
+}
+
+export default function BackupPanel({library, onRestore}: Props) {
+  const [pending, setPending] = useState<{
+    request: number; filename: string; backup: Library; reviewed: LibraryRead; merge?: ReturnType<typeof prepareBackupMerge>;
+  }>();
+  const [copies, setCopies] = useState(listRecoveryCopies);
   const [favorites, setFavorites] = useState<Record<string, string>>({});
   const [reading, setReading] = useState(false);
   const [feedback, setFeedback] = useState<{text: string; error?: boolean}>();
   const fileInput = useRef<HTMLInputElement>(null);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const readRequest = useRef(0);
+
+  const clearSelection = useCallback(() => {
+    readRequest.current++;
+    setPending(undefined);
+    setFavorites({});
+    setReading(false);
+    setFeedback(undefined);
+  }, []);
+
+  useEffect(() => {
+    const input = fileInput.current;
+    input?.addEventListener('cancel', clearSelection);
+    return () => {
+      input?.removeEventListener('cancel', clearSelection);
+      readRequest.current++;
+    };
+  }, [clearSelection]);
 
   useEffect(() => {
     if (pending) reviewHeading.current?.focus();
@@ -24,80 +57,103 @@ export default function BackupPanel({songs, events, onRestore}: Props) {
 
   function downloadBackup() {
     const saved = loadLibrary();
-    if (saved.error) {
+    if (saved.status !== 'ready') {
       setFeedback({text: saved.error, error: true});
       return;
     }
     try {
       const blob = new Blob([serializeBackup(saved.songs, saved.events)], {type: 'application/json'});
       if (blob.size > maxBackupBytes) throw new Error('O backup excede o limite de 20 MB.');
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `jamhub-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      document.body.append(link);
-      try {
-        link.click();
-      } finally {
-        link.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
-      }
+      downloadJson(blob, `jamhub-backup-${new Date().toISOString().slice(0, 10)}.json`);
       setFeedback({text: 'Download do backup solicitado ao navegador.'});
     } catch (error) {
       setFeedback({text: error instanceof Error ? error.message : 'Não foi possível exportar o backup.', error: true});
     }
   }
 
+  function downloadRecoveryCopy(id: string) {
+    try {
+      const original = readRecoveryCopy(id);
+      if (original === null) throw new Error();
+      const blob = new Blob([JSON.stringify({format: 'jamhub-recovery-copy', dadosOriginais: original})], {type: 'application/json'});
+      downloadJson(blob, `jamhub-backup-copia-original-${id}.json`);
+      setFeedback({text: 'Download da cópia dos dados originais solicitado ao navegador.'});
+    } catch {
+      setFeedback({text: 'Não foi possível baixar a cópia. Verifique o armazenamento do navegador.', error: true});
+    }
+  }
+
   async function readBackup(file: File) {
-    setPending(undefined);
-    setFavorites({});
-    setFeedback(undefined);
+    if (library.status === 'unavailable') return;
+    clearSelection();
+    const request = readRequest.current;
     setReading(true);
     try {
       if (file.size > maxBackupBytes) throw new Error('O backup excede o limite de 20 MB.');
-      const backup = parseLibraryBackup(await file.text());
-      setPending({backup, reviewed: {songs, events}, merge: prepareBackupMerge(songs, backup.songs)});
+      const text = await file.text();
+      if (request !== readRequest.current) return;
+      const backup = parseLibraryBackup(text);
+      setPending({request, filename: file.name, backup, reviewed: library,
+        merge: library.status === 'ready' ? prepareBackupMerge(library.songs, backup.songs) : undefined});
     } catch (error) {
-      setFeedback({text: error instanceof Error ? error.message : 'Não foi possível ler o arquivo.', error: true});
+      if (request === readRequest.current) {
+        setFeedback({text: error instanceof Error ? error.message : 'Não foi possível ler o arquivo.', error: true});
+      }
     } finally {
-      setReading(false);
+      if (request === readRequest.current) setReading(false);
     }
+  }
+
+  function cancelBackup() {
+    clearSelection();
+    fileInput.current?.focus();
   }
 
   function applyBackup(mode: 'merge' | 'replace') {
     if (!pending) return;
-    if (mode === 'merge' && pending.merge.conflicts.some(conflict => !favorites[conflict.id])) return;
-    const next = mode === 'merge' ? pending.merge.songs.map(song =>
+    const merge = mode === 'merge' ? pending.merge : undefined;
+    if (mode === 'merge' && (!merge || merge.conflicts.some(conflict => !favorites[conflict.id]))) return;
+    const next = merge ? merge.songs.map(song =>
       favorites[song.id] ? {...song, favoriteUrl: favorites[song.id]} : song) : pending.backup.songs;
-    const history = mode === 'merge' ? mergeEvents(pending.reviewed.events, pending.backup.events) : pending.backup.events;
+    const history = merge ? mergeEvents(pending.reviewed.events, pending.backup.events) : pending.backup.events;
     const error = onRestore({songs: next, events: history}, pending.reviewed);
-    setPending(undefined);
-    setFavorites({});
+    if (pending.reviewed.status === 'corrupt') setCopies(listRecoveryCopies());
+    clearSelection();
     if (error) fileInput.current?.focus();
     setFeedback(error
       ? {text: error, error: true}
-      : {text: `${mode === 'merge' ? 'Backup mesclado.' : 'Backup restaurado.'} Total de músicas: ${next.length}. Registros de atividade: ${history.length}.`});
+      : {text: `${merge ? 'Backup mesclado.' : 'Backup restaurado.'} Total de músicas: ${next.length}. Registros de atividade: ${history.length}.` +
+        (pending.reviewed.status === 'corrupt' ? ' A cópia dos dados originais foi guardada neste navegador.' : '')});
   }
 
   return <section className="panel" id="repertoire-backup" tabIndex={-1} aria-labelledby="backup-heading">
     <h2 id="backup-heading">Backup do repertório</h2>
-    <p>Leve suas músicas, favoritos e progresso para outro navegador ou dispositivo.</p>
+    {library.status === 'ready' ? <p>Leve suas músicas, favoritos e progresso para outro navegador ou dispositivo.</p>
+      : <p id="backup-storage-state" role="alert">{library.error}</p>}
     <div className="backup-controls">
-      <button onClick={downloadBackup}>Exportar backup</button>
+      {library.status === 'ready' && <button onClick={downloadBackup}>Exportar backup</button>}
       <label className="file-action">Escolher backup
-        <input ref={fileInput} aria-label="Arquivo de backup" type="file" accept=".json,application/json" disabled={reading} onChange={event => {
+        <input ref={fileInput} aria-label="Arquivo de backup" aria-describedby={library.error ? 'backup-storage-state' : undefined}
+          type="file" accept=".json,application/json" disabled={library.status === 'unavailable'} onChange={event => {
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = '';
           if (file) void readBackup(file);
+          else clearSelection();
         }} />
       </label>
     </div>
-    {reading && <p role="status">Lendo o arquivo…</p>}
-    {pending && <div className="backup-review">
-      <h3 ref={reviewHeading} tabIndex={-1}>Revise o backup</h3>
-      <p id="backup-summary">Músicas no arquivo: <strong>{pending.backup.songs.length}</strong>. Músicas na biblioteca atual: <strong>{songs.length}</strong>. Registros de atividade no arquivo: <strong>{pending.backup.events.length}</strong>.</p>
-      <p id="backup-merge">A mesclagem adiciona <strong>{pending.merge.added}</strong> e mantém <strong>{pending.merge.songs.length}</strong> no total. Para faixas em comum, reúne grupos e playlists e preserva a prática mais recente e o domínio mais avançado.</p>
-      {pending.merge.conflicts.length > 0 && <div className="backup-conflicts">
+    {reading && <div className="controls backup-reading">
+      <p role="status">Lendo o arquivo…</p>
+      <button onClick={cancelBackup}>Cancelar leitura</button>
+    </div>}
+    {pending && <div className="backup-review" key={pending.request}>
+      <h3 ref={reviewHeading} tabIndex={-1} aria-describedby="backup-file-name">Revise o backup</h3>
+      <p id="backup-file-name">Arquivo escolhido <strong>{pending.filename}</strong></p>
+      <p id="backup-summary">Músicas no arquivo: <strong>{pending.backup.songs.length}</strong>. Registros de atividade no arquivo: <strong>{pending.backup.events.length}</strong>.
+        {pending.merge && <> Músicas na biblioteca atual: <strong>{pending.reviewed.songs.length}</strong>.</>}
+      </p>
+      {pending.merge && <p id="backup-merge">A mesclagem adiciona <strong>{pending.merge.added}</strong> e mantém <strong>{pending.merge.songs.length}</strong> no total. Para faixas em comum, reúne grupos e playlists e preserva a prática mais recente e o domínio mais avançado.</p>}
+      {pending.merge && pending.merge.conflicts.length > 0 && <div className="backup-conflicts">
         <h4>Escolha qual cifra favorita manter</h4>
         {pending.merge.conflicts.map(conflict => <label key={conflict.id}>
           <strong>{conflict.title} · {conflict.artist}</strong>
@@ -111,15 +167,26 @@ export default function BackupPanel({songs, events, onRestore}: Props) {
         </label>)}
       </div>}
       <div className="controls">
-        <button className="primary" aria-describedby="backup-summary backup-merge" disabled={pending.merge.conflicts.some(conflict => !favorites[conflict.id])} onClick={() => applyBackup('merge')}>Mesclar backup</button>
-        <button onClick={() => {setPending(undefined); setFavorites({}); fileInput.current?.focus();}}>Cancelar</button>
+        {pending.merge && <button className="primary" aria-describedby="backup-file-name backup-summary backup-merge"
+          disabled={pending.merge.conflicts.some(conflict => !favorites[conflict.id])} onClick={() => applyBackup('merge')}>Mesclar backup</button>}
+        <button onClick={cancelBackup}>Cancelar</button>
       </div>
       <details className="disclosure backup-replace">
-        <summary>Substituir em vez de mesclar</summary>
-        <p id="backup-replace">O backup substituirá o repertório e os {events.length} registros de atividade deste aparelho. Exporte uma cópia antes de confirmar.</p>
-        <div className="controls"><button aria-describedby="backup-summary backup-replace" onClick={() => applyBackup('replace')}>Substituir repertório</button></div>
+        <summary>{pending.merge ? 'Substituir em vez de mesclar' : 'Confirmar recuperação por substituição'}</summary>
+        <p id="backup-replace">{pending.merge
+          ? `O backup substituirá o repertório e os ${pending.reviewed.events.length} registros de atividade deste aparelho. Exporte uma cópia antes de confirmar.`
+          : 'A biblioteca atual está corrompida. O JamHub guardará e conferirá uma cópia dos dados originais neste navegador antes de substituir o repertório pelo arquivo escolhido.'}</p>
+        <div className="controls"><button aria-describedby="backup-file-name backup-summary backup-replace" onClick={() => applyBackup('replace')}>
+          {pending.merge ? 'Substituir repertório' : 'Preservar original e restaurar'}
+        </button></div>
       </details>
     </div>}
+    {copies.length > 0 && <details className="disclosure backup-replace backup-copies">
+      <summary>Cópias dos dados originais</summary>
+      <p>Guarde o arquivo para recuperar o conteúdo original, disponível no campo <code>dadosOriginais</code>.</p>
+      <div className="controls">{copies.map((id, index) =>
+        <button key={id} onClick={() => downloadRecoveryCopy(id)}>Baixar cópia {index + 1}</button>)}</div>
+    </details>}
     {feedback && <p className={'form-feedback' + (feedback.error ? ' error' : '')} role={feedback.error ? 'alert' : 'status'}>{feedback.text}</p>}
   </section>;
 }
