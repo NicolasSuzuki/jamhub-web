@@ -15,7 +15,8 @@ const title = '#selected-track-title';
 const opener = '.mobile-track-open';
 const play = '#play-now';
 const onlySaved = '.library-filters input[type="checkbox"]';
-const favoriteDetails = '.track-extras:has(.favorite-form)';
+const favoriteDetails = '.track-extras:has(> .favorite-form)';
+const trackDetails = '.track-tools > details:has(.groups)';
 
 test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_000}, async t => {
   const {origin, profile, command, evaluate, chooseFile, setValue, click, text, focusIs, errors} = await startChromePreview(t);
@@ -28,6 +29,7 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
     assert.equal(errorText, undefined);
     await until(() => evaluate(url => location.href === url && Boolean(window.destinations && document.querySelector('#play-now')), url),
       'A tela inicial deveria carregar');
+    await evaluate(() => document.fonts.ready.then(() => true));
   }
   async function filter(value) {
     await setValue('#repertoire-filter', value);
@@ -59,6 +61,14 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
   const overflow = () => evaluate(() => document.documentElement.scrollWidth > innerWidth ||
     Boolean(document.querySelector('dialog[open]')?.scrollWidth > innerWidth));
   const mainLinks = `${dialog} .chart-actions[aria-label="Cifras"]`;
+  const finishOpeningFavorite = async () => {
+    await click(`${trackDetails} > summary`);
+    await click(`${favoriteDetails} > summary`);
+  };
+  const chartTaskOrder = () => evaluate(() => {
+    const sections = [...document.querySelectorAll('.selected > :is(.chart-actions, .chart-alternatives, .performance-actions, .track-tools)')];
+    return sections.map(section => section.classList.contains('chart-actions') ? 'cifras' : section.className);
+  });
 
   await command('Page.addScriptToEvaluateOnNewDocument', {source: `
     const locationUrl = new URL(location.href);
@@ -78,9 +88,17 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
     await t.test(`${width} px · favorita, catálogo, busca e teclado`, async () => {
       await load(width, true);
       await filter(favorite.title);
+      const rowFavorite = '.is-home .track-row > .track-favorite';
+      assert.equal(await text(rowFavorite), 'Cifra ↗');
+      await touch(rowFavorite);
+      assert.deepEqual(await destinations(), [favoriteUrl]);
+      assert.equal(await text(opener), undefined);
+      await touch('.is-home .track-row > .track');
+      assert.equal(await evaluate(() => document.querySelector('.is-home .track-row > button').getAttribute('aria-pressed')), 'true');
       await touch(play);
       assert.equal(await open(), false);
-      assert.match(await text(opener), /Ver ficha/);
+      assert.equal(await evaluate(() => Boolean(document.querySelector('.mobile-track-open .track-open-chevron'))), true);
+      assert.equal(await text('.mobile-track-open .track-open-label'), undefined);
       if (width === 320) {
         const layout = await evaluate(() => {
           const name = document.querySelector('.mobile-track-open .track-text strong');
@@ -93,7 +111,7 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
       assert.equal(await evaluate(() => document.querySelector('.mobile-track-open').getAttribute('aria-label')),
         `Ver ficha de ${favorite.title} — ${favorite.artist}`);
       await touch('.mobile-track-favorite');
-      assert.deepEqual(await destinations(), [favoriteUrl]);
+      assert.deepEqual(await destinations(), [favoriteUrl, favoriteUrl]);
       await touch(opener);
       assert.equal(await focusIs(title), true);
       assert.equal(await text(`${mainLinks} > :first-child`), 'Minha cifra ↗');
@@ -107,6 +125,7 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
       assert.equal(await focusIs(title), true);
       assert.equal(await text(title), catalog.title);
       assert.match(await text(`${mainLinks} > :first-child`), /Abrir cifra.*Cifra Club/s);
+      assert.deepEqual(await chartTaskOrder(), ['cifras', 'chart-alternatives', 'performance-actions', 'track-tools']);
       await touch(`${mainLinks} > :first-child`);
       assert.equal((await destinations()).at(-1), 'https://www.cifraclub.com.br/bring-me-the-horizon/doomed/');
       await touch('.chart-alternatives summary');
@@ -134,6 +153,11 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
       assert.equal(google.searchParams.get('q'), `site:ultimate-guitar.com ${search.title} ${search.artist}`);
       await press('Escape', 27);
       await until(() => focusIs(opener), 'Foco voltou à barra após a busca');
+      assert.equal(await evaluate(() => {
+        const heading = document.querySelector('.is-home .track-row .track-text strong');
+        const lineHeight = parseFloat(getComputedStyle(heading).lineHeight);
+        return Math.round(heading.clientHeight / lineHeight) === 2 && heading.clientWidth === heading.scrollWidth;
+      }), true, 'O título longo na linha cabe no espaço de duas linhas');
       assert.equal(await focusVisible(), true);
       assert.equal(await overflow(), false);
       await evaluate(selector => document.querySelector(selector).focus(), play);
@@ -193,6 +217,45 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
     }
   });
 
+  await t.test('o novo cartão usa a faixa real e abre o editor de favorita', async () => {
+    await load(320, true);
+    await filter(favorite.title);
+    await touch(play);
+    assert.equal(await text('#home-suggestion-title'), favorite.title);
+    assert.equal(await href('.home-suggestion-primary'), favoriteUrl);
+    await touch('.home-suggestion-next');
+    assert.match(await text('.home-suggestion [role="status"]'), /única faixa elegível/);
+    await touch('.home-suggestion-favorite');
+    await until(() => focusIs('#favorite-url'), 'O editor de favorita recebe foco');
+    assert.equal(await open(), true);
+    assert.equal(await text(`${trackDetails} > summary`), 'Detalhes da faixa');
+    assert.equal(await evaluate(selector => document.querySelector(selector).open, trackDetails), true);
+    assert.equal(await text('.track-details-playlists'), 'Playlists · Teste');
+    assert.equal(await evaluate(selector => Boolean(document.querySelector(`${selector} :is(.groups, select, [aria-label="Ouvir música"])`)), trackDetails), true);
+    await click('.performance-actions button:first-child');
+    assert.equal(await text('.track-dialog .practice-date'), undefined);
+    await press('Escape', 27);
+    assert.equal(await text('#home-recent-title'), 'Continue praticando');
+    assert.equal(await text('.home-recent .track-text strong'), favorite.title);
+    assert.equal(await text('.home-recent .home-track-practice'), 'Tocada hoje');
+    assert.equal(await text('.home-repertoire-heading'), undefined);
+    assert.equal(await overflow(), false);
+
+    await load(1360, false);
+    await filter(catalog.title);
+    await click(play);
+    assert.equal(await text('#home-suggestion-title'), catalog.title);
+    assert.deepEqual(await chartTaskOrder(), ['cifras', 'chart-alternatives', 'performance-actions', 'track-tools']);
+    assert.equal(await evaluate(() => Boolean(document.querySelector('.is-home .track-row :is(.tag, .track-playlists, .home-track-play)'))), false);
+    await click('.home-track-dock .performance-actions button:first-child');
+    assert.match(await text('.home-track-dock .performance-actions button:first-child'), /Tocada hoje/);
+    assert.equal(await text('.home-track-dock .performance-actions button:nth-child(2)'), undefined);
+    assert.equal(await evaluate(() => Boolean(document.querySelector('.home-track-dock .practice-date'))), false);
+    assert.match(await href('.home-suggestion-primary'), /^https:\/\/www\.cifraclub\.com\.br\//);
+    assert.equal(await evaluate(() => getComputedStyle(document.querySelector('.home-actions')).gridTemplateColumns.split(' ').length), 4);
+    assert.equal(await overflow(), false);
+  });
+
   await t.test('nova favorita recusa raízes, preserva os dados e dá espaço a um título longo', async () => {
     const roots = ['https://www.cifraclub.com.br/', 'https://tabs.ultimate-guitar.com/?q=faixa#letra'];
     const save = async url => {
@@ -202,7 +265,7 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
     await load(320, true);
     await filter(search.title);
     await touch(play);
-    await click(`${favoriteDetails} summary`);
+    await finishOpeningFavorite();
     for (const root of roots) {
       await save(root);
       assert.equal(await text('#favorite-feedback[role="alert"]'), 'Cole o link da página da música.');
@@ -217,7 +280,7 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
     assert.match(await text('.filter-count'), /^0 de 3 músicas/);
     await click(onlySaved);
     await touch(play);
-    await click(`${favoriteDetails} summary`);
+    await finishOpeningFavorite();
 
     const validPaths = [favoriteUrl, 'https://tabs.ultimate-guitar.com/tab/artista/faixa-chords-123'];
     for (const url of validPaths) {
@@ -246,8 +309,15 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
     assert.equal(await overflow(), false);
     await touch('.mobile-track-favorite');
     assert.deepEqual(await destinations(), [validPaths[1]]);
+    await command('Emulation.setDeviceMetricsOverride', {width: 390, height: 760, deviceScaleFactor: 1, mobile: true});
+    assert.equal(await evaluate(() => {
+      const name = document.querySelector('.mobile-track-open .track-text strong');
+      return innerWidth === 390 && name.clientHeight <= 2 * parseFloat(getComputedStyle(name).lineHeight) + 1 &&
+        name.clientWidth === name.scrollWidth;
+    }), true);
+    assert.equal(await overflow(), false);
     await touch(opener);
-    await click(`${favoriteDetails} summary`);
+    await finishOpeningFavorite();
     await click('.favorite-form button[type="button"]');
     assert.equal(await text('#favorite-feedback[role="status"]'), 'Cifra favorita removida.');
     assert.equal(await href(`${mainLinks} .saved-chart`), undefined);
@@ -275,6 +345,7 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
     await click('.track-row .track');
     assert.equal(await href('.selected .saved-chart'), legacy.favoriteUrl);
     assert.equal(await text('.selected-meta .tag'), legacy.status);
+    assert.equal(await text('.track-row .track-playlists'), 'Teste');
   });
 
   await t.test('Revisar orienta classificar ou ajustar filtros conforme o repertório', async () => {
@@ -284,7 +355,7 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
     assert.match(await text('.message'), /Use Tocar agora ou altere o domínio de uma faixa/);
 
     await click(play);
-    await click('.track-extras:has(.groups) summary');
+    await click(`${trackDetails} > summary`);
     await setValue('.track-extras:has(.groups) select', 'Aprendendo');
     await filter(favorite.title);
     await click('.home-action-review');
@@ -294,11 +365,11 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
     await click('.home-action-review');
     assert.equal(await text(title), catalog.title);
     assert.equal(await text('.message'), undefined);
-    await click('.performance-actions button:last-child');
-    assert.match(await text('.selected [role="status"]'), /única faixa elegível/);
+    await click('.home-suggestion-next');
+    assert.match(await text('.home-suggestion [role="status"]'), /única faixa elegível/);
     await filter(favorite.title);
-    await click('.performance-actions button:last-child');
-    assert.match(await text('.selected [role="status"]'), /Ajuste os filtros ou classifique seu repertório/);
+    await click('.home-suggestion-next');
+    assert.match(await text('.home-suggestion [role="status"]'), /Ajuste os filtros ou classifique seu repertório/);
   });
   assert.deepEqual(errors, []);
 });

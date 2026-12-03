@@ -10,6 +10,7 @@ JamHub é nome provisório. Projeto web responsivo, pessoal, PT-BR, orçamento R
 - Dados de playlists e progresso são locais. Não faça upload, telemetria ou commit de arquivos pessoais. Preserve progresso em reimportações. Mantenha compatibilidade com dados existentes ou faça migração testada.
 - UI acessível, mobile-first, sem copiar marca ou assets do Spotify. Estados vazios, erro e foco visível. Não confunda busca externa com busca integrada.
 - Siga o [Design System](docs/design-system.md) e as [diretrizes de interface](docs/ui-guidelines.md) em telas novas e mudanças pontuais. Consulte o [roadmap](docs/roadmap.md) antes de antecipar funcionalidades.
+- Use o [Figma oficial do JamHub](https://www.figma.com/design/jqTu9zeKz2t7lObo1eyLLi) como referência visual e o código existente como fonte das regras de negócio. Trabalhe uma sprint ou entrega visual por vez. Antes de concluí-la, compare com os nós da entrega, execute os testes e apresente capturas desktop e mobile.
 - Não crie repositório remoto, faça deploy ou commit/push sem solicitação.
 
 ## Fluxo de trabalho

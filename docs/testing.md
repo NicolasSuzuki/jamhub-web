@@ -239,7 +239,7 @@ Para repetir a suíte completa de navegador, defina `JAMHUB_CHROME` com o execut
 
 ```powershell
 npm run build
-node --experimental-strip-types --test tests/home-track.browser.mjs tests/library-data.browser.mjs
+node --experimental-strip-types --test tests/home-track.browser.mjs tests/library-data.browser.mjs tests/search-query.browser.mjs
 ```
 
 O Chrome de desktop recebe arquivos por automação. O bloqueio e a quota são simulados. Os atalhos de cifra têm os destinos interceptados para verificação de URL.
@@ -255,3 +255,13 @@ Repita os passos no Chrome Android e no PWA instalado com a mesma versão do app
 5. Faça três passagens independentes por **Tocar agora**, com uma faixa com favorita, uma sem favorita com catálogo e outra só com busca. Registre **toques e tempo até escolher** desde o Início carregado até identificar a faixa sugerida. Registre separadamente **toques e tempo até uma cifra utilizável** a partir da faixa escolhida, incluindo a escolha de resultado externo. Em cada passagem, anote fonte, abertura efetiva e retorno ao JamHub. Confirme se **Minha cifra** abriu em um toque após a seleção. Se a cifra estiver inacessível nessa tentativa, registre o motivo observado e a passagem sem tempo de conclusão.
 
 O aceite presencial, a abertura ao vivo das fontes, os seletores nativos no Android, o TalkBack e as duas medições seguem pendentes.
+
+## Linha, painel e barra do Início
+
+A prévia foi comparada com o [Início desktop](https://www.figma.com/design/jqTu9zeKz2t7lObo1eyLLi?node-id=1-680), o [Design System](https://www.figma.com/design/jqTu9zeKz2t7lObo1eyLLi?node-id=1-864) e, para os atalhos, o [nó Cifras](https://www.figma.com/design/jqTu9zeKz2t7lObo1eyLLi?node-id=1-306). Em desktop, foram conferidos os quatro modos, a miniatura da linha, a hierarquia e os ícones do painel. As ações seguem as decisões do PO e os dados reais da faixa. O link **Cifra ↗** aparece só com favorita, as fontes distinguem link de catálogo de busca no Google, e o painel inclui **Buscar outras versões** e **Detalhes da faixa**. O conector atingiu o limite do plano na leitura do [Início mobile](https://www.figma.com/design/jqTu9zeKz2t7lObo1eyLLi?node-id=1-65). A comparação móvel usou as diretrizes do projeto e a captura anterior da implementação.
+
+No Chrome emulado a 320 e 390 px, o teste verificou título longo em duas linhas na lista e na barra, alvos principais de 44 × 44 px, ausência de rolagem horizontal, abertura direta da favorita, busca preenchida, Escape e retorno do foco. O título completo fica disponível na ficha. Também foram conferidos **Continue praticando**, **Sugerir outra**, o Modo roda, a recuperação de backups e a reimportação de CSV.
+
+## Buscar cifra a partir de uma consulta sem resultados
+
+No Chrome, **Buscar cifra de outra música** abriu o formulário com foco em **Música**, reaproveitou o termo pesquisado e manteve o filtro de Buscar. Um filtro de domínio sem texto deixou os campos vazios. Uma nova consulta atualizou o preenchimento automático, e a edição manual protegeu o rascunho nos acionamentos seguintes. As URLs das duas fontes foram interceptadas para conferir os termos escolhidos de música e artista.

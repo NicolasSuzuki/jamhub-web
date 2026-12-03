@@ -1,24 +1,28 @@
 # Diretrizes de interface
 
-O JamHub usa tema escuro, listas de música compactas e hierarquia orientada a tocar. O verde destaca a ação principal. Configurações, importação e backup ficam acessíveis fora da navegação principal. Mantenha a barra inferior dentro da área segura no celular e a sidebar no desktop. Histórico e uma entrada dedicada ao Modo roda podem entrar na navegação quando seus destinos estiverem prontos.
+O [Figma oficial do JamHub](https://www.figma.com/design/jqTu9zeKz2t7lObo1eyLLi) define a identidade visual. O JamHub usa tema escuro, listas compactas e hierarquia orientada a tocar. Mantenha a barra inferior dentro da área segura no celular e a navegação lateral no desktop. Use as regras do aplicativo para decidir quais ações, estados e dados aparecem.
 
-## Início · referência futura
+## Referências por entrega
 
-```text
-JamHub                               Configurações
-O que vamos tocar hoje?
-[ Tocar agora ] [ Descobrir ]
-[ Revisar     ] [ Modo roda ]
+| Entrega | Referência |
+|---|---|
+| Início e fundamentos | [Início mobile](https://www.figma.com/design/jqTu9zeKz2t7lObo1eyLLi?node-id=1-65), [Início desktop](https://www.figma.com/design/jqTu9zeKz2t7lObo1eyLLi?node-id=1-680) e [Design System](https://www.figma.com/design/jqTu9zeKz2t7lObo1eyLLi?node-id=1-864) |
+| Sprint 5 · Importação Spotify | [Importação Spotify](https://www.figma.com/design/jqTu9zeKz2t7lObo1eyLLi?node-id=1-202) |
+| Sprint 6 · Descoberta de cifras | [Cifras](https://www.figma.com/design/jqTu9zeKz2t7lObo1eyLLi?node-id=1-306) |
+| Sprint 7 · Prática | [Histórico](https://www.figma.com/design/jqTu9zeKz2t7lObo1eyLLi?node-id=1-405) |
+| Sprint 8 · Descoberta musical | [Descobrir](https://www.figma.com/design/jqTu9zeKz2t7lObo1eyLLi?node-id=1-555) |
 
-Sua próxima música
-Título da faixa · Artista
-[ Abrir cifra ] [ Sugerir outra ] [ Salvar ]
+## Início
 
-Porque você gosta de…
-Continue praticando
-```
+O mobile usa a marca no cabeçalho, quatro atalhos em duas colunas e navegação inferior com rótulos. O desktop apresenta os atalhos em uma fileira quando há espaço e mostra a faixa selecionada no painel lateral. Em larguras intermediárias, a ficha é recolhível no conteúdo.
 
-Use os fundos de categoria do [Design System](design-system.md) com ícone e título. Uma descrição curta cabe quando ajuda a distinguir ações. Use a seção contextual de descoberta quando a fonte estiver disponível. Mostre dificuldade, afinação ou gênero somente com dados confiáveis. Salvar deve indicar o que será salvo quando houver ambiguidade. No Modo roda, mantenha cifra, avanço e prática acima dos detalhes de edição.
+**Sua próxima música** aparece após uma sugestão do repertório e oferece a favorita, a cifra de catálogo ou a ficha com as buscas externas. **Outra** usa a mesma rodada de sugestões. O coração abre o editor de cifra favorita. **Continue praticando** aparece quando há faixas já praticadas entre os resultados. Os atalhos para grupo e importação no desktop acionam filtros e ações existentes.
+
+O atalho **Descobrir** usa as músicas do repertório que ainda podem ser aprendidas. A seção **Porque você gosta de…** depende da entrega da Sprint 8. O ícone de configurações e os dados ilustrativos do Figma ficam fora desta entrega. No Modo roda, mantenha cifra, avanço e prática acima dos detalhes de edição.
+
+- A linha seleciona a faixa e mostra miniatura, título e artista. Em **Continue praticando**, **Tocada hoje** aparece quando há registro do dia. **Cifra ↗** é um link separado quando existe uma favorita.
+- Em **Sua música**, priorize **Minha cifra** ou um link de catálogo disponível. Mostre as outras fontes e **Buscar outras versões** antes da prática. Agrupe edição da favorita, domínio, grupos, playlists e links para ouvir em **Detalhes da faixa**.
+- No celular, título, artista e seta abrem a ficha quando há favorita. **Minha cifra ↗** leva ao link salvo. Sem favorita, a barra diz **Ver cifras** e **Tocar agora** abre a ficha automaticamente. **Sugerir outra** fica na ficha móvel aberta a partir de uma recomendação.
 
 ## Importação · piloto Spotify
 

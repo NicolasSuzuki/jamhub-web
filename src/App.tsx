@@ -10,17 +10,30 @@ import type {SpotifyLibrarySession} from './spotify';
 import {chartSearchDemo} from './chart-candidates';
 import demoBackup from '../examples/repertoire-default.json?raw';
 import {parseBackup, removableDemoSongs} from './backup';
+import brandIcon from './assets/ui/brand.svg';
+import compassIcon from './assets/ui/compass.svg';
+import dockIcon from './assets/ui/dock.svg';
+import externalIcon from './assets/ui/external.svg';
+import favoriteIcon from './assets/ui/favorite.svg';
+import reviewIcon from './assets/ui/review.svg';
+import rodaIcon from './assets/ui/roda.svg';
+import shuffleIcon from './assets/ui/shuffle.svg';
+import cifraIcon from './assets/ui/source-cifra.svg';
+import ultimateIcon from './assets/ui/source-ultimate.svg';
+import suggestionIcon from './assets/ui/suggestion.svg';
+import trackIcon from './assets/ui/track.svg';
 
 const labels = {cifra: 'Cifra Club', ultimate: 'Ultimate Guitar', youtube: 'YouTube', spotify: 'Spotify'};
 const chartProviders = ['cifra', 'ultimate'] as const;
 const listeningProviders = ['youtube', 'spotify'] as const;
 const navigation = [
-  {key: 'home', label: 'Início', path: 'M3 10.5 12 3l9 7.5M5 9v11h5v-6h4v6h5V9'},
-  {key: 'search', label: 'Buscar', path: 'M15.6 15.6 21 21M17.5 10.5a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z'},
-  {key: 'library', label: 'Biblioteca', path: 'M4 4h4v16H4zM11 4h4v16h-4zM17.5 5l2.5-1 3 15-2.5 1z'},
-  {key: 'evolution', label: 'Sua evolução', path: 'M4 4v16h16M8 16l4-5 3 2 5-7'},
+  {key: 'home', label: 'Início'},
+  {key: 'search', label: 'Buscar'},
+  {key: 'library', label: 'Biblioteca'},
+  {key: 'evolution', label: 'Histórico'},
 ] as const;
 type Page = typeof navigation[number]['key'];
+type SuggestionNotice = {text: string; origin: 'track' | 'card'; scope: string};
 
 function songCount(count: number) {
   return `${count} ${count === 1 ? 'música' : 'músicas'}`;
@@ -54,9 +67,10 @@ export default function App({showImport = false, initialLibrary = false, initial
   const [spotifyQuery, setSpotifyQuery] = useState('');
   const [selected, setSelected] = useState<string>();
   const [suggestionMode, setSuggestionMode] = useState<SuggestionMode>();
-  const [suggestionNotice, setSuggestionNotice] = useState('');
+  const [suggestionNotice, setSuggestionNotice] = useState<SuggestionNotice>();
   const [selectionRequest, setSelectionRequest] = useState<{openMobileTrack: boolean}>();
   const [title, setTitle] = useState('');
+  const titleEdited = useRef(false);
   const [artist, setArtist] = useState('');
   const [url, setUrl] = useState('');
   const [favoriteFeedback, setFavoriteFeedback] = useState('');
@@ -77,6 +91,8 @@ export default function App({showImport = false, initialLibrary = false, initial
   const trackDialog = useRef<HTMLDialogElement>(null);
   const mobileTrackButton = useRef<HTMLButtonElement>(null);
   const desktopTrackSummary = useRef<HTMLElement>(null);
+  const favoriteDetails = useRef<HTMLDetailsElement>(null);
+  const homeTrackDetails = useRef<HTMLDetailsElement>(null);
   const [mobile, setMobile] = useState(() => matchMedia('(max-width: 700px)').matches);
   const [compactDesktop, setCompactDesktop] = useState(() => matchMedia('(min-width: 701px) and (max-width: 1079px)').matches);
   const [dockOpen, setDockOpen] = useState(() => matchMedia('(min-width: 1080px)').matches);
@@ -87,8 +103,8 @@ export default function App({showImport = false, initialLibrary = false, initial
   const {query, group, status, playlist: playlistFilter, onlySavedCharts} = filters;
   const visible = filterSongs(songs, filters);
   const lastPractice = active?.lastPlayed ? Date.parse(active.lastPlayed) : NaN;
-  const playedToday = Boolean(active && events.some(event =>
-    event.kind === 'practice' && event.songId === active.id && event.localDate === today));
+  const practicedToday = new Set(events.flatMap(event => event.kind === 'practice' && event.localDate === today ? [event.songId] : []));
+  const playedToday = Boolean(active && practicedToday.has(active.id));
   const advancedFilterCount = Number(Boolean(playlistFilter)) + Number(group !== 'Todos')
     + Number(status !== 'Todos') + Number(onlySavedCharts);
   const hasFilters = Boolean(query.trim() || advancedFilterCount);
@@ -99,7 +115,6 @@ export default function App({showImport = false, initialLibrary = false, initial
   const demoRemovals = tab === 'library' && !currentSession ? removableDemoSongs(songs, demoSongs) : undefined;
   if (demoRemovals?.size) for (const event of events) demoRemovals.delete(event.songId);
   const hasHomeTrack = tab === 'home' && Boolean(active);
-  const mobileTrackLabel = active?.favoriteUrl ? 'Ver ficha' : 'Ver cifras';
 
   useEffect(() => {
     const refresh = () => setToday(localDay(new Date()));
@@ -149,11 +164,24 @@ export default function App({showImport = false, initialLibrary = false, initial
   }, [focusTarget]);
 
   function navigate(page: Page, target = 'page-title') {
-    if (target === 'playlist-import') setImportOpen(true);
+    if (target === 'playlist-import') {
+      setShowSpotify(false);
+      setImportOpen(true);
+    }
     if (target === 'repertoire-backup' || (page === 'library' && !libraryReady)) setDataToolsOpen(true);
     if (target === 'manual-track-title') setAddTrackOpen(true);
     setTab(page);
     setFocusTarget(target);
+  }
+
+  function openChartSearchFromResults() {
+    const term = query.trim();
+    if (term && !titleEdited.current) {
+      setTitle(term);
+      setAddError('');
+    }
+    setSelected(undefined);
+    navigate('search', 'manual-track-title');
   }
 
   function showSavedLibrary(saved: Library) {
@@ -193,18 +221,28 @@ export default function App({showImport = false, initialLibrary = false, initial
     selectedHeading.current?.focus({preventScroll: true});
   }
 
-  function choose(song: Song, {keepRoda = false, openMobileTrack = false} = {}) {
+  function openSuggestedTrack(editFavorite = false) {
+    if (mobile) showTrackDialog();
+    else setDockOpen(true);
+    if (editFavorite) {
+      if (homeTrackDetails.current) homeTrackDetails.current.open = true;
+      if (favoriteDetails.current) favoriteDetails.current.open = true;
+    }
+    setFocusTarget(editFavorite ? 'favorite-url' : 'selected-track-title');
+  }
+
+  function choose(song: Song, {keepRoda = false, openMobileTrack = false, focusTrack = true} = {}) {
     if (!keepRoda) setRoda(undefined);
     setRodaNotice('');
     setSuggestionMode(undefined);
-    setSuggestionNotice('');
+    setSuggestionNotice(undefined);
     setSelected(song.id);
     setUrl(song.favoriteUrl ?? '');
     setFavoriteFeedback('');
     setFavoriteError(false);
     setTrackWriteError('');
     setAddError('');
-    setSelectionRequest({openMobileTrack});
+    if (focusTrack) setSelectionRequest({openMobileTrack});
   }
 
   function update(patch: Partial<Song>, event?: PracticeEvent) {
@@ -291,23 +329,24 @@ export default function App({showImport = false, initialLibrary = false, initial
     }
   }
 
-  function recommend(mode: SuggestionMode, from: 'home' | 'play-now' | 'track' = 'home') {
+  function recommend(mode: SuggestionMode, from: 'home' | 'play-now' | 'track' | 'card' = 'home') {
     const scope = JSON.stringify(filters);
     const previous = suggestionRounds.current.get(mode);
     const shown = previous?.scope === scope ? previous.shown : new Set<string>();
     suggestionRounds.current.set(mode, {scope, shown});
     const song = suggest(visible, group, mode, selected, undefined, shown);
-    if (from === 'track' && song?.id === selected) {
-      setSuggestionNotice('Esta é a única faixa elegível. Ajuste os filtros para ver outras opções.');
+    const fromSuggestion = from === 'track' || from === 'card';
+    if (fromSuggestion && song?.id === selected) {
+      setSuggestionNotice({origin: from, scope, text: 'Esta é a única faixa elegível. Ajuste os filtros para ver outras opções.'});
       return;
     }
     if (song) {
       if (shown.has(song.id)) shown.clear();
       shown.add(song.id);
-      choose(song, {openMobileTrack: from === 'play-now' && mobile && !song.favoriteUrl});
+      choose(song, {openMobileTrack: from === 'play-now' && mobile && !song.favoriteUrl, focusTrack: from !== 'card'});
       setSuggestionMode(mode);
       setMessage('');
-    } else if (mode === 'review' && from !== 'track') {
+    } else if (mode === 'review' && !fromSuggestion) {
       setMessage(songs.some(isReviewEligible)
         ? 'Nenhuma faixa em Aprendendo ou Dominada nos filtros atuais. Ajuste os filtros para revisar.'
         : 'Seu repertório ainda não tem faixas em Aprendendo ou Dominada. Use Tocar agora ou altere o domínio de uma faixa.');
@@ -315,16 +354,16 @@ export default function App({showImport = false, initialLibrary = false, initial
       const target = group === 'Todos' ? 'nos filtros atuais' : `no grupo ${group} com os filtros atuais`;
       const eligible = mode === 'review' ? ' em Aprendendo ou Dominada' : mode === 'discover' ? ' para aprender' : '';
       const notice = `Nenhuma música${eligible} ${target}. Ajuste os filtros ou classifique seu repertório.`;
-      if (from === 'track') setSuggestionNotice(notice);
+      if (fromSuggestion) setSuggestionNotice({origin: from, scope, text: notice});
       else setMessage(notice);
     }
   }
 
   function startRoda() {
+    setTab('home');
     if (roda) {
       const song = songs.find(song => song.id === roda.ids[roda.index]);
       if (song) {
-        setTab('home');
         choose(song, {keepRoda: true});
         return;
       }
@@ -333,6 +372,7 @@ export default function App({showImport = false, initialLibrary = false, initial
     const first = candidates[0];
     if (!first) {
       setMessage('Nenhuma música disponível para a roda. Ajuste os filtros.');
+      if (tab !== 'home') setFocusTarget('page-title');
       return;
     }
     setRoda({ids: candidates.map(song => song.id), index: 0, label: homeFilters.group === 'Todos' ? 'Repertório' : homeFilters.group});
@@ -373,6 +413,7 @@ export default function App({showImport = false, initialLibrary = false, initial
       choose(saved, {keepRoda: true});
       setMessage('Música disponível na biblioteca.');
       setTitle('');
+      titleEdited.current = false;
       setArtist('');
       setAddTrackOpen(false);
     }
@@ -431,7 +472,7 @@ export default function App({showImport = false, initialLibrary = false, initial
     }
     setSelected(undefined);
     setSuggestionMode(undefined);
-    setSuggestionNotice('');
+    setSuggestionNotice(undefined);
     setUrl('');
     setFavoriteFeedback('');
     setFavoriteError(false);
@@ -445,25 +486,61 @@ export default function App({showImport = false, initialLibrary = false, initial
 
   const sources = sourceLinks(active?.title ?? title, active?.artist ?? artist);
   const externalSearches = links(active?.title ?? title, active?.artist ?? artist);
+  const currentRoda = roda && roda.ids[roda.index] === active?.id ? roda : undefined;
+  const fromPlayNow = hasHomeTrack && suggestionMode === 'any';
+  const canSuggestAnother = hasHomeTrack && suggestionMode !== undefined && !currentRoda &&
+    (!fromPlayNow || visible.some(song => song.id === active?.id));
+  const currentSuggestionNotice = suggestionNotice?.scope === JSON.stringify(filters) ? suggestionNotice : undefined;
+  const catalogProvider = chartProviders.find(key => sources[key].direct);
+  const catalogChart = catalogProvider ? sources[catalogProvider].href : undefined;
+  const suggestedChart = active?.favoriteUrl ?? catalogChart;
+  const cardChart = fromPlayNow && mobile ? undefined : suggestedChart;
+  const chartOnDesktopCard = fromPlayNow && !mobile && canSuggestAnother ? cardChart : undefined;
+  const mobileCatalog = fromPlayNow && !active?.favoriteUrl && catalogChart ? catalogProvider : undefined;
+  const mobileQuickChart = active?.favoriteUrl ?? (mobileCatalog && catalogChart);
+  const mobileTrackLabel = mobileQuickChart ? 'Ver ficha' : 'Ver cifras';
+  const highlightSearch = fromPlayNow && !suggestedChart;
   const alternateChartProviders = chartProviders.filter(key => sources[key].direct && sources[key].href !== active?.favoriteUrl);
-  function chartLink(key: typeof chartProviders[number], href: string, direct: boolean) {
-    return <a className="provider-chart" key={key} href={href} target="_blank" rel="noopener noreferrer">
+  function chartLink(key: typeof chartProviders[number], href: string, direct: boolean, primary = false) {
+    return <a className={primary ? 'provider-chart home-chart-primary' : 'provider-chart'} key={key} href={href} target="_blank" rel="noopener noreferrer">
+      {tab === 'home' && !mobile && <span className="dock-source-art"><img src={key === 'cifra' ? cifraIcon : ultimateIcon} alt="" /></span>}
       <strong>{direct ? 'Abrir cifra' : 'Buscar no Google'} <span aria-hidden="true">↗</span></strong>
       <span>{labels[key]}</span>
+      {tab === 'home' && !mobile && <img className="dock-source-external" src={externalIcon} alt="" />}
     </a>;
   }
-  const chartButtons = chartProviders.map(key => {
+  const featuredProvider = hasHomeTrack && !active?.favoriteUrl ? catalogProvider : undefined;
+  const providerOrder = featuredProvider ? [featuredProvider, ...chartProviders.filter(key => key !== featuredProvider)] : chartProviders;
+  const chartButtons = providerOrder.map(key => {
     const repeatsFavorite = Boolean(active?.favoriteUrl && sources[key].href === active.favoriteUrl);
     const href = repeatsFavorite ? externalSearches[key] : sources[key].href;
-    return chartLink(key, href, sources[key].direct && !repeatsFavorite);
+    if (href === chartOnDesktopCard) return null;
+    return chartLink(key, href, sources[key].direct && !repeatsFavorite, key === featuredProvider);
   });
   const listeningButtons = listeningProviders.map(key =>
     <a key={key} href={sources[key].href} target="_blank" rel="noopener noreferrer">{labels[key]} ↗</a>);
 
-  const currentRoda = roda && roda.ids[roda.index] === active?.id ? roda : undefined;
   const spotifyAvailable = Boolean(import.meta.env.VITE_SPOTIFY_CLIENT_ID?.trim());
   const lastInRoda = currentRoda && currentRoda.index + 1 === currentRoda.ids.length;
-  const canSuggestAnother = tab === 'home' && suggestionMode !== undefined && !currentRoda;
+  const alternateCharts = active && alternateChartProviders.length > 0 && <details className="chart-alternatives" key={`chart-alternatives-${active.id}`}>
+    <summary>Buscar outras versões</summary>
+    <div className="sources chart-actions" role="group" aria-label="Buscar outras versões">
+      {alternateChartProviders.map(key => chartLink(key, externalSearches[key], false))}
+    </div>
+  </details>;
+  const favoriteEditor = active && <details className="disclosure track-extras" key={`favorite-${active.id}`} ref={favoriteDetails}>
+    <summary>{active.favoriteUrl ? 'Editar cifra favorita' : 'Salvar cifra favorita'}</summary>
+    <form className="favorite-form" onSubmit={e => {e.preventDefault(); saveFavorite();}}>
+      <label htmlFor="favorite-url">Link da cifra</label>
+      <input id="favorite-url" aria-invalid={favoriteError} aria-describedby={favoriteFeedback ? 'favorite-help favorite-feedback' : 'favorite-help'} inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="https://…" value={url} onChange={e => {setUrl(e.target.value); setFavoriteFeedback(''); setFavoriteError(false);}} />
+      <p id="favorite-help" className="muted">Use um link HTTPS do Cifra Club ou Ultimate Guitar.</p>
+      <div className="controls">
+        <button type="submit" disabled={!url.trim()}>Salvar link</button>
+        {active.favoriteUrl && <button type="button" onClick={() => saveFavorite('')}>Remover favorita</button>}
+      </div>
+      {favoriteFeedback && <p id="favorite-feedback" role={favoriteError ? 'alert' : 'status'} className={'form-feedback' + (favoriteError ? ' error' : '')}>{favoriteFeedback}</p>}
+    </form>
+  </details>;
   const trackPanel = active && <section className="panel selected" aria-labelledby="selected-track-title">
     {currentRoda ? <div className="roda-progress">
       <p role="status">
@@ -475,14 +552,15 @@ export default function App({showImport = false, initialLibrary = false, initial
     <div className="selected-meta">
       <h2 id="selected-track-title" ref={selectedHeading} tabIndex={-1}>{active.title}</h2>
       <p className="selected-artist">{active.artist}</p>
-      <span className="tag">{active.status}</span>
+      {!hasHomeTrack && <span className="tag">{active.status}</span>}
     </div>
-    <div className="sources chart-actions" role="group" aria-label="Cifras">
-      {active.favoriteUrl && <a className="saved-chart" href={active.favoriteUrl} target="_blank" rel="noopener noreferrer">Minha cifra <span aria-hidden="true">↗</span></a>}
+    <div className={`sources chart-actions${highlightSearch ? ' home-chart-search-options' : ''}`} role="group" aria-label={highlightSearch ? 'Fontes para buscar no Google' : 'Cifras'}>
+      {active.favoriteUrl && active.favoriteUrl !== chartOnDesktopCard && <a className="saved-chart" href={active.favoriteUrl} target="_blank" rel="noopener noreferrer">Minha cifra <span aria-hidden="true">↗</span></a>}
       {chartButtons}
     </div>
+    {hasHomeTrack && alternateCharts}
     <div className={currentRoda ? 'performance-actions in-roda' : 'performance-actions'}>
-      <button className={playedToday ? 'practice-done' : currentRoda ? undefined : 'primary'}
+      <button className={playedToday ? 'practice-done' : currentRoda || highlightSearch ? undefined : 'primary'}
         aria-disabled={playedToday || undefined}
         onClick={recordPractice}>
         {playedToday ? <>Tocada hoje <span aria-hidden="true">✓</span></> : 'Toquei hoje'}
@@ -490,37 +568,22 @@ export default function App({showImport = false, initialLibrary = false, initial
       {currentRoda && <button className="primary" onClick={advanceRoda}>
         {lastInRoda ? 'Concluir roda' : 'Próxima música'} {!lastInRoda && <span aria-hidden="true">→</span>}
       </button>}
-      {canSuggestAnother && <button onClick={() => recommend(suggestionMode, 'track')}>Sugerir outra</button>}
+      {mobile && canSuggestAnother && suggestionMode && <button onClick={() => recommend(suggestionMode, 'track')}>Sugerir outra</button>}
     </div>
     {trackWriteError && <p className="form-feedback error" role="alert">{trackWriteError}</p>}
-    {canSuggestAnother && suggestionNotice && <p className="form-feedback" role="status">{suggestionNotice}</p>}
-    <p className="muted practice-date" aria-live="polite">{playedToday ? 'Última prática: hoje' : Number.isFinite(lastPractice) ? `Última prática: ${practiceDate.format(lastPractice)}` : 'Nenhuma prática registrada.'}</p>
+    {mobile && canSuggestAnother && currentSuggestionNotice?.origin === 'track' && <p className="form-feedback" role="status">{currentSuggestionNotice.text}</p>}
+    {!(hasHomeTrack && playedToday) && <p className="muted practice-date" aria-live="polite">{playedToday ? 'Última prática: hoje' : Number.isFinite(lastPractice) ? `Última prática: ${practiceDate.format(lastPractice)}` : 'Nenhuma prática registrada.'}</p>}
     {rodaNotice && <p className="form-feedback" role="status">{rodaNotice}</p>}
-    {alternateChartProviders.length > 0 && <details className="chart-alternatives" key={`chart-alternatives-${active.id}`}>
-      <summary>Buscar outras versões</summary>
-      <div className="sources chart-actions" role="group" aria-label="Buscar outras versões">
-        {alternateChartProviders.map(key => chartLink(key, externalSearches[key], false))}
-      </div>
-    </details>}
+    {!hasHomeTrack && alternateCharts}
     {import.meta.env.DEV && import.meta.env.MODE === 'chart-pilot' && location.hostname === '127.0.0.1' && !currentRoda && chartSearchDemo.has(active.id) &&
       <ChartSearchPilot key={active.id} song={active} onSave={saveFavorite} />}
     {currentRoda && !lastInRoda && <button className="end-roda" onClick={() => finishRoda('Roda encerrada.')}>Encerrar roda</button>}
     <div className="track-tools">
-      <details className="disclosure track-extras" key={`favorite-${active.id}`}>
-        <summary>{active.favoriteUrl ? 'Editar cifra favorita' : 'Salvar cifra favorita'}</summary>
-        <form className="favorite-form" onSubmit={e => {e.preventDefault(); saveFavorite();}}>
-          <label htmlFor="favorite-url">Link da cifra</label>
-          <input id="favorite-url" aria-invalid={favoriteError} aria-describedby={favoriteFeedback ? 'favorite-help favorite-feedback' : 'favorite-help'} inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="https://…" value={url} onChange={e => {setUrl(e.target.value); setFavoriteFeedback(''); setFavoriteError(false);}} />
-          <p id="favorite-help" className="muted">Use um link HTTPS do Cifra Club ou Ultimate Guitar.</p>
-          <div className="controls">
-            <button type="submit" disabled={!url.trim()}>Salvar link</button>
-            {active.favoriteUrl && <button type="button" onClick={() => saveFavorite('')}>Remover favorita</button>}
-          </div>
-          {favoriteFeedback && <p id="favorite-feedback" role={favoriteError ? 'alert' : 'status'} className={'form-feedback' + (favoriteError ? ' error' : '')}>{favoriteFeedback}</p>}
-        </form>
-      </details>
-      <details className="disclosure track-extras" key={`details-${active.id}`}>
-        <summary>Domínio, grupos e links para ouvir</summary>
+      {!hasHomeTrack && favoriteEditor}
+      <details className="disclosure track-extras" key={`details-${active.id}`} ref={hasHomeTrack ? homeTrackDetails : undefined}>
+        <summary>{hasHomeTrack ? 'Detalhes da faixa' : 'Domínio, grupos e links para ouvir'}</summary>
+        {hasHomeTrack && favoriteEditor}
+        {hasHomeTrack && active.playlists.length > 0 && <p className="muted track-details-playlists">Playlists · {active.playlists.join(' · ')}</p>}
         <div className="controls">
           <label>Domínio <select value={active.status} onChange={e => changeStatus(e.target.value as Status)}>{STATUSES.map(s => <option key={s}>{s}</option>)}</select></label>
         </div>
@@ -530,56 +593,78 @@ export default function App({showImport = false, initialLibrary = false, initial
     </div>
   </section>;
 
-  const results = <section aria-label="Resultados do repertório">
+  const recent = tab === 'home' ? visible.flatMap(song => {
+    const time = Date.parse(song.lastPlayed ?? '');
+    return Number.isFinite(time) ? [{song, time}] : [];
+  })
+    .sort((a, b) => b.time - a.time).slice(0, 3).map(({song}) => song) : [];
+  const recentIds = new Set(recent.map(song => song.id));
+  const homeRepertoire = tab === 'home' ? visible.filter(song => !recentIds.has(song.id)).slice(0, homePreviewSize) : [];
+  const renderTracks = (tracks: Song[], showPractice = false) => <div className="tracks">{tracks.map(s => <Fragment key={s.id}>
+    <div className="track-row">
+      <button className={'track ' + (s.id === selected ? 'chosen' : '')} aria-expanded={tab !== 'home' ? s.id === selected : undefined}
+        aria-pressed={tab === 'home' ? s.id === selected : undefined} onClick={() => {
+          if (tab !== 'home' && s.id === selected) setSelected(undefined);
+          else choose(s, {keepRoda: tab !== 'home'});
+        }}>
+        <span className="art" aria-hidden="true">{tab === 'home' ? <img src={trackIcon} alt="" /> : '♫'}</span>
+        <span className="track-text">
+          <strong>{s.title}</strong>
+          <small>{s.artist}</small>
+          {showPractice && practicedToday.has(s.id) && <small className="home-track-practice">Tocada hoje</small>}
+          {tab !== 'home' && s.playlists.length > 0 && <small className="track-playlists">{s.playlists.join(' · ')}</small>}
+        </span>
+        {tab !== 'home' && <span className="tag">{s.status}</span>}
+      </button>
+      {s.favoriteUrl && <a className="track-favorite" href={s.favoriteUrl} target="_blank" rel="noopener noreferrer" aria-label={`Abrir Minha cifra de ${s.title} — ${s.artist}`}>{tab === 'home' ? 'Cifra ↗' : <><span className="favorite-prefix">Minha</span><span>Cifra ↗</span></>}</a>}
+    </div>
+    {tab !== 'home' && s.id === selected && trackPanel}
+  </Fragment>)}</div>;
+  const results = !(tab === 'home' && recent.length > 0 && homeRepertoire.length === 0) && <section aria-label="Resultados do repertório">
     {tab === 'home' && <div className="home-repertoire-heading"><h2>Do seu repertório</h2><button onClick={() => navigate('library')}>Ver biblioteca</button></div>}
     {tab === 'search' && <h2>Resultados do repertório</h2>}
     {visible.length === 0 ? <div className="empty empty-results">
       <p>{songs.length ? 'Nenhuma música com os filtros atuais.' : 'Seu repertório está vazio.'}</p>
-      {tab === 'search' && <button onClick={() => navigate('search', 'manual-track-title')}>Buscar cifra de outra música</button>}
-    </div> :
-      <div className="tracks">{(tab === 'home' ? visible.slice(0, homePreviewSize) : visible).map(s => <Fragment key={s.id}>
-        <div className="track-row">
-          <button className={'track ' + (s.id === selected ? 'chosen' : '')} aria-expanded={tab !== 'home' ? s.id === selected : undefined}
-            aria-pressed={tab === 'home' ? s.id === selected : undefined} onClick={() => {
-              if (tab !== 'home' && s.id === selected) setSelected(undefined);
-              else choose(s, {keepRoda: tab !== 'home'});
-            }}>
-            <span className="art" aria-hidden="true">♫</span>
-            <span className="track-text">
-              <strong>{s.title}</strong>
-              <small>{s.artist}</small>
-              {s.playlists.length > 0 && <small className="track-playlists">{s.playlists.join(' · ')}</small>}
-            </span>
-            <span className="tag">{s.status}</span>
-          </button>
-          {s.favoriteUrl && <a className="track-favorite" href={s.favoriteUrl} target="_blank" rel="noopener noreferrer" aria-label={`Abrir Minha cifra de ${s.title} — ${s.artist}`}><span className="favorite-prefix">Minha</span><span>Cifra ↗</span></a>}
-        </div>
-        {tab !== 'home' && s.id === selected && trackPanel}
-      </Fragment>)}</div>}
+      {tab === 'search' && <button onClick={openChartSearchFromResults}>Buscar cifra de outra música</button>}
+    </div> : renderTracks(tab === 'home' ? homeRepertoire : visible)}
   </section>;
 
   const desktopDock = hasHomeTrack && active && <details className="home-track-dock" open={dockOpen} onToggle={event => setDockOpen(event.currentTarget.open)}>
-    <summary ref={desktopTrackSummary}><span className="art" aria-hidden="true">♫</span><span>Faixa selecionada</span><strong>{active.title}</strong></summary>
+    <summary ref={desktopTrackSummary}><span>Sua música</span><strong>{active.title}</strong></summary>
+    <div className="home-dock-art" aria-hidden="true"><img src={dockIcon} alt="" /></div>
     {trackPanel}
   </details>;
+  const brand = <div className="brand"><span className="brand-mark"><img src={brandIcon} alt="" /></span>JamHub</div>;
 
-  return <div className={`shell${hasHomeTrack ? ' has-home-track' : ''}`}>
+  return <div className={`shell${tab === 'home' ? ' is-home' : ''}${hasHomeTrack ? ' has-home-track' : ''}`}>
     <aside>
-      <div className="brand"><span className="brand-mark" aria-hidden="true">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M12 3c3.7 0 7 1.5 7 5.1 0 4.8-4.5 12.9-7 12.9S5 12.9 5 8.1C5 4.5 8.3 3 12 3Z M9 8v4m3-5v7m3-6v4"/></svg>
-      </span> JamHub</div>
-      <nav aria-label="Navegação principal">{navigation.map(({key, label, path}) =>
+      {brand}
+      <nav aria-label="Navegação principal">{navigation.map(({key, label}) =>
         <button key={key} className={tab === key ? 'nav active' : 'nav'} aria-current={tab === key ? 'page' : undefined} onClick={() => navigate(key)}>
-          <svg className="nav-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={path} /></svg>
+          <span className={`nav-icon nav-icon-${key}`} aria-hidden="true" />
           <span className="nav-label">{label}</span>
-        </button>
-      )}</nav>
-      <p className="muted aside-note">Dados no dispositivo</p>
+        </button>)}
+        {songs.length > 0 && <button className="nav" onClick={startRoda} aria-label={roda ? 'Retomar roda na navegação' : 'Abrir roda'}>
+          <span className="nav-icon nav-icon-roda" aria-hidden="true" /><span className="nav-label">Roda</span>
+        </button>}
+      </nav>
+      {tab === 'home' && libraryReady && <div className="home-sidebar-tools">
+        {songs.length > 0 && <div role="group" aria-label="Filtrar sugestões por grupo">
+          <p>Seus grupos</p>
+          {GROUPS.map(name => <button key={name} aria-pressed={group === name} onClick={() => {
+            setHomeFilters(previous => ({...previous, group: previous.group === name ? 'Todos' : name}));
+          }}>{name}</button>)}
+        </div>}
+        <button className="home-sidebar-import" onClick={() => navigate('library', 'playlist-import')}>Importar playlists</button>
+      </div>}
     </aside>
     <main>
+      {tab === 'home' && <div className="home-mobile-brand">{brand}</div>}
       <header>
-        <div>{tab === 'home' && <p className="eyebrow">JAMHUB</p>}<h1 id="page-title" tabIndex={-1}>{tab === 'home' ? 'O que vamos tocar hoje?' : tab === 'search' ? 'Buscar música' : tab === 'evolution' ? 'Sua evolução' : 'Meu repertório'}</h1></div>
-        {tab !== 'evolution' && songTotal > 0 && <span className="pill">{songCount(songTotal)}</span>}
+        <div><h1 id="page-title" tabIndex={-1}>{tab === 'home' ? 'O que vamos tocar hoje?' : tab === 'search' ? 'Buscar música' : tab === 'evolution' ? 'Sua evolução' : 'Meu repertório'}</h1>
+          {tab === 'home' && <p className="home-desktop-intro">Descubra e pratique músicas do seu repertório.</p>}
+        </div>
+        {hasLibraryView && songTotal > 0 && <span className="pill">{songCount(songTotal)}</span>}
       </header>
       {message && <div role="status" className="message">{message}<button className="message-dismiss" aria-label="Fechar aviso" onClick={() => setMessage('')}>×</button></div>}
       {!libraryReady && (tab !== 'library' || currentSession) && <section className="panel">
@@ -604,19 +689,33 @@ export default function App({showImport = false, initialLibrary = false, initial
           <button onClick={() => {clearFilters(); document.getElementById('play-now')?.focus();}}>Limpar filtros de sugestão</button>
         </div>}
         <button id="play-now" className="home-action home-action-play" aria-describedby={hasFilters ? 'suggestion-scope' : undefined} onClick={() => recommend('any', 'play-now')}>
-          <strong>Tocar agora</strong><span>Sugerir uma música</span>
+          <img src={shuffleIcon} alt="" /><strong>Tocar agora</strong>
         </button>
-        <button className="home-action home-action-learn" onClick={() => recommend('discover')}>
-          <strong>Quero aprender</strong><span>Faixas ainda não dominadas</span>
+        <button className="home-action home-action-learn" aria-label="Descobrir músicas para aprender" onClick={() => recommend('discover')}>
+          <img src={compassIcon} alt="" /><strong>Descobrir</strong>
         </button>
-        <button className="home-action home-action-review" onClick={() => recommend('review')}>
-          <strong>Revisar</strong><span>Faixas em estudo ou dominadas</span>
+        <button className="home-action home-action-review" aria-label="Revisar músicas em estudo ou dominadas" onClick={() => recommend('review')}>
+          <img src={reviewIcon} alt="" /><strong>Revisar</strong>
         </button>
         <button className="home-action home-action-roda" onClick={startRoda}>
-          <strong>{roda ? 'Retomar roda' : 'Modo roda'}</strong>
-          <span>{roda ? `Faixa ${roda.index + 1} de ${roda.ids.length}` : 'Tocar a lista em ordem'}</span>
+          <img src={rodaIcon} alt="" /><strong>{roda ? 'Retomar roda' : 'Modo roda'}</strong>
+          {roda && <span>Faixa {roda.index + 1} de {roda.ids.length}</span>}
         </button>
       </section>)}
+      {active && canSuggestAnother && suggestionMode && <section className="home-suggestion" aria-labelledby="home-suggestion-title">
+        <p className="home-suggestion-label"><img src={suggestionIcon} alt="" />Sua próxima música</p>
+        <h2 id="home-suggestion-title" aria-live="polite">{active.title}</h2>
+        <p>{[active.artist, ...active.groups].join(' · ')}</p>
+        <div className="home-suggestion-actions">
+          {cardChart ? <a className="home-suggestion-primary" href={cardChart} target="_blank" rel="noopener noreferrer">
+            {active.favoriteUrl ? 'Minha cifra' : fromPlayNow && catalogProvider ? `Abrir cifra · ${labels[catalogProvider]}` : 'Abrir cifra'} <span aria-hidden="true">↗</span>
+          </a> : <button type="button" className={fromPlayNow && mobile ? 'home-suggestion-view' : 'home-suggestion-primary'}
+            onClick={() => openSuggestedTrack()}>{fromPlayNow && mobile && suggestedChart ? 'Ver ficha' : 'Ver cifras'}</button>}
+          <button type="button" className="home-suggestion-next" aria-label="Outra música" onClick={() => recommend(suggestionMode, 'card')}>Outra</button>
+          <button type="button" className="home-suggestion-favorite" aria-label={active.favoriteUrl ? 'Editar cifra favorita' : 'Salvar cifra favorita'} onClick={() => openSuggestedTrack(true)}><img src={favoriteIcon} alt="" /></button>
+        </div>
+        {currentSuggestionNotice?.origin === 'card' && <p className="home-suggestion-notice" role="status">{currentSuggestionNotice.text}</p>}
+      </section>}
       {compactDesktop && desktopDock}
       {tab !== 'home' && roda && <button className="resume-roda" onClick={startRoda}>Retomar roda · faixa {roda.index + 1} de {roda.ids.length}</button>}
       {hasLibraryView && spotifySession && <div className="library-scopes" role="group" aria-label="Origem das músicas">
@@ -637,6 +736,9 @@ export default function App({showImport = false, initialLibrary = false, initial
             }}>Desconectar Spotify</button>
         </div>
       </details>}
+      {recent.length > 0 && <section className="home-recent" aria-labelledby="home-recent-title">
+        <h2 id="home-recent-title">Continue praticando</h2>{renderTracks(recent, true)}
+      </section>}
       {tab !== 'evolution' && (songs.length > 0 || currentSession) && <section className="library-filters" aria-label="Filtros do repertório">
         <label className="search-label">{currentSession ? 'Buscar na playlist' : 'Buscar no repertório'}
           <input id="repertoire-filter" className="filter-input" type="search" placeholder={currentSession ? 'Música ou artista…' : 'Música, artista ou playlist…'}
@@ -712,7 +814,12 @@ export default function App({showImport = false, initialLibrary = false, initial
         <summary>Adicionar música ou buscar cifra</summary>
         <div className="add-track-content">
           <form className="add-track-form" onSubmit={e => {e.preventDefault(); add();}}>
-            <label>Música<input id="manual-track-title" aria-invalid={Boolean(addError) && !title.trim()} aria-describedby={addError ? 'add-error' : undefined} value={title} onChange={e => {setTitle(e.target.value); setSelected(undefined); setAddError('');}} /></label>
+            <label>Música<input id="manual-track-title" aria-invalid={Boolean(addError) && !title.trim()} aria-describedby={addError ? 'add-error' : undefined} value={title} onChange={e => {
+              titleEdited.current = Boolean(e.target.value.trim());
+              setTitle(e.target.value);
+              setSelected(undefined);
+              setAddError('');
+            }} /></label>
             <label>Artista<input aria-invalid={Boolean(addError) && !artist.trim()} aria-describedby={addError ? 'add-error' : undefined} value={artist} onChange={e => {setArtist(e.target.value); setSelected(undefined); setAddError('');}} /></label>
             <button type="submit" className="primary">Salvar música</button>
           </form>
@@ -729,17 +836,22 @@ export default function App({showImport = false, initialLibrary = false, initial
       </footer>
     </main>
     {hasHomeTrack && active && (mobile ? <>
-      <div className="mobile-track-bar">
+      <div className={`mobile-track-bar${highlightSearch ? ' mobile-track-search' : ''}`}>
         <button ref={mobileTrackButton} className="mobile-track-open" aria-haspopup="dialog" aria-controls="home-track-dialog"
           aria-label={`${mobileTrackLabel} de ${active.title} — ${active.artist}`} onClick={showTrackDialog}>
           <span className="track-text"><strong>{active.title}</strong><small>{active.artist}</small></span>
-          <span className="track-open-label">{mobileTrackLabel}</span>
+          {mobileQuickChart ? <span className="track-open-chevron" aria-hidden="true" /> : <span className="track-open-label">{mobileTrackLabel}</span>}
         </button>
         {active.favoriteUrl && <a className="mobile-track-favorite" href={active.favoriteUrl} target="_blank" rel="noopener noreferrer"
           aria-label={`Minha cifra de ${active.title} — ${active.artist}`}>Minha cifra <span aria-hidden="true">↗</span></a>}
+        {mobileCatalog && catalogChart && <a className="mobile-track-favorite mobile-track-catalog" href={catalogChart} target="_blank" rel="noopener noreferrer"
+          aria-label={`Abrir cifra no ${labels[mobileCatalog]} de ${active.title} — ${active.artist}`}>
+          <span>Abrir cifra <span aria-hidden="true">↗</span></span>
+          <small>{labels[mobileCatalog]}</small>
+        </a>}
       </div>
       <dialog id="home-track-dialog" className="track-dialog" ref={trackDialog} aria-labelledby="selected-track-title" onClose={() => mobileTrackButton.current?.focus({preventScroll: true})}>
-        <div className="track-dialog-top"><button onClick={() => trackDialog.current?.close()}>Fechar faixa</button></div>
+        <div className="track-dialog-top"><span>Sua música</span><button onClick={() => trackDialog.current?.close()}>Fechar faixa</button></div>
         {trackPanel}
       </dialog>
     </> : !compactDesktop && desktopDock)}

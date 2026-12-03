@@ -1,0 +1,65 @@
+@font-face {
+  font-family: Inter;
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url('./assets/fonts/inter-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  --background: #121212;
+  --surface: #181818;
+  --surface-elevated: #252525;
+  --surface-hover: #303030;
+  --primary: #1ed760;
+  --primary-hover: #2ee773;
+  --on-primary: var(--background);
+  --text-primary: #fff;
+  --text-secondary: #a7a7a7;
+  --border: #333;
+  --category-green: #193b2a;
+  --category-blue: #203944;
+  --category-purple: #32243d;
+  --category-amber: #3b3121;
+  --category-blue-text: #91c8ed;
+  --category-purple-text: #c8a0e8;
+  --category-amber-text: #ebc27a;
+  --source-orange: #f38c34;
+  --source-yellow: #e0b64a;
+  --heat-low: #164a2d;
+  --heat-high: #21894a;
+
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-48: 48px;
+  --radius-sm: 6px;
+  --radius-md: var(--space-8);
+  --radius-lg: var(--space-12);
+  --radius-xl: var(--space-16);
+  --radius-pill: 999px;
+
+  --font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-meta: 12px;
+  --font-body: 14px;
+  --font-action: 15px;
+  --font-section: 18px;
+  --font-brand: 23px;
+  --font-suggestion: 25px;
+  --font-page-heading: 26px;
+  --touch-target: 44px;
+  --navigation-mobile-height: 62px;
+
+  --selected-border: #35754d;
+  --selected-strong-border: #4b9969;
+  --selected-surface: var(--category-green);
+  --selected-text: #b4f4c7;
+
+  --green: var(--primary);
+  --panel: var(--surface);
+  --muted: var(--text-secondary);
+}
