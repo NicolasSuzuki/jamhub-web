@@ -14,12 +14,13 @@ button:disabled{opacity:.65;cursor:default}
 .filters select{min-width:0}
 .filter-count{margin:0}
 .selected{scroll-margin-top:12px}
-.saved-chart,.track-favorite{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 12px;border:1px solid var(--green);border-radius:8px;color:#a4f4be;text-decoration:none}
-.saved-chart{font-weight:700}
-.saved-chart:hover,.track-favorite:hover{background:#24392c}
+.saved-chart,.track-favorite{display:inline-flex;align-items:center;justify-content:center;min-height:var(--touch-target);padding:10px 12px;border-radius:var(--radius-md);text-decoration:none}
+.saved-chart{border:1px solid var(--green);color:#a4f4be;font-weight:700}
+.saved-chart:hover{background:#24392c}
 .track-row{display:flex;align-items:stretch;gap:8px;min-width:0}
 .track-row .track{flex:1;min-width:0}
-.track-favorite{flex-shrink:0;font-size:13px}
+.track-favorite{align-self:center;flex-shrink:0;gap:var(--space-4);min-width:var(--touch-target);color:var(--selected-text);font-size:13px}
+.track-favorite:hover{background:var(--selected-surface)}
 .selected #favorite-help{margin-top:8px}
 .form-feedback{margin-top:8px;color:#a4f4be}
 .form-feedback.error{color:#ffb4b4}
@@ -41,7 +42,7 @@ input[aria-invalid=true]{border-color:#ffb4b4}
 .import-spotify:hover{background:#303030}
 .app-version{display:block;margin-top:6px}
 .selected-meta{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 8px}
-.selected-meta h2{flex-basis:100%;margin:0;line-height:1.15}
+.selected-meta h2{flex-basis:100%;margin:0;font-size:22px;line-height:1.15}
 .selected-meta .selected-artist{margin:0;overflow-wrap:anywhere}
 .selected-meta .tag{padding:4px 8px}
 .track-text .track-playlists{font-size:12px;color:#a7a7a7}
@@ -93,6 +94,45 @@ input[aria-invalid=true]{border-color:#ffb4b4}
 .selected-artist{margin-bottom:10px}
 .sources .provider-chart{display:grid;gap:3px;align-content:center;min-height:48px}
 .provider-chart > span{font-size:12px;color:var(--muted)}
+.sources.track-chart-actions { display: flex; }
+.sources.track-chart-actions .provider-chart {
+  flex: 1 1 min(100%, 14rem);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-8);
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  background: var(--surface-elevated);
+}
+.sources.track-chart-actions .provider-chart:hover { background: var(--surface-hover); }
+.chart-source-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-md);
+  background: var(--surface-hover);
+}
+.provider-chart > .chart-source-text { display: grid; gap: var(--space-4); color: var(--text-secondary); overflow-wrap: anywhere; }
+.chart-source-text strong { color: var(--text-primary); font-size: var(--font-body); font-weight: 600; }
+.sources.track-chart-actions :is(.saved-chart, .featured-chart) {
+  flex: 1 1 100%;
+  justify-content: center;
+  gap: var(--space-4);
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.sources.track-chart-actions .saved-chart { min-height: var(--space-48); border-radius: var(--radius-pill); }
+.sources.track-chart-actions :is(.saved-chart, .featured-chart):hover { background: var(--primary-hover); }
+.featured-chart .chart-source-text, .featured-chart .chart-source-text strong { color: var(--on-primary); }
+.featured-chart .chart-external-icon { filter: brightness(0); }
+.track-chart-actions.chart-search-options .provider-chart { border-color: var(--selected-strong-border); background: var(--selected-surface); }
+.track-chart-actions.chart-search-options .provider-chart:hover { border-color: var(--primary); background: var(--surface-hover); }
+.chart-search-options .chart-source-text { color: var(--selected-text); }
+.selected > .chart-alternatives { margin: 0 0 var(--space-8); }
+.selected > .track-chart-actions:has(+ .chart-alternatives) { margin-bottom: 0; }
 .track-listening{display:grid;gap:var(--space-8);margin-block:var(--space-12);min-width:0}
 .track-listening p{margin:0 0 var(--space-4);font-size:13px;font-weight:600}
 .track-listening .sources{margin:0}
@@ -101,6 +141,8 @@ input[aria-invalid=true]{border-color:#ffb4b4}
 .track-listening .sources a span{color:var(--muted)}
 .performance-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
 .performance-actions button,.end-roda{min-height:48px}
+.performance-actions.in-roda button { border-radius: var(--radius-pill); }
+.performance-actions.in-roda .primary { display: flex; align-items: center; justify-content: center; gap: var(--space-4); }
 .performance-actions .practice-done{border-color:#4b9969;background:#24392c;color:#b4f4c7;cursor:default}
 .end-roda{background:transparent;border:0;color:var(--muted);padding-inline:0;text-decoration:underline;text-underline-offset:4px}
 .end-roda:hover{background:transparent;color:#f4f4f4}
@@ -129,7 +171,6 @@ input[aria-invalid=true]{border-color:#ffb4b4}
   .nav{display:grid;place-items:center;min-height:48px;padding:8px}
   .nav-icon{display:block}
   .nav-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-  .favorite-prefix{display:none}
   .track-row .track{display:grid;grid-template-columns:32px minmax(0,1fr);gap:8px}
   .track-row .tag{grid-column:2;justify-self:start}
   .track-favorite{font-size:12px;padding:8px}
@@ -220,7 +261,6 @@ input[aria-invalid=true]{border-color:#ffb4b4}
 .track-dialog{position:fixed;inset:0;width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);border:0;background:var(--panel);color:inherit;overflow:auto}
 .track-dialog-top{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:var(--space-8);padding:8px 15px;background:var(--panel);font-weight:700}
 .track-dialog-top button{min-height:var(--touch-target)}
-.track-favorite{gap:4px}
 .home-repertoire-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 .home-repertoire-heading h2{margin:0}
 .home-repertoire-heading button,.demo-management button{min-height:var(--touch-target)}

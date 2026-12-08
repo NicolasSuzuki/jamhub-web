@@ -20,8 +20,9 @@ O mobile usa a marca no cabeçalho, quatro atalhos em duas colunas e navegação
 
 O atalho **Descobrir** usa as músicas do repertório que ainda podem ser aprendidas. A seção **Porque você gosta de…** depende da entrega da Sprint 8. O ícone de configurações e os dados ilustrativos do Figma ficam fora desta entrega. No Modo roda, mantenha cifra, avanço e prática acima dos detalhes de edição.
 
-- A linha seleciona a faixa e mostra miniatura, título e artista. Em **Continue praticando**, **Tocada hoje** aparece quando há registro do dia. **Cifra ↗** é um link separado quando existe uma favorita.
-- Em **Sua música**, priorize **Minha cifra** ou um link de catálogo disponível. Logo após as ações de cifra, mostre **Ouvir a música**, com buscas no YouTube e no Spotify, e **Tocar junto**, com a busca de karaokê no YouTube. Mantenha os dois grupos visíveis antes da prática, inclusive no Modo roda. Agrupe edição da favorita, domínio, grupos e playlists em **Detalhes da faixa**.
+- A linha seleciona a faixa e mostra miniatura, título e artista. Em **Continue praticando**, **Tocada hoje** aparece quando há registro do dia. **Cifra ↗** é o mesmo link secundário em Início, Buscar e Biblioteca quando existe uma favorita.
+- Na ficha do repertório salvo, use o padrão de **Sua música** em Início, Buscar e Biblioteca. Priorize **Minha cifra** ou o link direto de catálogo. Cada cartão mostra o ícone, a fonte e o destino explícito, **Abrir cifra** ou **Buscar no Google**. Empilhe as fontes em fichas estreitas e use duas colunas quando houver espaço. No Início, o cartão de sugestão em desktop exibe o destino principal uma única vez.
+- Mantenha **Ouvir a música**, com buscas no YouTube e no Spotify, e **Tocar junto**, com a busca de karaokê no YouTube, à vista e com um toque por link. No Modo roda, coloque **Próxima música** em destaque logo após as ações de cifra, antes dos atalhos de escuta. Agrupe os controles de edição em **Detalhes da faixa** no Início.
 - No celular, título, artista e seta abrem a ficha quando há favorita. **Minha cifra ↗** leva ao link salvo. Sem favorita, a barra diz **Ver cifras** e **Tocar agora** abre a ficha automaticamente. **Sugerir outra** fica na ficha móvel aberta a partir de uma recomendação.
 
 ## Importação · piloto Spotify

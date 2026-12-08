@@ -501,21 +501,26 @@ export default function App({showImport = false, initialLibrary = false, initial
   const mobileTrackLabel = mobileQuickChart ? 'Ver ficha' : 'Ver cifras';
   const highlightSearch = fromPlayNow && !suggestedChart;
   const alternateChartProviders = chartProviders.filter(key => sources[key].direct && sources[key].href !== active?.favoriteUrl);
-  function chartLink(key: typeof chartProviders[number], href: string, direct: boolean, primary = false) {
-    return <a className={primary ? 'provider-chart home-chart-primary' : 'provider-chart'} key={key} href={href} target="_blank" rel="noopener noreferrer">
-      {tab === 'home' && !mobile && <span className="dock-source-art"><img src={key === 'cifra' ? cifraIcon : ultimateIcon} alt="" /></span>}
-      <strong>{direct ? 'Abrir cifra' : 'Buscar no Google'} <span aria-hidden="true">↗</span></strong>
-      <span>{labels[key]}</span>
-      {tab === 'home' && !mobile && <img className="dock-source-external" src={externalIcon} alt="" />}
+  function chartLink(key: typeof chartProviders[number], href: string, direct: boolean, variant: 'featured' | 'source' | 'manual' = 'source') {
+    const action = direct ? 'Abrir cifra' : 'Buscar no Google';
+    return <a className={variant === 'featured' ? 'provider-chart featured-chart' : 'provider-chart'} key={key} href={href} target="_blank" rel="noopener noreferrer">
+      {variant === 'manual' ? <>
+        <strong>{action} <span aria-hidden="true">↗</span></strong>
+        <span>{labels[key]}</span>
+      </> : <>
+        <span className="chart-source-icon"><img src={key === 'cifra' ? cifraIcon : ultimateIcon} alt="" /></span>
+        <span className="chart-source-text"><strong>{labels[key]}</strong> <span>{action}</span></span>
+        <img className="chart-external-icon" src={externalIcon} alt="" />
+      </>}
     </a>;
   }
-  const featuredProvider = hasHomeTrack && !active?.favoriteUrl ? catalogProvider : undefined;
+  const featuredProvider = active && !active.favoriteUrl ? catalogProvider : undefined;
   const providerOrder = featuredProvider ? [featuredProvider, ...chartProviders.filter(key => key !== featuredProvider)] : chartProviders;
   const chartButtons = providerOrder.map(key => {
     const repeatsFavorite = Boolean(active?.favoriteUrl && sources[key].href === active.favoriteUrl);
     const href = repeatsFavorite ? externalSearches[key] : sources[key].href;
     if (href === chartOnDesktopCard) return null;
-    return chartLink(key, href, sources[key].direct && !repeatsFavorite, key === featuredProvider);
+    return chartLink(key, href, sources[key].direct && !repeatsFavorite, key === featuredProvider ? 'featured' : 'source');
   });
   const manualListeningButtons = listeningProviders.map(key =>
     <a key={key} href={sources[key].href} target="_blank" rel="noopener noreferrer">{labels[key]} ↗</a>);
@@ -525,7 +530,7 @@ export default function App({showImport = false, initialLibrary = false, initial
   const lastInRoda = currentRoda && currentRoda.index + 1 === currentRoda.ids.length;
   const alternateCharts = active && alternateChartProviders.length > 0 && <details className="chart-alternatives" key={`chart-alternatives-${active.id}`}>
     <summary>Buscar outras versões</summary>
-    <div className="sources chart-actions" role="group" aria-label="Buscar outras versões">
+    <div className="sources chart-actions track-chart-actions" role="group" aria-label="Buscar outras versões">
       {alternateChartProviders.map(key => chartLink(key, externalSearches[key], false))}
     </div>
   </details>;
@@ -542,6 +547,18 @@ export default function App({showImport = false, initialLibrary = false, initial
       {favoriteFeedback && <p id="favorite-feedback" role={favoriteError ? 'alert' : 'status'} className={'form-feedback' + (favoriteError ? ' error' : '')}>{favoriteFeedback}</p>}
     </form>
   </details>;
+  const performanceActions = <div className={currentRoda ? 'performance-actions in-roda' : 'performance-actions'}>
+    <button className={playedToday ? 'practice-done' : currentRoda || highlightSearch ? undefined : 'primary'}
+      aria-disabled={playedToday || undefined}
+      onClick={recordPractice}>
+      {playedToday ? <>Tocada hoje <span aria-hidden="true">✓</span></> : 'Toquei hoje'}
+    </button>
+    {currentRoda && <button className="primary" onClick={advanceRoda}>
+      <span>{lastInRoda ? 'Concluir roda' : 'Próxima música'}</span>
+      {!lastInRoda && <span aria-hidden="true">→</span>}
+    </button>}
+    {mobile && canSuggestAnother && suggestionMode && <button onClick={() => recommend(suggestionMode, 'track')}>Sugerir outra</button>}
+  </div>;
   const trackPanel = active && <section className="panel selected" aria-labelledby="selected-track-title">
     {currentRoda ? <div className="roda-progress">
       <p role="status">
@@ -555,11 +572,12 @@ export default function App({showImport = false, initialLibrary = false, initial
       <p className="selected-artist">{active.artist}</p>
       {!hasHomeTrack && <span className="tag">{active.status}</span>}
     </div>
-    <div className={`sources chart-actions${highlightSearch ? ' home-chart-search-options' : ''}`} role="group" aria-label={highlightSearch ? 'Fontes para buscar no Google' : 'Cifras'}>
+    <div className={`sources chart-actions track-chart-actions${highlightSearch ? ' chart-search-options' : ''}`} role="group" aria-label={highlightSearch ? 'Fontes para buscar no Google' : 'Cifras'}>
       {active.favoriteUrl && active.favoriteUrl !== chartOnDesktopCard && <a className="saved-chart" href={active.favoriteUrl} target="_blank" rel="noopener noreferrer">Minha cifra <span aria-hidden="true">↗</span></a>}
       {chartButtons}
     </div>
     {alternateCharts}
+    {currentRoda && performanceActions}
     {trackListening && <div className="track-listening">
       <div role="group" aria-labelledby="track-listen-title">
         <p id="track-listen-title">Ouvir a música</p>
@@ -578,17 +596,7 @@ export default function App({showImport = false, initialLibrary = false, initial
         </div>
       </div>
     </div>}
-    <div className={currentRoda ? 'performance-actions in-roda' : 'performance-actions'}>
-      <button className={playedToday ? 'practice-done' : currentRoda || highlightSearch ? undefined : 'primary'}
-        aria-disabled={playedToday || undefined}
-        onClick={recordPractice}>
-        {playedToday ? <>Tocada hoje <span aria-hidden="true">✓</span></> : 'Toquei hoje'}
-      </button>
-      {currentRoda && <button className="primary" onClick={advanceRoda}>
-        {lastInRoda ? 'Concluir roda' : 'Próxima música'} {!lastInRoda && <span aria-hidden="true">→</span>}
-      </button>}
-      {mobile && canSuggestAnother && suggestionMode && <button onClick={() => recommend(suggestionMode, 'track')}>Sugerir outra</button>}
-    </div>
+    {!currentRoda && performanceActions}
     {trackWriteError && <p className="form-feedback error" role="alert">{trackWriteError}</p>}
     {mobile && canSuggestAnother && currentSuggestionNotice?.origin === 'track' && <p className="form-feedback" role="status">{currentSuggestionNotice.text}</p>}
     {!(hasHomeTrack && playedToday) && <p className="muted practice-date" aria-live="polite">{playedToday ? 'Última prática: hoje' : Number.isFinite(lastPractice) ? `Última prática: ${practiceDate.format(lastPractice)}` : 'Nenhuma prática registrada.'}</p>}
@@ -633,7 +641,7 @@ export default function App({showImport = false, initialLibrary = false, initial
         </span>
         {tab !== 'home' && <span className="tag">{s.status}</span>}
       </button>
-      {s.favoriteUrl && <a className="track-favorite" href={s.favoriteUrl} target="_blank" rel="noopener noreferrer" aria-label={`Abrir Minha cifra de ${s.title} — ${s.artist}`}>{tab === 'home' ? 'Cifra ↗' : <><span className="favorite-prefix">Minha</span><span>Cifra ↗</span></>}</a>}
+      {s.favoriteUrl && <a className="track-favorite" href={s.favoriteUrl} target="_blank" rel="noopener noreferrer" aria-label={`Abrir Minha cifra de ${s.title} — ${s.artist}`}>Cifra <span aria-hidden="true">↗</span></a>}
     </div>
     {tab !== 'home' && s.id === selected && trackPanel}
   </Fragment>)}</div>;
@@ -842,7 +850,9 @@ export default function App({showImport = false, initialLibrary = false, initial
           </form>
           {addError && <p id="add-error" role="alert" className="form-feedback error">{addError}</p>}
           {!active && title.trim() && artist.trim() && <>
-            <div className="sources chart-actions" role="group" aria-label="Cifras">{chartButtons}</div>
+            <div className="sources chart-actions" role="group" aria-label="Cifras">
+              {chartProviders.map(key => chartLink(key, sources[key].href, sources[key].direct, 'manual'))}
+            </div>
             <div className="sources" role="group" aria-label="Ouvir música">{manualListeningButtons}</div>
           </>}
         </div>

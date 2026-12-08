@@ -152,11 +152,12 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
     await load(390, true);
     await click('.home-action-roda');
     await touch(opener);
-    await checkListening(favorite, sections);
+    const rodaSections = ['cifras', 'chart-alternatives', 'performance-actions', 'track-listening', 'track-tools'];
+    await checkListening(favorite, rodaSections);
     await touch('.performance-actions button:last-child');
     assert.equal(await text(title), catalog.title);
     assert.equal(await text('.roda-progress p > strong'), '2 de 3');
-    await checkListening(catalog, sections);
+    await checkListening(catalog, rodaSections);
 
     // A abertura nativa fica ativa, com a URL trocada por uma página local de teste.
     await evaluate(() => {window.openLocalListeningPreview = true;});
@@ -176,6 +177,84 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
     assert.equal(await text('.roda-progress p > strong'), '2 de 3');
     await touch('.performance-actions button:last-child');
     assert.equal(await text('.roda-progress p > strong'), '3 de 3');
+  });
+
+  await t.test('Pontes Indestrutíveis tem a mesma ficha com a roda ativa nas três telas', async () => {
+    const pontes = {...newSong('Pontes Indestrutíveis', 'Charlie Brown Jr.', 'Teste'),
+      favoriteUrl: 'https://www.cifraclub.com.br/charlie-brown-jr/pontes-indestrutiveis/'};
+    const row = '.track-row:first-child > .track-favorite';
+    const saved = '.selected .saved-chart';
+    const next = '.performance-actions.in-roda button.primary';
+    const providers = '.selected > .chart-actions .provider-chart';
+    const sections = ['cifras', 'performance-actions', 'track-listening', 'track-tools'];
+
+    for (const width of [320, 390, 1440]) {
+      const mobile = width < 700;
+      await load(width, mobile);
+      await evaluate(songs => localStorage.setItem('jamhub:v1:songs', JSON.stringify(songs)), [pontes, catalog]);
+      await load(width, mobile, false);
+      await click('.home-action-roda');
+      if (mobile) {
+        await touch(row);
+        assert.equal((await destinations()).at(-1), pontes.favoriteUrl);
+        await touch(opener);
+      }
+      let matchingLinks;
+
+      for (const navPosition of [1, 2, 3]) {
+        if (navPosition !== 1) await click(`nav button:nth-child(${navPosition})`);
+        assert.equal(await text(title), pontes.title);
+        assert.equal(await text('.roda-progress p > strong'), '1 de 2');
+        assert.deepEqual(await chartTaskOrder(), sections);
+        assert.equal(await href(saved), pontes.favoriteUrl);
+        assert.equal(await text(saved), 'Minha cifra ↗');
+        assert.match(await text(next), /^Próxima música/);
+        assert.equal(await overflow(), false);
+        const appearance = await evaluate((saved, next, providers) => {
+          const favorite = document.querySelector(saved);
+          const advance = document.querySelector(next);
+          const sources = [...document.querySelectorAll(providers)];
+          const targets = [favorite, advance, ...sources, ...document.querySelectorAll('.track-listening a')];
+          return {
+            backgrounds: [favorite, advance].map(element => getComputedStyle(element).backgroundColor),
+            sizes: targets.map(element => {
+              const {width, height} = element.getBoundingClientRect();
+              return {width, height};
+            }),
+            providerLabels: sources.map(source => source.innerText.replace(/\s+/g, ' ')),
+            iconsLoaded: sources.every(source => {
+              const icons = [...source.querySelectorAll('img')];
+              return icons.length === 2 && icons.every(icon => icon.alt === '' && icon.complete && icon.naturalWidth > 0);
+            }),
+            links: [...sources, ...document.querySelectorAll('.track-listening a')].map(link => link.href),
+            beside: sources[0].offsetTop === sources[1].offsetTop,
+          };
+        }, saved, next, providers);
+        assert.deepEqual(appearance.backgrounds, ['rgb(30, 215, 96)', 'rgb(30, 215, 96)']);
+        assert.ok(appearance.sizes.every(({width, height}) => width >= 44 && height >= 44));
+        assert.deepEqual(appearance.providerLabels, ['Cifra Club Buscar no Google', 'Ultimate Guitar Buscar no Google']);
+        assert.equal(appearance.iconsLoaded, true);
+        assert.equal(appearance.beside, !mobile && navPosition !== 1);
+        if (!matchingLinks) matchingLinks = appearance.links;
+        assert.deepEqual(appearance.links, matchingLinks);
+        assert.equal(new URL(appearance.links[0]).searchParams.get('q'), `site:cifraclub.com.br ${pontes.title} ${pontes.artist}`);
+        assert.equal(new URL(appearance.links[1]).searchParams.get('q'), `site:ultimate-guitar.com ${pontes.title} ${pontes.artist}`);
+
+        if (navPosition === 1 && mobile) {
+          await press('Escape', 27);
+          await until(() => focusIs(opener), 'O foco voltou à barra após fechar a ficha');
+        }
+        assert.equal(await text(row), 'Cifra ↗');
+        assert.equal(await href(row), pontes.favoriteUrl);
+        assert.equal(await evaluate(selector => getComputedStyle(document.querySelector(selector)).backgroundColor, row), 'rgba(0, 0, 0, 0)');
+      }
+
+      if (mobile) await touch(next);
+      else await click(next);
+      if (mobile) await touch(opener);
+      assert.equal(await text(title), catalog.title);
+      assert.equal(await text('.roda-progress p > strong'), '2 de 2');
+    }
   });
 
   for (const width of [320, 390]) {
@@ -209,7 +288,7 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
       await touch(opener);
       assert.equal(await focusIs(title), true);
       assert.equal(await text(`${mainLinks} > :first-child`), 'Minha cifra ↗');
-      assert.match(await text(`${mainLinks} .provider-chart`), /Buscar no Google.*Cifra Club/s);
+      assert.match(await text(`${mainLinks} .provider-chart`), /Cifra Club.*Buscar no Google/s);
       await touch(`${dialog} .track-dialog-top button`);
       await until(() => focusIs(opener), 'Foco voltou à barra');
 
@@ -218,12 +297,12 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
       assert.equal(await open(), true);
       assert.equal(await focusIs(title), true);
       assert.equal(await text(title), catalog.title);
-      assert.match(await text(`${mainLinks} > :first-child`), /Abrir cifra.*Cifra Club/s);
+      assert.match(await text(`${mainLinks} > :first-child`), /Cifra Club.*Abrir cifra/s);
       assert.deepEqual(await chartTaskOrder(), ['cifras', 'chart-alternatives', 'track-listening', 'performance-actions', 'track-tools']);
       await touch(`${mainLinks} > :first-child`);
       assert.equal((await destinations()).at(-1), 'https://www.cifraclub.com.br/bring-me-the-horizon/doomed/');
       await touch('.chart-alternatives summary');
-      assert.match(await text('.chart-alternatives .provider-chart:nth-child(2)'), /Buscar no Google.*Ultimate Guitar/s);
+      assert.match(await text('.chart-alternatives .provider-chart:nth-child(2)'), /Ultimate Guitar.*Buscar no Google/s);
       await touch('.chart-alternatives .provider-chart:nth-child(2)');
       const alternate = new URL((await destinations()).at(-1));
       assert.equal(alternate.searchParams.get('q'), `site:ultimate-guitar.com ${catalog.title} ${catalog.artist}`);
@@ -243,7 +322,7 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
         return heading.clientHeight > parseFloat(getComputedStyle(heading).lineHeight);
       }), true);
       assert.equal(await overflow(), false);
-      assert.match(await text(`${mainLinks} > :last-child`), /Buscar no Google.*Ultimate Guitar/s);
+      assert.match(await text(`${mainLinks} > :last-child`), /Ultimate Guitar.*Buscar no Google/s);
       await touch(`${mainLinks} > :last-child`);
       const google = new URL((await destinations()).at(-1));
       assert.equal(google.origin, 'https://www.google.com');
@@ -351,6 +430,7 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
     assert.equal(await text('.home-track-dock .performance-actions button:nth-child(2)'), undefined);
     assert.equal(await evaluate(() => Boolean(document.querySelector('.home-track-dock .practice-date'))), false);
     assert.match(await href('.home-suggestion-primary'), /^https:\/\/www\.cifraclub\.com\.br\//);
+    assert.equal(await evaluate(() => document.querySelector('.home-track-dock .featured-chart')), null);
     assert.equal(await evaluate(() => getComputedStyle(document.querySelector('.home-actions')).gridTemplateColumns.split(' ').length), 4);
     assert.equal(await overflow(), false);
   });

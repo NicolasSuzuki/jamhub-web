@@ -164,7 +164,6 @@
 }
 .is-home .track-row .track-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .is-home .track-row .home-track-practice { color: var(--selected-text); }
-.is-home .track-favorite { align-self: center; min-width: var(--touch-target); border-color: transparent; border-radius: var(--radius-md); }
 .home-recent h2, .home-repertoire-heading h2 { font-size: var(--font-section); }
 
 .home-track-dock {
@@ -196,51 +195,12 @@
 .track-dialog { scroll-padding-block-start: calc(var(--touch-target) + 2 * var(--space-8)); }
 .home-track-dock .selected, .track-dialog .selected { border: 0; border-radius: 0; }
 .home-track-dock .selected { padding: var(--space-16); }
-.home-track-dock .selected-meta h2 { font-size: 22px; }
-.home-track-dock .chart-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
-:is(.home-track-dock, .track-dialog) .chart-actions :is(.saved-chart, .home-chart-primary) {
-  grid-column: 1 / -1;
-  border-color: var(--primary);
-  border-radius: var(--radius-pill);
-  background: var(--primary);
-  color: var(--on-primary);
-}
-:is(.home-track-dock, .track-dialog) .chart-actions :is(.saved-chart, .home-chart-primary):hover { background: var(--primary-hover); }
-:is(.home-track-dock, .track-dialog) .chart-actions .home-chart-primary > :is(strong, span:not(.dock-source-art)) { color: var(--on-primary); }
-.home-chart-primary .dock-source-external { filter: brightness(0); }
-:is(.home-track-dock, .track-dialog) .chart-alternatives { margin: 0 0 var(--space-12); }
-:is(.home-track-dock, .track-dialog) .chart-actions:has(+ .chart-alternatives) { margin-bottom: 0; }
 .track-tools .track-details-playlists { overflow-wrap: anywhere; }
-.home-track-dock .performance-actions:not(.in-roda) button { padding-inline: var(--space-12); font-size: var(--font-body); }
-.home-track-dock .performance-actions button { border-radius: var(--radius-pill); }
+.home-track-dock .performance-actions:not(.in-roda) button { padding-inline: var(--space-12); font-size: var(--font-body); border-radius: var(--radius-pill); }
 .home-track-dock .track-tools .disclosure { border-inline: 0; border-top: 0; border-radius: 0; }
 .home-track-dock .track-tools summary { padding-inline: 0; font-size: var(--font-body); }
 .home-track-dock .track-tools .muted { overflow-wrap: anywhere; }
 .home-track-dock .performance-actions:not(.in-roda) .primary { background: var(--surface-hover); color: var(--text-primary); }
-
-.home-track-dock .provider-chart {
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-rows: auto auto;
-  gap: var(--space-4) var(--space-12);
-  align-items: center;
-  padding: var(--space-8);
-  border: 0;
-  border-radius: var(--radius-lg);
-  background: var(--surface-elevated);
-}
-
-.home-track-dock .provider-chart:hover { background: var(--surface-hover); }
-.home-track-dock .provider-chart > strong { grid-column: 2; grid-row: 2; font-size: var(--font-meta); color: var(--text-secondary); }
-.home-track-dock .provider-chart > strong span { display: none; }
-.home-track-dock .provider-chart > span:not(.dock-source-art) { grid-column: 2; grid-row: 1; color: var(--text-primary); font-size: var(--font-body); font-weight: 600; }
-.chart-actions.home-chart-search-options .provider-chart {
-  border: 1px solid var(--selected-strong-border);
-  background: var(--category-green);
-}
-.chart-actions.home-chart-search-options .provider-chart:hover { background: var(--selected-surface); border-color: var(--primary); }
-.chart-actions.home-chart-search-options .provider-chart > strong { color: var(--selected-text); }
-.dock-source-art { display: grid; place-items: center; grid-column: 1; grid-row: 1 / 3; width: 38px; height: 38px; border-radius: var(--radius-md); background: var(--surface-hover); }
-.dock-source-external { grid-column: 3; grid-row: 1 / 3; }
 
 @media (min-width: 701px) {
   .shell.is-home {
