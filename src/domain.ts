@@ -78,7 +78,28 @@ export function filterSongs(songs:Song[], filters:SongFilters):Song[]{
     &&(filters.playlist===''||song.playlists.includes(filters.playlist))
     &&(!filters.onlySavedCharts||Boolean(song.favoriteUrl)));
 }
-export function links(title:string,artist:string):Record<Provider,string>{const q=`${title} ${artist}`.trim();return {cifra:'https://www.google.com/search?q='+encodeURIComponent(`site:cifraclub.com.br ${q}`),ultimate:'https://www.google.com/search?q='+encodeURIComponent(`site:ultimate-guitar.com ${q}`),youtube:'https://www.youtube.com/results?search_query='+encodeURIComponent(`${q} violão karaoke`),spotify:'https://open.spotify.com/search/'+encodeURIComponent(q)};}
+const songSearchTerms = (title: string, artist: string) => `${title} ${artist}`.trim();
+const youtubeSearchUrl = (terms: string) => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(terms);
+const spotifySearchUrl = (terms: string) => 'https://open.spotify.com/search/' + encodeURIComponent(terms);
+
+export function listeningSearchLinks(title: string, artist: string) {
+  const terms = songSearchTerms(title, artist);
+  return {
+    youtube: youtubeSearchUrl(terms),
+    spotify: spotifySearchUrl(terms),
+    karaoke: youtubeSearchUrl(`${terms} karaoke`),
+  };
+}
+
+export function links(title: string, artist: string): Record<Provider, string> {
+  const terms = songSearchTerms(title, artist);
+  return {
+    cifra: 'https://www.google.com/search?q=' + encodeURIComponent(`site:cifraclub.com.br ${terms}`),
+    ultimate: 'https://www.google.com/search?q=' + encodeURIComponent(`site:ultimate-guitar.com ${terms}`),
+    youtube: youtubeSearchUrl(`${terms} violão karaoke`),
+    spotify: spotifySearchUrl(terms),
+  };
+}
 export function safeFavorite(raw:string):string|undefined {try{const url=new URL(raw.trim());const host=url.hostname.toLowerCase();if(url.protocol==='https:'&&!url.username&&!url.password&&!url.port&&['cifraclub.com.br','ultimate-guitar.com'].some(domain=>host===domain||host.endsWith('.'+domain)))return url.href;}catch{}return undefined;}
 
 export function favoriteForSave(raw: string): {url: string | undefined} | {error: 'unsafe' | 'root'} {

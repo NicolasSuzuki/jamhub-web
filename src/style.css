@@ -74,8 +74,7 @@ input[aria-invalid=true]{border-color:#ffb4b4}
 .filter-result{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .clear-filters{min-height:44px;padding:6px 10px;font-size:13px}
 .track-tools{display:grid;gap:8px;margin-top:12px}
-.track-extras .controls select,.track-extras .groups label,.track-extras .sources a{min-height:44px}
-.track-extras .sources a{display:inline-flex;align-items:center}
+.track-extras .controls select,.track-extras .groups label{min-height:44px}
 .favorite-form{display:grid;gap:8px;margin:12px}
 .favorite-form p{margin:0}
 .favorite-form input,.favorite-form button{min-height:44px}
@@ -94,6 +93,12 @@ input[aria-invalid=true]{border-color:#ffb4b4}
 .selected-artist{margin-bottom:10px}
 .sources .provider-chart{display:grid;gap:3px;align-content:center;min-height:48px}
 .provider-chart > span{font-size:12px;color:var(--muted)}
+.track-listening{display:grid;gap:var(--space-8);margin-block:var(--space-12);min-width:0}
+.track-listening p{margin:0 0 var(--space-4);font-size:13px;font-weight:600}
+.track-listening .sources{margin:0}
+.track-listening .sources a{align-content:center;min-width:var(--touch-target);min-height:var(--touch-target);max-width:100%;overflow-wrap:anywhere;border-radius:var(--radius-pill);background:var(--surface-elevated)}
+.track-listening .sources a:hover{background:var(--surface-hover)}
+.track-listening .sources a span{color:var(--muted)}
 .performance-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
 .performance-actions button,.end-roda{min-height:48px}
 .performance-actions .practice-done{border-color:#4b9969;background:#24392c;color:#b4f4c7;cursor:default}

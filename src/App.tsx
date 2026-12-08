@@ -1,5 +1,5 @@
 import {Fragment, useEffect, useRef, useState} from 'react';
-import {GROUPS, STATUSES, favoriteForSave, filterSongs, importCsv, isReviewEligible, links, mergeSongs, newSong, sourceLinks, suggest, type Group, type Song, type Status, type SuggestionMode} from './domain';
+import {GROUPS, STATUSES, favoriteForSave, filterSongs, importCsv, isReviewEligible, links, listeningSearchLinks, mergeSongs, newSong, sourceLinks, suggest, type Group, type Song, type Status, type SuggestionMode} from './domain';
 import {loadLibrary, recoverLibrary, saveLibrary, type Library, type LibraryRead} from './storage';
 import {localDay, type PracticeEvent} from './practice';
 import Evolution from './Evolution';
@@ -517,8 +517,9 @@ export default function App({showImport = false, initialLibrary = false, initial
     if (href === chartOnDesktopCard) return null;
     return chartLink(key, href, sources[key].direct && !repeatsFavorite, key === featuredProvider);
   });
-  const listeningButtons = listeningProviders.map(key =>
+  const manualListeningButtons = listeningProviders.map(key =>
     <a key={key} href={sources[key].href} target="_blank" rel="noopener noreferrer">{labels[key]} ↗</a>);
+  const trackListening = active && listeningSearchLinks(active.title, active.artist);
 
   const spotifyAvailable = Boolean(import.meta.env.VITE_SPOTIFY_CLIENT_ID?.trim());
   const lastInRoda = currentRoda && currentRoda.index + 1 === currentRoda.ids.length;
@@ -558,7 +559,25 @@ export default function App({showImport = false, initialLibrary = false, initial
       {active.favoriteUrl && active.favoriteUrl !== chartOnDesktopCard && <a className="saved-chart" href={active.favoriteUrl} target="_blank" rel="noopener noreferrer">Minha cifra <span aria-hidden="true">↗</span></a>}
       {chartButtons}
     </div>
-    {hasHomeTrack && alternateCharts}
+    {alternateCharts}
+    {trackListening && <div className="track-listening">
+      <div role="group" aria-labelledby="track-listen-title">
+        <p id="track-listen-title">Ouvir a música</p>
+        <div className="sources">
+          {listeningProviders.map(key => <a key={key} href={trackListening[key]} target="_blank" rel="noopener noreferrer">
+            Buscar no {labels[key]} <span aria-hidden="true">↗</span>
+          </a>)}
+        </div>
+      </div>
+      <div role="group" aria-labelledby="track-karaoke-title">
+        <p id="track-karaoke-title">Tocar junto</p>
+        <div className="sources">
+          <a href={trackListening.karaoke} target="_blank" rel="noopener noreferrer">
+            Buscar karaokê no YouTube <span aria-hidden="true">↗</span>
+          </a>
+        </div>
+      </div>
+    </div>}
     <div className={currentRoda ? 'performance-actions in-roda' : 'performance-actions'}>
       <button className={playedToday ? 'practice-done' : currentRoda || highlightSearch ? undefined : 'primary'}
         aria-disabled={playedToday || undefined}
@@ -574,21 +593,19 @@ export default function App({showImport = false, initialLibrary = false, initial
     {mobile && canSuggestAnother && currentSuggestionNotice?.origin === 'track' && <p className="form-feedback" role="status">{currentSuggestionNotice.text}</p>}
     {!(hasHomeTrack && playedToday) && <p className="muted practice-date" aria-live="polite">{playedToday ? 'Última prática: hoje' : Number.isFinite(lastPractice) ? `Última prática: ${practiceDate.format(lastPractice)}` : 'Nenhuma prática registrada.'}</p>}
     {rodaNotice && <p className="form-feedback" role="status">{rodaNotice}</p>}
-    {!hasHomeTrack && alternateCharts}
     {import.meta.env.DEV && import.meta.env.MODE === 'chart-pilot' && location.hostname === '127.0.0.1' && !currentRoda && chartSearchDemo.has(active.id) &&
       <ChartSearchPilot key={active.id} song={active} onSave={saveFavorite} />}
     {currentRoda && !lastInRoda && <button className="end-roda" onClick={() => finishRoda('Roda encerrada.')}>Encerrar roda</button>}
     <div className="track-tools">
       {!hasHomeTrack && favoriteEditor}
       <details className="disclosure track-extras" key={`details-${active.id}`} ref={hasHomeTrack ? homeTrackDetails : undefined}>
-        <summary>{hasHomeTrack ? 'Detalhes da faixa' : 'Domínio, grupos e links para ouvir'}</summary>
+        <summary>{hasHomeTrack ? 'Detalhes da faixa' : 'Domínio e grupos'}</summary>
         {hasHomeTrack && favoriteEditor}
         {hasHomeTrack && active.playlists.length > 0 && <p className="muted track-details-playlists">Playlists · {active.playlists.join(' · ')}</p>}
         <div className="controls">
           <label>Domínio <select value={active.status} onChange={e => changeStatus(e.target.value as Status)}>{STATUSES.map(s => <option key={s}>{s}</option>)}</select></label>
         </div>
         <div className="groups" role="group" aria-label="Grupos da música">{GROUPS.map(g => <label key={g}><input type="checkbox" checked={active.groups.includes(g)} onChange={e => update({groups: e.target.checked ? [...active.groups, g] : active.groups.filter(x => x !== g)})} />{g}</label>)}</div>
-        <div className="sources" role="group" aria-label="Ouvir música">{listeningButtons}</div>
       </details>
     </div>
   </section>;
@@ -826,7 +843,7 @@ export default function App({showImport = false, initialLibrary = false, initial
           {addError && <p id="add-error" role="alert" className="form-feedback error">{addError}</p>}
           {!active && title.trim() && artist.trim() && <>
             <div className="sources chart-actions" role="group" aria-label="Cifras">{chartButtons}</div>
-            <div className="sources" role="group" aria-label="Ouvir música">{listeningButtons}</div>
+            <div className="sources" role="group" aria-label="Ouvir música">{manualListeningButtons}</div>
           </>}
         </div>
       </details>}

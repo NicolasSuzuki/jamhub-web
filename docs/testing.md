@@ -239,7 +239,7 @@ Para repetir a suíte completa de navegador, defina `JAMHUB_CHROME` com o execut
 
 ```powershell
 npm run build
-node --experimental-strip-types --test tests/home-track.browser.mjs tests/library-data.browser.mjs tests/search-query.browser.mjs
+node --experimental-strip-types --test tests/home-track.browser.mjs tests/library-data.browser.mjs tests/search-query.browser.mjs tests/evolution.browser.mjs
 ```
 
 O Chrome de desktop recebe arquivos por automação. O bloqueio e a quota são simulados. Os atalhos de cifra têm os destinos interceptados para verificação de URL.
@@ -265,3 +265,11 @@ No Chrome emulado a 320 e 390 px, o teste verificou título longo em duas linhas
 ## Buscar cifra a partir de uma consulta sem resultados
 
 No Chrome, **Buscar cifra de outra música** abriu o formulário com foco em **Música**, reaproveitou o termo pesquisado e manteve o filtro de Buscar. Um filtro de domínio sem texto deixou os campos vazios. Uma nova consulta atualizou o preenchimento automático, e a edição manual protegeu o rascunho nos acionamentos seguintes. As URLs das duas fontes foram interceptadas para conferir os termos escolhidos de música e artista.
+
+## Escuta e karaokê na ficha do repertório
+
+A comparação com os quadros Cifras, Início desktop e Design System confirmou a cifra em destaque verde e as buscas em controles secundários neutros. Os dois novos grupos seguem essa hierarquia. A cota do conector impediu a conferência direta do Início mobile nesta rodada. [Cifras](https://www.figma.com/design/jqTu9zeKz2t7lObo1eyLLi?node-id=1-306) · [Início desktop](https://www.figma.com/design/jqTu9zeKz2t7lObo1eyLLi?node-id=1-680) · [Design System](https://www.figma.com/design/jqTu9zeKz2t7lObo1eyLLi?node-id=1-864) · [Início mobile](https://www.figma.com/design/jqTu9zeKz2t7lObo1eyLLi?node-id=1-65)
+
+O roteiro `tests/home-track.browser.mjs` confere no Início, em Buscar, na Biblioteca e no Modo roda que **Ouvir a música** e **Tocar junto** ficam após as cifras e antes da prática. A prévia do Chrome cobre alvos de 44 × 44 px, ordem de teclado, foco visível e retorno à barra com Escape a 320 e 390 px, além de conferir a ficha em desktop a 1440 px. As URLs preservam os espaços, acentos e o caractere `&`. Apenas a busca de karaokê acrescenta `karaoke`.
+
+Na roda, o Chrome abriu uma aba de teste no lugar do YouTube. Ao fechá-la, a ficha e a posição **2 de 3** continuaram abertas e foi possível avançar para **3 de 3**. O aceite de abertura ao vivo, retorno ao app e leitura dos atalhos com TalkBack segue pendente no Chrome Android e no PWA instalado.

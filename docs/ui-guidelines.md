@@ -21,7 +21,7 @@ O mobile usa a marca no cabeçalho, quatro atalhos em duas colunas e navegação
 O atalho **Descobrir** usa as músicas do repertório que ainda podem ser aprendidas. A seção **Porque você gosta de…** depende da entrega da Sprint 8. O ícone de configurações e os dados ilustrativos do Figma ficam fora desta entrega. No Modo roda, mantenha cifra, avanço e prática acima dos detalhes de edição.
 
 - A linha seleciona a faixa e mostra miniatura, título e artista. Em **Continue praticando**, **Tocada hoje** aparece quando há registro do dia. **Cifra ↗** é um link separado quando existe uma favorita.
-- Em **Sua música**, priorize **Minha cifra** ou um link de catálogo disponível. Mostre as outras fontes e **Buscar outras versões** antes da prática. Agrupe edição da favorita, domínio, grupos, playlists e links para ouvir em **Detalhes da faixa**.
+- Em **Sua música**, priorize **Minha cifra** ou um link de catálogo disponível. Logo após as ações de cifra, mostre **Ouvir a música**, com buscas no YouTube e no Spotify, e **Tocar junto**, com a busca de karaokê no YouTube. Mantenha os dois grupos visíveis antes da prática, inclusive no Modo roda. Agrupe edição da favorita, domínio, grupos e playlists em **Detalhes da faixa**.
 - No celular, título, artista e seta abrem a ficha quando há favorita. **Minha cifra ↗** leva ao link salvo. Sem favorita, a barra diz **Ver cifras** e **Tocar agora** abre a ficha automaticamente. **Sugerir outra** fica na ficha móvel aberta a partir de uma recomendação.
 
 ## Importação · piloto Spotify

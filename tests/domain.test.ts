@@ -1,7 +1,23 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {importCsv,parseCsv,mergeSongs,newSong,safeFavorite,favoriteForSave,links,sourceLinks,suggest,matches,filterSongs,type SongFilters} from '../src/domain.ts';
+import {importCsv,parseCsv,mergeSongs,newSong,safeFavorite,favoriteForSave,links,listeningSearchLinks,sourceLinks,suggest,matches,filterSongs,type SongFilters} from '../src/domain.ts';
+
+test('a ficha separa buscas de escuta da busca de karaokê', () => {
+  const title = 'Canção & Refrão';
+  const artist = 'João & Banda';
+  const terms = 'Canção & Refrão João & Banda';
+  const saved = listeningSearchLinks(title, artist);
+  for (const [href, expected] of [[saved.youtube, terms], [saved.karaoke, `${terms} karaoke`]]) {
+    const url = new URL(href);
+    assert.equal(url.origin + url.pathname, 'https://www.youtube.com/results');
+    assert.deepEqual([...url.searchParams], [['search_query', expected]]);
+  }
+  const spotify = new URL(saved.spotify);
+  assert.equal(spotify.origin + decodeURIComponent(spotify.pathname), `https://open.spotify.com/search/${terms}`);
+  assert.equal(spotify.search, '');
+  assert.equal(new URL(sourceLinks(title, artist).youtube.href).searchParams.get('search_query'), `${terms} violão karaoke`);
+});
 
 test('uma faixa com links nas duas fontes abre as versões verificadas', () => {
   const sources = sourceLinks(' cedo ou TARDE ', 'NX  Zero');
