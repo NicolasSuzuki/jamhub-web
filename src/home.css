@@ -195,6 +195,8 @@
 .track-dialog { scroll-padding-block-start: calc(var(--touch-target) + 2 * var(--space-8)); }
 .home-track-dock .selected, .track-dialog .selected { border: 0; border-radius: 0; }
 .home-track-dock .selected { padding: var(--space-16); }
+.home-track-dock .with-roda-footer { padding-block-end: 0; }
+.home-track-dock[open]:has(> .with-roda-footer) > summary { display: none; }
 .track-tools .track-details-playlists { overflow-wrap: anywhere; }
 .home-track-dock .performance-actions:not(.in-roda) button { padding-inline: var(--space-12); font-size: var(--font-body); border-radius: var(--radius-pill); }
 .home-track-dock .track-tools .disclosure { border-inline: 0; border-top: 0; border-radius: 0; }
@@ -249,6 +251,32 @@
 @media (min-width: 1080px) {
   .shell.is-home.has-home-track { grid-template-columns: clamp(180px, 17.4vw, 236px) minmax(0, 1fr) clamp(244px, 22.1vw, 300px); }
   .home-track-dock { position: sticky; top: var(--space-16); align-self: start; max-height: calc(100dvh - 2 * var(--space-16)); overflow: auto; }
+  .home-track-dock[open]:has(.roda-footer) {
+    block-size: calc(100dvh - 2 * var(--space-16));
+    overflow: hidden;
+  }
+  .home-track-dock .with-roda-footer {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    block-size: calc(100dvh - 2 * var(--space-16));
+    padding: 0;
+  }
+  .home-track-dock .roda-scroll {
+    display: block;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding-inline: var(--space-16);
+    padding-block-end: var(--space-8);
+    scroll-padding-block-start: calc(var(--touch-target) + var(--space-32));
+  }
+  .home-track-dock .roda-progress {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    padding-block: var(--space-8);
+    background: var(--surface);
+  }
+  .home-track-dock .roda-footer { position: static; margin-block-start: 0; padding-inline: var(--space-16); }
   .home-dock-art { display: grid; place-items: center; min-height: 220px; margin: 0 var(--space-16); border-radius: var(--radius-lg); background: var(--category-green); }
 }
 

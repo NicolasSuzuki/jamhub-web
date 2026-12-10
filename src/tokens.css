@@ -53,6 +53,9 @@
   --font-page-heading: 26px;
   --touch-target: 44px;
   --navigation-mobile-height: 62px;
+  --roda-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --roda-page-inset: 0px;
+  --roda-footer-height: calc(1px + var(--space-48) + 2 * var(--space-8));
 
   --selected-border: #35754d;
   --selected-strong-border: #4b9969;

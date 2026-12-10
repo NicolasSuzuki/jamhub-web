@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {writeFile} from 'node:fs/promises';
+import {readFile, writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {test} from 'node:test';
 import {newSong} from '../src/domain.ts';
@@ -13,6 +13,9 @@ const tracks = [favorite, catalog, search];
 const dialog = '#home-track-dialog';
 const title = '#selected-track-title';
 const opener = '.mobile-track-open';
+const next = '.roda-footer .primary';
+const rodaPractice = '.roda-footer button:first-child';
+const rodaClose = '.roda-close';
 const play = '#play-now';
 const onlySaved = '.library-filters input[type="checkbox"]';
 const favoriteDetails = '.track-extras:has(> .favorite-form)';
@@ -60,13 +63,28 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
   const href = selector => evaluate(selector => document.querySelector(selector)?.href, selector);
   const overflow = () => evaluate(() => document.documentElement.scrollWidth > innerWidth ||
     Boolean(document.querySelector('dialog[open]')?.scrollWidth > innerWidth));
+  const footerLayout = () => evaluate(next => {
+    const button = document.querySelector(next);
+    const footer = button.closest('.roda-footer');
+    const scrollPort = footer.closest('dialog, .home-track-dock');
+    const {bottom} = footer.getBoundingClientRect();
+    const edge = scrollPort?.getBoundingClientRect().bottom ?? innerHeight;
+    const inset = scrollPort ? parseFloat(getComputedStyle(scrollPort).paddingBottom) : parseFloat(getComputedStyle(footer).bottom);
+    const {x, y, width, height} = button.getBoundingClientRect();
+    return {bottom, edge, inset, width, height,
+      hit: button.contains(document.elementFromPoint(x + width / 2, y + height / 2))};
+  }, next);
   const mainLinks = `${dialog} .selected > .chart-actions`;
   const finishOpeningFavorite = async () => {
     await click(`${trackDetails} > summary`);
     await click(`${favoriteDetails} > summary`);
   };
   const chartTaskOrder = () => evaluate(() => {
-    const sections = [...document.querySelectorAll('.selected > :is(.chart-actions, .chart-alternatives, .track-listening, .performance-actions, .track-tools)')];
+    const selected = document.querySelector('.selected');
+    const rodaBody = selected.querySelector(':scope > .roda-scroll');
+    const sections = [...(rodaBody ?? selected).children].filter(child =>
+      child.matches('.chart-actions, .chart-alternatives, .track-listening, .performance-actions, .track-tools'));
+    if (rodaBody) sections.push(selected.querySelector('.roda-footer'));
     return sections.map(section => section.classList.contains('chart-actions') ? 'cifras' : section.classList[0]);
   });
 
@@ -97,12 +115,15 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
         document.getElementById(group.getAttribute('aria-labelledby')).textContent)), ['Ouvir a música', 'Tocar junto']);
       const shortcuts = await evaluate(selector => Array.from(document.querySelectorAll(selector), link => {
         const {width, height} = link.getBoundingClientRect();
-        return {href: link.href, label: link.textContent.trim(), width, height, target: link.target, rel: link.rel,
+        return {href: link.href, label: link.textContent.trim(), accessibleLabel: link.getAttribute('aria-label'), width, height, target: link.target, rel: link.rel,
           hidden: Boolean(link.closest('details:not([open])'))};
       }), listening);
-      assert.deepEqual(shortcuts.map(({label}) => label), [
-        'Buscar no YouTube ↗', 'Buscar no Spotify ↗', 'Buscar karaokê no YouTube ↗',
-      ]);
+      const inRoda = expectedOrder.includes('roda-footer');
+      const accessibleLabels = ['Buscar no YouTube', 'Buscar no Spotify', 'Buscar karaokê no YouTube'];
+      assert.deepEqual(shortcuts.map(({label}) => label), inRoda
+        ? ['YouTube ↗', 'Spotify ↗', 'Karaokê no YouTube ↗']
+        : accessibleLabels.map(label => label + ' ↗'));
+      if (inRoda) assert.deepEqual(shortcuts.map(({accessibleLabel}) => accessibleLabel), accessibleLabels);
       for (const shortcut of shortcuts) {
         assert.ok(shortcut.width >= 44 && shortcut.height >= 44 && !shortcut.hidden, shortcut.label);
         assert.equal(shortcut.target, '_blank');
@@ -153,9 +174,9 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
     await load(390, true);
     await click('.home-action-roda');
     await touch(opener);
-    const rodaSections = ['cifras', 'chart-alternatives', 'performance-actions', 'track-listening', 'track-tools'];
+    const rodaSections = ['cifras', 'chart-alternatives', 'track-listening', 'track-tools', 'roda-footer'];
     await checkListening(favorite, rodaSections);
-    await touch('.performance-actions button:last-child');
+    await touch(next);
     assert.equal(await text(title), catalog.title);
     assert.equal(await text('.roda-progress p > strong'), '2 de 3');
     await checkListening(catalog, rodaSections);
@@ -176,7 +197,7 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
     assert.equal(await open(), true);
     assert.equal(await text(title), catalog.title);
     assert.equal(await text('.roda-progress p > strong'), '2 de 3');
-    await touch('.performance-actions button:last-child');
+    await touch(next);
     assert.equal(await text('.roda-progress p > strong'), '3 de 3');
   });
 
@@ -185,9 +206,8 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
       favoriteUrl: 'https://www.cifraclub.com.br/charlie-brown-jr/pontes-indestrutiveis/'};
     const row = '.track-row:first-child > .track-favorite';
     const saved = '.selected .saved-chart';
-    const next = '.performance-actions.in-roda button.primary';
-    const providers = '.selected > .chart-actions .provider-chart';
-    const sections = ['cifras', 'performance-actions', 'track-listening', 'track-tools'];
+    const providers = '.roda-scroll > .chart-actions .provider-chart';
+    const sections = ['cifras', 'track-listening', 'track-tools', 'roda-footer'];
 
     for (const width of [320, 390, 1440]) {
       const mobile = width < 700;
@@ -240,10 +260,36 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
         assert.deepEqual(appearance.links, matchingLinks);
         assert.equal(new URL(appearance.links[0]).searchParams.get('q'), `site:cifraclub.com.br ${pontes.title} ${pontes.artist}`);
         assert.equal(new URL(appearance.links[1]).searchParams.get('q'), `site:ultimate-guitar.com ${pontes.title} ${pontes.artist}`);
+        if (navPosition === 2) {
+          await click(rodaClose);
+          assert.equal(await focusIs('.track-row:first-child > .track'), true);
+          assert.equal(await text(title), undefined);
+          assert.match(await text('.resume-roda'), /faixa 1 de 2/);
+          await click('.track-row:first-child > .track');
+        }
+        if (navPosition !== 1) {
+          await evaluate(() => document.querySelector('.selected').scrollIntoView({block: 'start', behavior: 'instant'}));
+          const {bottom, edge, inset, hit} = await footerLayout();
+          assert.ok(hit && bottom <= edge - inset + 1, 'O rodapé fica acima da navegação em Buscar e Biblioteca');
+          await evaluate(selector => document.querySelector(`${selector} > summary`).focus(), trackDetails);
+          await press('Tab', 9);
+          assert.equal(await focusIs('.end-roda'), true);
+          await press('Tab', 9);
+          assert.equal(await focusIs(rodaPractice), true);
+          await press('Tab', 9);
+          assert.equal(await focusIs(next), true);
+          assert.equal(await focusVisible(), true);
+        }
 
-        if (navPosition === 1 && mobile) {
-          await press('Escape', 27);
-          await until(() => focusIs(opener), 'O foco voltou à barra após fechar a ficha');
+        if (navPosition === 1) {
+          if (mobile) {
+            await touch(rodaClose);
+            await until(() => focusIs(opener), 'O foco voltou à barra após fechar a ficha');
+          } else {
+            await click(rodaClose);
+            await until(() => focusIs('#desktop-track-summary'), 'O foco voltou ao resumo do painel');
+            await click('#desktop-track-summary');
+          }
         }
         assert.equal(await text(row), 'Cifra ↗');
         assert.equal(await href(row), pontes.favoriteUrl);
@@ -251,10 +297,156 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
       }
 
       if (mobile) await touch(next);
-      else await click(next);
-      if (mobile) await touch(opener);
+      else await press('Enter', 13);
+      await until(() => focusIs(title), 'O foco chega ao título após avançar pela ficha inline');
+      if (mobile) assert.equal(await open(), true);
       assert.equal(await text(title), catalog.title);
       assert.equal(await text('.roda-progress p > strong'), '2 de 2');
+    }
+  });
+
+  await t.test('rodapé da ficha permanece acessível na rolagem, com margem de segurança e foco', async () => {
+    for (const width of [320, 390, 1440]) {
+      const mobile = width < 700;
+      await load(width, mobile);
+      await click('.home-action-roda');
+      if (mobile) {
+        await touch(opener);
+        await command('Emulation.setDeviceMetricsOverride', {width, height: 1000, deviceScaleFactor: 1, mobile});
+        const {bottom, edge, hit} = await footerLayout();
+        assert.ok(hit && Math.abs(edge - bottom) < 2, 'A ficha curta também mantém o rodapé na base');
+      }
+      await command('Emulation.setDeviceMetricsOverride', {width, height: 620, deviceScaleFactor: 1, mobile});
+      if (mobile) await evaluate(() => document.documentElement.style.setProperty('--roda-safe-bottom', '34px'));
+      await finishOpeningFavorite();
+      const scrollPort = `${mobile ? dialog : '.home-track-dock'} .roda-scroll`;
+      const setScroll = amount => evaluate((selector, amount) => {
+        const port = document.querySelector(selector);
+        port.scrollTop = amount;
+        return {top: port.scrollTop, total: port.scrollHeight - port.clientHeight};
+      }, scrollPort, amount);
+
+      const initial = await setScroll(0);
+      assert.ok(initial.total > 140);
+      for (const amount of [0, 100]) {
+        assert.equal((await setScroll(amount)).top, amount);
+        const {bottom, edge, inset, height, width, hit} = await footerLayout();
+        assert.equal(inset, mobile ? 34 : 0);
+        assert.ok(hit && height >= 44 && width >= 44 && Math.abs(edge - inset - bottom) < 2, 'O avanço fica no rodapé durante a rolagem');
+      }
+      assert.equal(await overflow(), false);
+
+      await setScroll(0);
+      await evaluate(selector => document.querySelector(selector).focus(), title);
+      const keyboardStops = [];
+      for (let i = 0; i < 20; i++) {
+        await press('Tab', 9);
+        const current = await evaluate(() => {
+          const control = document.activeElement;
+          const rect = control.getBoundingClientRect();
+          return {text: control.textContent.trim(), profile: control.closest('.selected') !== null,
+            hit: control.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))};
+        });
+        assert.ok(current.profile && current.hit, `O rodapé não cobre o foco em ${current.text}`);
+        keyboardStops.push(current.text);
+        if (await focusIs(next)) break;
+      }
+      assert.ok(keyboardStops.some(label => label.includes('Toquei hoje')));
+      assert.ok(keyboardStops.some(label => label.includes('Karaokê no YouTube')));
+      assert.equal(await focusIs(next), true);
+      assert.equal(await focusVisible(), true);
+      await press('Enter', 13);
+      await until(() => focusIs(title), 'O foco chega ao título da faixa seguinte');
+      assert.equal(await text('.roda-progress p > strong'), '2 de 3');
+      assert.equal(await text(title), catalog.title);
+      if (mobile) assert.equal(await open(), true);
+      await click(next);
+      assert.equal(await text(next), 'Concluir roda');
+      assert.equal(await footerLayout().then(layout => layout.hit), true);
+      await evaluate(selector => document.querySelector(selector).focus(), next);
+      await press('Enter', 13);
+      assert.equal(await text(next), undefined);
+      await until(() => focusIs(title), 'O foco voltou à faixa ao concluir');
+      assert.equal(await evaluate(() => {
+        const heading = document.activeElement;
+        const {x, y, width, height} = heading.getBoundingClientRect();
+        return heading.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+      }), true);
+      assert.equal(await text('.selected [role="status"]'), 'Roda concluída.');
+      if (mobile) {
+        await press('Escape', 27);
+        await until(() => focusIs(opener), 'Escape devolve o foco à barra');
+      }
+    }
+  });
+
+  await t.test('ficha da roda conserva o rodapé ao trocar de favorita para catálogo, busca e conclusão', async () => {
+    const demo = JSON.parse(await readFile(new URL('../examples/repertoire-default.json', import.meta.url), 'utf8')).songs;
+    const cedo = demo.find(song => song.title === 'Cedo ou Tarde');
+    const tempo = demo.find(song => song.title === 'Tempo Perdido');
+    const queue = [cedo, tempo, catalog, search];
+    const geometry = () => evaluate(next => {
+      const {x, y, width, height} = document.querySelector(next).getBoundingClientRect();
+      return {x, y, width, height};
+    }, next);
+
+    for (const width of [320, 390, 1440]) {
+      const mobile = width < 700;
+      await load(width, mobile);
+      await evaluate(songs => localStorage.setItem('jamhub:v1:songs', JSON.stringify(songs)), queue);
+      await load(width, mobile, false);
+      await click('.home-action-roda');
+      if (mobile) await touch(opener);
+      const initial = await geometry();
+
+      for (const [index, song] of queue.entries()) {
+        assert.equal(await text(title), song.title);
+        assert.equal(await focusIs(title), true);
+        assert.equal(await text('.roda-progress p > strong'), `${index + 1} de 4`);
+        assert.equal(await text('.roda-context span'), 'Repertório');
+        assert.equal(await evaluate(() => document.querySelector('.roda-progress progress').value), index + 1);
+        assert.deepEqual(await geometry(), initial, 'O botão fica no mesmo lugar em todas as faixas');
+        assert.equal(await overflow(), false);
+        assert.equal(await evaluate(() => [...document.querySelectorAll('.roda-close, .roda-footer button, .track-listening a')].every(control => {
+          const {width, height} = control.getBoundingClientRect();
+          return width >= 44 && height >= 44;
+        })), true);
+        if (song.favoriteUrl) {
+          assert.equal(await href('.saved-chart'), song.favoriteUrl);
+          assert.equal(await text('.chart-alternatives > summary'), song === cedo ? 'Buscar outras versões' : undefined);
+          await click('.saved-chart');
+          assert.equal((await destinations()).at(-1), song.favoriteUrl);
+          assert.equal(await evaluate(() => (JSON.parse(localStorage.getItem('jamhub:v1:songs')).events ?? []).length), index);
+        } else {
+          const featured = '.track-chart-actions .featured-chart';
+          assert.match(await text(featured), song === catalog ? /Abrir cifra/ : /Buscar no Google/);
+          const url = new URL(await href(featured));
+          if (song === catalog) assert.equal(url.href, 'https://www.cifraclub.com.br/bring-me-the-horizon/doomed/');
+          else assert.equal(url.searchParams.get('q'), `site:cifraclub.com.br ${search.title} ${search.artist}`);
+        }
+        if (index === 0) {
+          await click(rodaPractice);
+          assert.match(await text(rodaPractice), /Tocada hoje/);
+          assert.deepEqual(await geometry(), initial);
+          await click(`${trackDetails} > summary`);
+          assert.equal(await text('.track-tools .practice-date'), 'Última prática: hoje');
+          assert.equal(await text('.track-details-playlists'), 'Playlists · Demonstração');
+          assert.equal(await text(`${favoriteDetails} > summary`), 'Editar cifra favorita');
+          assert.ok(await text(`${trackDetails} .groups`));
+          assert.ok(await text(`${trackDetails} select`));
+          await click(`${trackDetails} > summary`);
+        }
+        if (song === search && mobile) {
+          assert.equal(await evaluate(() => {
+            const heading = document.querySelector('#selected-track-title');
+            return Math.round(heading.clientHeight / parseFloat(getComputedStyle(heading).lineHeight));
+          }), 2);
+        }
+        assert.match(await text(next), index === queue.length - 1 ? /^Concluir roda$/ : /^Próxima música/);
+        await click(next);
+      }
+      assert.equal(await text(next), undefined);
+      assert.equal(await evaluate(() => JSON.parse(localStorage.getItem('jamhub:v1:songs')).events.length), 1);
     }
   });
 
@@ -371,10 +563,10 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
     assert.equal(await open(), false);
     await touch(opener);
     assert.equal(await text('.roda-progress p > strong'), '1 de 3');
-    await touch('.performance-actions button:last-child');
+    await touch(next);
     assert.equal(await text('.roda-progress p > strong'), '2 de 3');
-    await touch('.performance-actions button:first-child');
-    assert.match(await text('.performance-actions button:first-child'), /Tocada hoje/);
+    await touch(rodaPractice);
+    assert.match(await text(rodaPractice), /Tocada hoje/);
     await press('Escape', 27);
     await click('nav button:nth-child(2)');
     await click('.track-row .track');

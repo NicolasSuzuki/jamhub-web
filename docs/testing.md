@@ -280,6 +280,14 @@ Na prévia do Chrome, abra **Modo roda** com **Pontes Indestrutíveis** e manten
 
 O navegador abriu os quatro quadros do Figma. A ficha usa a favorita em verde e os cartões com ícone e fonte primeiro, conforme Cifras e Início desktop, com as ações reais **Abrir cifra** e **Buscar no Google**. A comparação mobile confirmou a mesma hierarquia, com as fontes empilhadas e os rótulos da interface real. [Cifras](https://www.figma.com/design/jqTu9zeKz2t7lObo1eyLLi?node-id=1-306) · [Início mobile](https://www.figma.com/design/jqTu9zeKz2t7lObo1eyLLi?node-id=1-65) · [Início desktop](https://www.figma.com/design/jqTu9zeKz2t7lObo1eyLLi?node-id=1-680) · [Design System](https://www.figma.com/design/jqTu9zeKz2t7lObo1eyLLi?node-id=1-864)
 
+## Ficha e rodapé do Modo roda
+
+Na prévia do Chrome a 320, 390 e 1440 px, a roda passou por Cedo ou Tarde e Tempo Perdido com favorita, Doomed com catálogo e uma faixa fictícia de título longo só com busca. O roteiro conferiu destinos de cifra e escuta, outras versões, os controles em **Detalhes da faixa**, o registro manual e a posição dos botões do rodapé ao avançar e concluir. No Início, o conteúdo rolou dentro da ficha enquanto o rodapé permaneceu acessível. Em Buscar e Biblioteca, o rodapé ficou dentro da ficha e acima da navegação móvel.
+
+O mesmo roteiro verificou alvos de pelo menos 44 × 44 px, ausência de rolagem horizontal, foco visível ao tabular, retorno do foco ao fechar a ficha e foco no título após avançar ou concluir. O teste móvel simulou 34 px de área segura. A conferência do recorte físico, do TalkBack e da navegação no Chrome Android e PWA instalado fica para o aceite no aparelho.
+
+Os quadros oficiais serviram de referência para o botão verde, a superfície escura e os cartões de fonte com ícone. A ficha da roda adapta essa hierarquia com cabeçalho de progresso e rodapé de prática e avanço. [Início mobile](https://www.figma.com/design/jqTu9zeKz2t7lObo1eyLLi?node-id=1-65) · [Início desktop](https://www.figma.com/design/jqTu9zeKz2t7lObo1eyLLi?node-id=1-680) · [Cifras](https://www.figma.com/design/jqTu9zeKz2t7lObo1eyLLi?node-id=1-306) · [Design System](https://www.figma.com/design/jqTu9zeKz2t7lObo1eyLLi?node-id=1-864)
+
 ## Retomada persistente do Modo roda
 
 O teste `tests/roda.browser.mjs` inicia cinco faixas e recarrega no mesmo clique que inicia ou avança. Abre uma aba de teste no lugar de **Minha cifra**, volta à mesma faixa, reabre a aplicação e confirma **Retomar roda · faixa 3 de 5**, seguida pela **4 de 5** na ordem original. Também cobre conclusão e encerramento seguidos de recarga, JSON inválido, IDs removidos, falhas simuladas de leitura, gravação e exclusão da fila e substituição da biblioteca com os mesmos IDs. A prática continuou gravando e o backup exportado manteve o formato v2, com repertório e histórico.

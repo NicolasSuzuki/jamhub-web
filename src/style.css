@@ -141,9 +141,64 @@ input[aria-invalid=true]{border-color:#ffb4b4}
 .track-listening .sources a span{color:var(--muted)}
 .performance-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
 .performance-actions button,.end-roda{min-height:48px}
-.performance-actions.in-roda button { border-radius: var(--radius-pill); }
-.performance-actions.in-roda .primary { display: flex; align-items: center; justify-content: center; gap: var(--space-4); }
-.performance-actions .practice-done{border-color:#4b9969;background:#24392c;color:#b4f4c7;cursor:default}
+.practice-done{border-color:var(--selected-strong-border);background:#24392c;color:var(--selected-text);cursor:default}
+.with-roda-footer { padding-block-end: 0; }
+.roda-header-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  margin-block-end: var(--space-4);
+}
+.roda-header-row p { flex: 1; min-width: 0; align-items: center; margin: 0; }
+.roda-context { display: grid; gap: 2px; line-height: 1.25; overflow-wrap: anywhere; }
+.roda-context strong { color: var(--category-purple-text); }
+.roda-close { min-width: var(--touch-target); min-height: var(--touch-target); padding: var(--space-8); font-size: var(--font-body); }
+.with-roda-footer .roda-progress { margin-block-end: var(--space-8); }
+.with-roda-footer .selected-meta h2 { font-size: clamp(22px, 5vw, 24px); }
+.roda-scroll > .track-chart-actions { margin-block-start: var(--space-12); }
+.with-roda-footer .track-chart-actions .provider-chart {
+  min-height: var(--touch-target);
+  padding: var(--space-4) var(--space-8);
+  border-radius: var(--radius-md);
+}
+.with-roda-footer .chart-source-icon { width: var(--space-32); height: var(--space-32); }
+.with-roda-footer .chart-source-text { gap: 2px; }
+.with-roda-footer .track-listening [role="group"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-8);
+}
+.with-roda-footer .track-listening p { flex: 0 0 90px; margin: 0; }
+.with-roda-footer .track-listening .sources { gap: var(--space-4); }
+.with-roda-footer .track-listening a { padding-inline: var(--space-8); }
+.roda-scroll > .end-roda { font-size: var(--font-body); }
+.roda-scroll { display: contents; }
+.roda-footer {
+  position: sticky;
+  inset-block-end: var(--roda-page-inset);
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, min(40%, 10rem)) minmax(0, 1fr);
+  gap: var(--space-8);
+  margin-block-start: var(--space-12);
+  padding-block: var(--space-8);
+  border-block-start: 1px solid var(--border);
+  background: var(--surface);
+}
+.roda-footer button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 var(--space-4);
+  padding: var(--space-4) var(--space-8);
+  min-height: var(--space-48);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-body);
+  line-height: 1.2;
+}
+.roda-footer .primary { flex-wrap: nowrap; }
 .end-roda{background:transparent;border:0;color:var(--muted);padding-inline:0;text-decoration:underline;text-underline-offset:4px}
 .end-roda:hover{background:transparent;color:#f4f4f4}
 .track-extras .groups{margin:12px}
@@ -165,8 +220,8 @@ input[aria-invalid=true]{border-color:#ffb4b4}
   .data-tools-content > .panel{padding:12px}
   .chart-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   .chart-actions .saved-chart{grid-column:1/-1;justify-content:space-between;min-height:48px}
-  .performance-actions.in-roda{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}
   .performance-actions button{padding-inline:8px}
+  .with-roda-footer .selected-meta h2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   nav{gap:8px}
   .nav{display:grid;place-items:center;min-height:48px;padding:8px}
   .nav-icon{display:block}
@@ -261,6 +316,32 @@ input[aria-invalid=true]{border-color:#ffb4b4}
 .track-dialog{position:fixed;inset:0;width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);border:0;background:var(--panel);color:inherit;overflow:auto}
 .track-dialog-top{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:var(--space-8);padding:8px 15px;background:var(--panel);font-weight:700}
 .track-dialog-top button{min-height:var(--touch-target)}
+.track-dialog .with-roda-footer {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  block-size: 100%;
+  padding: 0;
+}
+.track-dialog:has(.roda-footer) {
+  padding-block-end: var(--roda-safe-bottom);
+  overflow: hidden;
+}
+.track-dialog .roda-scroll {
+  display: block;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-inline: var(--space-16);
+  padding-block-end: var(--space-8);
+  scroll-padding-block-start: calc(var(--touch-target) + var(--space-32));
+}
+.track-dialog .roda-progress {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  padding-block: var(--space-8);
+  background: var(--surface);
+}
+.track-dialog .roda-footer { position: static; margin-block-start: 0; padding-inline: var(--space-16); }
 .home-repertoire-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 .home-repertoire-heading h2{margin:0}
 .home-repertoire-heading button,.demo-management button{min-height:var(--touch-target)}
@@ -268,6 +349,10 @@ body:has(.track-dialog[open]){overflow:hidden}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(max-width:700px){.shell.has-home-track>main{padding-bottom:calc(152px + env(safe-area-inset-bottom))}}
 @media(max-width:700px){
+  :root { --roda-page-inset: calc(1px + var(--navigation-mobile-height) + var(--roda-safe-bottom)); }
   html:has(.shell){scroll-padding-bottom:calc(72px + env(safe-area-inset-bottom))}
   html:has(.has-home-track){scroll-padding-bottom:calc(140px + env(safe-area-inset-bottom))}
+}
+html:has(main .roda-footer) {
+  scroll-padding-block-end: calc(var(--roda-page-inset) + var(--roda-footer-height) + var(--space-8));
 }

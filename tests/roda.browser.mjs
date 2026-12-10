@@ -11,7 +11,7 @@ const favoriteUrl = 'https://www.cifraclub.com.br/artista/faixa/';
 const tracks = ['Abertura', 'Segunda', 'Terceira', 'Quarta', 'Final'].map(title =>
   ({...newSong(title, 'Artista de teste', 'Roteiro'), favoriteUrl}));
 const roda = '.home-action-roda';
-const next = '.performance-actions.in-roda .primary';
+const next = '.roda-footer .primary';
 const end = '.end-roda';
 const title = '#selected-track-title';
 const position = '.roda-progress p > strong';
@@ -129,7 +129,7 @@ test('retomada persistente do Modo roda na prévia', {timeout: 45_000}, async t 
       await removeExamples();
       assert.equal(JSON.parse(await library()).songs.length, 0);
       await peerClick(next);
-      await until(async () => /O repertório mudou em outra aba/.test(await peerText('main > .form-feedback.error')),
+      await until(async () => /O repertório mudou em outra aba/.test(await peerText('.form-feedback.error')),
         'A aba com o repertório antigo foi instruída a recarregar');
       await readdExamples();
       assert.equal(JSON.parse(await library()).songs.length, 39);
@@ -444,7 +444,7 @@ test('retomada persistente do Modo roda na prévia', {timeout: 45_000}, async t 
     await step('Segunda', '2 de 5');
     assert.match(await text('.selected .form-feedback.error'), /Não foi possível salvar a posição/);
     assert.equal((await queue()).index, 0);
-    await click('.performance-actions button:first-child');
+    await click('.roda-footer button:first-child');
     assert.equal(JSON.parse(await library()).events.length, 1);
     await openPage({blocked: true});
     assert.equal(await text(roda), 'Modo roda');
@@ -495,7 +495,7 @@ test('retomada persistente do Modo roda na prévia', {timeout: 45_000}, async t 
     assert.equal(await text(roda), 'Modo roda');
     await click(roda);
     await click(next);
-    await click('.performance-actions button:first-child');
+    await click('.roda-footer button:first-child');
     assert.equal(JSON.parse(await library()).rodaScope, scope);
     await openPage();
     assert.match(await text(roda), /Retomar roda.*Faixa 2 de 5/s);
