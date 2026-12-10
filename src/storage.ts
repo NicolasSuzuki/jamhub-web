@@ -6,8 +6,9 @@ const unavailableError = 'O armazenamento do JamHub está inacessível. Permita 
 const changedError = 'Os dados locais mudaram desde a prévia. Recarregue o JamHub e selecione o backup novamente.';
 export function isStoredSong(x:unknown):x is Song {if(!x||typeof x!=='object')return false;const s=x as Song;return typeof s.title==='string'&&typeof s.artist==='string'&&s.id===songKey(s.title,s.artist)&&Array.isArray(s.playlists)&&s.playlists.every(v=>typeof v==='string')&&Array.isArray(s.groups)&&s.groups.every(g=>GROUPS.includes(g))&&STATUSES.includes(s.status)&&(s.lastPlayed===null||typeof s.lastPlayed==='string')&&(s.favoriteUrl===undefined||!!safeFavorite(s.favoriteUrl));}
 export type Library = {songs: Song[]; events: PracticeEvent[]};
+type LocalLibrary = Library & {rodaScope?: string};
 export type LibraryRead = Library & (
-  {status: 'ready'; error: ''}
+  {status: 'ready'; error: ''; rodaScope?: string}
   | {status: 'corrupt'; error: string; original: string}
   | {status: 'unavailable'; error: string}
 );
@@ -25,7 +26,11 @@ export function loadLibrary(): LibraryRead {
     if (Array.isArray(data) && data.every(isStoredSong)) return {status: 'ready', songs: data, events: [], error: ''};
     if (data && typeof data === 'object' && 'version' in data && data.version === 2 &&
       'songs' in data && Array.isArray(data.songs) && data.songs.every(isStoredSong) && 'events' in data) {
-      return {status: 'ready', songs: data.songs, events: validateEvents(data.events, data.songs), error: ''};
+      const saved: LibraryRead = {status: 'ready', songs: data.songs, events: validateEvents(data.events, data.songs), error: ''};
+      if ('rodaScope' in data && typeof data.rodaScope === 'string' && /^[a-f0-9]{32}$/.test(data.rodaScope)) {
+        saved.rodaScope = data.rodaScope;
+      }
+      return saved;
     }
   } catch {
     // Preserve the exact stored string even if parsing or validation failed.
@@ -34,11 +39,11 @@ export function loadLibrary(): LibraryRead {
     error: 'A biblioteca local está corrompida. Escolha um backup do JamHub para substituir o repertório e preservar uma cópia dos dados originais.'};
 }
 
-function serializeLibrary({songs, events}: Library) {
-  return JSON.stringify({version: 2, songs, events: validateEvents(events, songs)});
+function serializeLibrary({songs, events, rodaScope}: LocalLibrary) {
+  return JSON.stringify({version: 2, songs, events: validateEvents(events, songs), rodaScope});
 }
 
-export function saveLibrary(library: Library) {
+export function saveLibrary(library: LocalLibrary) {
   localStorage.setItem(KEY, serializeLibrary(library));
 }
 
@@ -63,7 +68,7 @@ export function readRecoveryCopy(id: string) {
   return localStorage.getItem(recoveryPrefix + id);
 }
 
-export function recoverLibrary(reviewed: Extract<LibraryRead, {status: 'corrupt'}>, replacement: Library) {
+export function recoverLibrary(reviewed: Extract<LibraryRead, {status: 'corrupt'}>, replacement: LocalLibrary) {
   const {original} = reviewed;
   const restored = serializeLibrary(replacement);
   function checkOriginal() {

@@ -71,11 +71,11 @@ export async function startChromePreview(t) {
       errors.push(details.exception?.description ?? details.text);
     }
   });
-  function command(method, params = {}) {
+  function command(method, params = {}, sessionId) {
     return new Promise((resolve, reject) => {
       const id = ++nextId;
       pending.set(id, {resolve, reject});
-      socket.send(JSON.stringify({id, method, params}));
+      socket.send(JSON.stringify({id, method, params, sessionId}));
     });
   }
   async function evaluate(fn, ...args) {

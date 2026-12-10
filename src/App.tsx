@@ -1,6 +1,7 @@
 import {Fragment, useEffect, useRef, useState} from 'react';
 import {GROUPS, STATUSES, favoriteForSave, filterSongs, importCsv, isReviewEligible, links, listeningSearchLinks, mergeSongs, newSong, sourceLinks, suggest, type Group, type Song, type Status, type SuggestionMode} from './domain';
 import {loadLibrary, recoverLibrary, saveLibrary, type Library, type LibraryRead} from './storage';
+import {createRodaToken, discardRodaView, emptyRodaRevision, loadRoda, reconcileRoda, sameRodaRevision, saveRoda, type Roda, type RodaState} from './roda';
 import {localDay, type PracticeEvent} from './practice';
 import Evolution from './Evolution';
 import BackupPanel from './BackupPanel';
@@ -43,6 +44,7 @@ const practiceDate = new Intl.DateTimeFormat('pt-BR', {dateStyle: 'medium'});
 const demoSongs = parseBackup(demoBackup);
 const homePreviewSize = 5;
 const emptyFilters = {query: '', group: 'Todos' as Group | 'Todos', status: 'Todos' as Status | 'Todos', playlist: '', onlySavedCharts: false};
+const changedRodaLibrary = 'O repertório mudou em outra aba. Recarregue o JamHub antes de usar a roda.';
 
 export default function App({showImport = false, initialLibrary = false, initialMessage, spotifySession, onOpenSpotify, onSpotifyDisconnect}: {
   showImport?: boolean;
@@ -55,6 +57,7 @@ export default function App({showImport = false, initialLibrary = false, initial
   const [library, setLibrary] = useState(loadLibrary);
   const {songs, events} = library;
   const libraryReady = library.status === 'ready';
+  const rodaScope = libraryReady ? library.rodaScope : undefined;
   const [today, setToday] = useState(() => localDay(new Date()));
   const [trackWriteError, setTrackWriteError] = useState('');
   const [message, setMessage] = useState(initialMessage);
@@ -85,7 +88,7 @@ export default function App({showImport = false, initialLibrary = false, initial
   const latestSongs = useRef(songs);
   const latestEvents = useRef(events);
   const suggestionRounds = useRef(new Map<SuggestionMode, {scope: string; shown: Set<string>}>());
-  const [roda, setRoda] = useState<{ids: string[]; index: number; label: string}>();
+  const [{roda, revision: rodaRevision, error: rodaError}, setRodaState] = useState<RodaState>(() => libraryReady ? loadRoda(songs, rodaScope) : {});
   const [rodaNotice, setRodaNotice] = useState('');
   const selectedHeading = useRef<HTMLHeadingElement>(null);
   const trackDialog = useRef<HTMLDialogElement>(null);
@@ -115,6 +118,7 @@ export default function App({showImport = false, initialLibrary = false, initial
   const demoRemovals = tab === 'library' && !currentSession ? removableDemoSongs(songs, demoSongs) : undefined;
   if (demoRemovals?.size) for (const event of events) demoRemovals.delete(event.songId);
   const hasHomeTrack = tab === 'home' && Boolean(active);
+  const showRodaErrorInTrack = active && (hasHomeTrack || (hasLibraryView && !currentSession && visible.includes(active)));
 
   useEffect(() => {
     const refresh = () => setToday(localDay(new Date()));
@@ -184,26 +188,26 @@ export default function App({showImport = false, initialLibrary = false, initial
     navigate('search', 'manual-track-title');
   }
 
-  function showSavedLibrary(saved: Library) {
+  function showSavedLibrary(saved: Library & {rodaScope?: string}) {
     latestSongs.current = saved.songs;
     latestEvents.current = saved.events;
     setLibrary({...saved, status: 'ready', error: ''});
     setMessage('');
   }
 
-  function commit(next: Song[], nextEvents = latestEvents.current) {
+  function commit(next: Song[], nextEvents = latestEvents.current, nextRodaScope = rodaScope) {
     if (!libraryReady) {
       setMessage(library.error);
       return false;
     }
     try {
       const current = loadLibrary();
-      if (current.status !== 'ready' || JSON.stringify(current.songs) !== JSON.stringify(latestSongs.current) ||
+      if (current.status !== 'ready' || current.rodaScope !== rodaScope || JSON.stringify(current.songs) !== JSON.stringify(latestSongs.current) ||
         JSON.stringify(current.events) !== JSON.stringify(latestEvents.current)) {
         setMessage('O repertório mudou em outra página. Recarregue antes de salvar.');
         return false;
       }
-      const saved = {songs: next, events: nextEvents};
+      const saved = {songs: next, events: nextEvents, rodaScope: nextRodaScope};
       saveLibrary(saved);
       showSavedLibrary(saved);
       return true;
@@ -232,7 +236,7 @@ export default function App({showImport = false, initialLibrary = false, initial
   }
 
   function choose(song: Song, {keepRoda = false, openMobileTrack = false, focusTrack = true} = {}) {
-    if (!keepRoda) setRoda(undefined);
+    if (!keepRoda && roda) storeRoda(undefined);
     setRodaNotice('');
     setSuggestionMode(undefined);
     setSuggestionNotice(undefined);
@@ -314,19 +318,56 @@ export default function App({showImport = false, initialLibrary = false, initial
   function removeDemo() {
     if (!demoRemovals?.size) return;
     const current = loadLibrary();
-    if (current.error || JSON.stringify(current.songs) !== JSON.stringify(latestSongs.current)) {
+    if (current.status !== 'ready' || current.rodaScope !== rodaScope ||
+      JSON.stringify(current.songs) !== JSON.stringify(latestSongs.current)) {
       setMessage('O repertório mudou. Recarregue antes de remover os exemplos.');
       return;
     }
-    if (commit(current.songs.filter(song => !demoRemovals.has(song.id)))) {
-      if (selected && demoRemovals.has(selected)) setSelected(undefined);
-      setRoda(undefined);
-      suggestionRounds.current.clear();
-      clearFilters();
-      setReviewDemoRemoval(false);
-      setMessage('Exemplos removidos. As músicas com alterações foram preservadas.');
-      setFocusTarget('page-title');
+    const remainingSongs = current.songs.filter(song => !demoRemovals.has(song.id));
+    const saved = loadRoda(current.songs, rodaScope);
+    const currentRoda = sameRodaRevision(saved.revision, rodaRevision) && roda ? roda : saved.roda;
+    let remainingRoda = currentRoda && reconcileRoda(currentRoda, remainingSongs);
+    const nextScope = createRodaToken();
+    const keepsSession = Boolean(remainingRoda && saved.revision?.raw && remainingRoda.sessionId === saved.revision.sessionId);
+    let nextRevision = emptyRodaRevision;
+    if (remainingSongs.length > 0 && !saved.revision) {
+      setMessage('Não foi possível conferir a roda salva. Verifique o armazenamento antes de remover os exemplos.');
+      return;
     }
+    if (remainingRoda) {
+      if (!keepsSession) remainingRoda = {...remainingRoda, sessionId: createRodaToken()};
+      const copied = saveRoda(remainingRoda, nextScope, emptyRodaRevision, keepsSession ? 'carry' : 'start');
+      if (copied.status !== 'saved') {
+        setMessage('Não foi possível preservar a roda antes de remover os exemplos. Verifique o armazenamento e tente novamente.');
+        return;
+      }
+      nextRevision = copied.revision;
+    }
+    function discardStagedRoda() {
+      if (!remainingRoda) return;
+      if (keepsSession) discardRodaView(remainingRoda.sessionId, nextScope);
+      else saveRoda(undefined, nextScope);
+    }
+    if (remainingSongs.length > 0 && !sameRodaRevision(loadRoda(current.songs, rodaScope).revision, saved.revision)) {
+      discardStagedRoda();
+      setMessage('A roda mudou em outra aba. Confirme a remoção novamente.');
+      return;
+    }
+    // Rotate the scope with the library write, even if the old key cannot be removed.
+    if (!commit(remainingSongs, latestEvents.current, nextScope)) {
+      discardStagedRoda();
+      return;
+    }
+    if (keepsSession && remainingRoda) discardRodaView(remainingRoda.sessionId, rodaScope);
+    else saveRoda(undefined, rodaScope);
+    const latest = loadRoda(remainingSongs, nextScope);
+    setRodaState(latest.revision ? latest : {roda: remainingRoda, revision: nextRevision, error: latest.error});
+    if (selected && demoRemovals.has(selected)) setSelected(undefined);
+    suggestionRounds.current.clear();
+    clearFilters();
+    setReviewDemoRemoval(false);
+    setMessage('Exemplos removidos. As músicas com alterações foram preservadas.');
+    setFocusTarget('page-title');
   }
 
   function recommend(mode: SuggestionMode, from: 'home' | 'play-now' | 'track' | 'card' = 'home') {
@@ -359,12 +400,42 @@ export default function App({showImport = false, initialLibrary = false, initial
     }
   }
 
+  function storeRoda(next: Roda | undefined) {
+    const storedLibrary = loadLibrary();
+    if (storedLibrary.status === 'ready' && storedLibrary.rodaScope !== rodaScope) {
+      setRodaState({error: changedRodaLibrary});
+      return false;
+    }
+    const expected = rodaRevision ?? emptyRodaRevision;
+    const starting = Boolean(next && next.sessionId !== expected.sessionId);
+    const saved = storedLibrary.status === 'ready' ? saveRoda(next, rodaScope, expected, starting ? 'start' : 'update') : undefined;
+    if (saved?.status === 'changed') {
+      const latestLibrary = loadLibrary();
+      if (latestLibrary.status === 'ready' && latestLibrary.rodaScope !== rodaScope) {
+        setRodaState({error: changedRodaLibrary});
+        return false;
+      }
+      const latest = loadRoda(latestSongs.current, rodaScope);
+      setRodaState({...latest, error: latest.error ?? (latest.roda
+        ? 'A roda mudou em outra aba. Use Retomar roda para voltar à posição salva.'
+        : 'A roda foi encerrada em outra aba. Use Modo roda para iniciar uma nova.')});
+      return false;
+    }
+    if (saved?.status !== 'saved' && !next) {
+      setRodaState({roda, revision: rodaRevision, error: 'Não foi possível apagar a roda salva. Verifique o armazenamento e tente encerrar novamente.'});
+      return false;
+    }
+    setRodaState({roda: next, revision: saved?.status === 'saved' ? saved.revision : rodaRevision, error: saved?.status === 'saved' ? undefined :
+      'Não foi possível salvar a posição da roda. Ela pode voltar à última posição salva ao reabrir o JamHub.'});
+    return true;
+  }
+
   function startRoda() {
     setTab('home');
     if (roda) {
       const song = songs.find(song => song.id === roda.ids[roda.index]);
       if (song) {
-        choose(song, {keepRoda: true});
+        if (storeRoda(roda)) choose(song, {keepRoda: true});
         return;
       }
     }
@@ -375,7 +446,8 @@ export default function App({showImport = false, initialLibrary = false, initial
       if (tab !== 'home') setFocusTarget('page-title');
       return;
     }
-    setRoda({ids: candidates.map(song => song.id), index: 0, label: homeFilters.group === 'Todos' ? 'Repertório' : homeFilters.group});
+    if (!storeRoda({ids: candidates.map(song => song.id), index: 0,
+      label: homeFilters.group === 'Todos' ? 'Repertório' : homeFilters.group, sessionId: createRodaToken()})) return;
     setMessage('');
     choose(first, {keepRoda: true});
   }
@@ -388,14 +460,13 @@ export default function App({showImport = false, initialLibrary = false, initial
       finishRoda('Roda concluída.');
       return;
     }
-    setRoda({...roda, index});
+    if (!storeRoda({...roda, index})) return;
     setTab('home');
     choose(next, {keepRoda: true});
   }
 
   function finishRoda(notice: string) {
-    setRoda(undefined);
-    setRodaNotice(notice);
+    if (storeRoda(undefined)) setRodaNotice(notice);
     selectedHeading.current?.focus({preventScroll: true});
   }
 
@@ -451,10 +522,12 @@ export default function App({showImport = false, initialLibrary = false, initial
     }
 
     if (reviewed.status === 'unavailable') return reviewed.error;
+    // A successful restore invalidates the previous queue in the same write as the library.
+    const restored = {...replacement, rodaScope: createRodaToken()};
     if (reviewed.status === 'corrupt') {
       try {
-        recoverLibrary(reviewed, replacement);
-        showSavedLibrary(replacement);
+        recoverLibrary(reviewed, restored);
+        showSavedLibrary(restored);
       } catch (error) {
         return error instanceof Error ? error.message : 'Não foi possível recuperar a biblioteca. Recarregue e selecione o backup novamente.';
       }
@@ -462,11 +535,11 @@ export default function App({showImport = false, initialLibrary = false, initial
       const current = loadLibrary();
       if (current.status === 'unavailable') return current.error;
       if (current.status === 'corrupt') return 'A biblioteca ficou ilegível desde a prévia. Recarregue o JamHub para iniciar a recuperação.';
-      if (JSON.stringify(current.songs) !== JSON.stringify(reviewed.songs) ||
+      if (current.rodaScope !== reviewed.rodaScope || JSON.stringify(current.songs) !== JSON.stringify(reviewed.songs) ||
         JSON.stringify(current.events) !== JSON.stringify(reviewed.events)) {
         return 'A biblioteca mudou desde a revisão. Recarregue o app e selecione o backup novamente.';
       }
-      if (!commit(replacement.songs, replacement.events)) {
+      if (!commit(restored.songs, restored.events, restored.rodaScope)) {
         return 'Não foi possível gravar o backup. Verifique o armazenamento do navegador.';
       }
     }
@@ -477,7 +550,8 @@ export default function App({showImport = false, initialLibrary = false, initial
     setFavoriteFeedback('');
     setFavoriteError(false);
     suggestionRounds.current.clear();
-    setRoda(undefined);
+    saveRoda(undefined, rodaScope);
+    setRodaState({revision: emptyRodaRevision});
     setRodaNotice('');
     setHomeFilters(emptyFilters);
     setLibraryFilters(emptyFilters);
@@ -567,6 +641,7 @@ export default function App({showImport = false, initialLibrary = false, initial
       </p>
       <progress value={currentRoda.index + 1} max={currentRoda.ids.length} aria-label="Posição na roda" />
     </div> : null}
+    {rodaError && showRodaErrorInTrack && <p className="form-feedback error" role="status">{rodaError}</p>}
     <div className="selected-meta">
       <h2 id="selected-track-title" ref={selectedHeading} tabIndex={-1}>{active.title}</h2>
       <p className="selected-artist">{active.artist}</p>
@@ -692,6 +767,8 @@ export default function App({showImport = false, initialLibrary = false, initial
         {hasLibraryView && songTotal > 0 && <span className="pill">{songCount(songTotal)}</span>}
       </header>
       {message && <div role="status" className="message">{message}<button className="message-dismiss" aria-label="Fechar aviso" onClick={() => setMessage('')}>×</button></div>}
+      {rodaError && (!showRodaErrorInTrack || (hasHomeTrack && (mobile || !dockOpen))) &&
+        <p className="form-feedback error" role="status">{rodaError}</p>}
       {!libraryReady && (tab !== 'library' || currentSession) && <section className="panel">
         <h2>Biblioteca local indisponível</h2>
         <p>{library.error}</p>

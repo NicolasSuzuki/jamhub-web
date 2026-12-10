@@ -74,6 +74,7 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
     const locationUrl = new URL(location.href);
     if (locationUrl.searchParams.has('seed')) {
       localStorage.setItem('jamhub:v1:songs', ${JSON.stringify(JSON.stringify(tracks))});
+      localStorage.removeItem('jamhub:v1:roda');
       locationUrl.searchParams.delete('seed');
       history.replaceState(null, '', locationUrl);
     }

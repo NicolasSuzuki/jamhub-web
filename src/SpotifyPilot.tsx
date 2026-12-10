@@ -181,7 +181,7 @@ export default function SpotifyPilot({clientId, connection}: {
     try {
       const imported = sessionTracks.map(({title, artist}) => newSong(title, artist, localPlaylistName.trim() || 'Importação Spotify'));
       const next = mergeSongs(library.songs, imported);
-      saveLibrary({songs: next, events: library.events});
+      saveLibrary({...library, songs: next});
       setImportMessage(`Importação concluída. Músicas novas: ${next.length - library.songs.length}.`);
       setSession(undefined);
       openLibrary();

@@ -239,7 +239,7 @@ Para repetir a suíte completa de navegador, defina `JAMHUB_CHROME` com o execut
 
 ```powershell
 npm run build
-node --experimental-strip-types --test tests/home-track.browser.mjs tests/library-data.browser.mjs tests/search-query.browser.mjs tests/evolution.browser.mjs
+node --experimental-strip-types --test tests/home-track.browser.mjs tests/library-data.browser.mjs tests/search-query.browser.mjs tests/evolution.browser.mjs tests/roda.browser.mjs
 ```
 
 O Chrome de desktop recebe arquivos por automação. O bloqueio e a quota são simulados. Os atalhos de cifra têm os destinos interceptados para verificação de URL.
@@ -279,3 +279,15 @@ Na roda, o Chrome abriu uma aba de teste no lugar do YouTube. Ao fechá-la, a fi
 Na prévia do Chrome, abra **Modo roda** com **Pontes Indestrutíveis** e mantenha essa faixa ao passar por **Buscar** e **Biblioteca**. A 320, 390 e 1440 px, o roteiro `tests/home-track.browser.mjs` conferiu **Minha cifra** em verde, as duas fontes com seus ícones e destinos, alvos de pelo menos 44 × 44 px, ausência de rolagem horizontal e o mesmo atalho secundário **Cifra ↗** na linha. As fontes ficaram empilhadas nas fichas estreitas e lado a lado nas fichas inline de desktop. **Próxima música** ficou após as cifras e antes da escuta, com posição preservada entre telas e avanço de uma faixa ao acionar o botão.
 
 O navegador abriu os quatro quadros do Figma. A ficha usa a favorita em verde e os cartões com ícone e fonte primeiro, conforme Cifras e Início desktop, com as ações reais **Abrir cifra** e **Buscar no Google**. A comparação mobile confirmou a mesma hierarquia, com as fontes empilhadas e os rótulos da interface real. [Cifras](https://www.figma.com/design/jqTu9zeKz2t7lObo1eyLLi?node-id=1-306) · [Início mobile](https://www.figma.com/design/jqTu9zeKz2t7lObo1eyLLi?node-id=1-65) · [Início desktop](https://www.figma.com/design/jqTu9zeKz2t7lObo1eyLLi?node-id=1-680) · [Design System](https://www.figma.com/design/jqTu9zeKz2t7lObo1eyLLi?node-id=1-864)
+
+## Retomada persistente do Modo roda
+
+O teste `tests/roda.browser.mjs` inicia cinco faixas e recarrega no mesmo clique que inicia ou avança. Abre uma aba de teste no lugar de **Minha cifra**, volta à mesma faixa, reabre a aplicação e confirma **Retomar roda · faixa 3 de 5**, seguida pela **4 de 5** na ordem original. Também cobre conclusão e encerramento seguidos de recarga, JSON inválido, IDs removidos, falhas simuladas de leitura, gravação e exclusão da fila e substituição da biblioteca com os mesmos IDs. A prática continuou gravando e o backup exportado manteve o formato v2, com repertório e histórico.
+
+O mesmo roteiro abriu duas abas antes de iniciar a roda, avançou para **2 de 39** em uma delas e removeu os exemplos pela outra. Repor a amostra e recarregar ofereceu **Modo roda**, inclusive no ensaio em uma aba com a exclusão da chave bloqueada. Um avanço atrasado após o encerramento e uma tentativa de encerrar a partir de uma posição desatualizada foram recusados. Na remoção parcial, as duas faixas restantes conservaram a ordem. Uma falha ao copiar essa fila deixou o repertório e a fila anteriores intactos até a nova tentativa.
+
+Em outro ensaio, o teste encerrou a roda na segunda aba entre a leitura da posição e a gravação do avanço pela primeira. A gravação atrasada chegou ao armazenamento e o teste bloqueou a limpeza dela. O marcador da sessão permaneceu removido e o JamHub mostrou **Modo roda** após recarregar. O avanço grava apenas a posição de uma sessão existente. Um novo início é a ação que publica o marcador de outra sessão.
+
+Com o depurador do Chrome, a primeira aba pausou antes de gravar a segunda faixa. A outra aba avançou até **3 de 5**. Mesmo depois que a primeira gravou a posição **2 de 5**, a recarga retomou em **3 de 5**. Cada avanço grava uma entrada distinta na ordem original da sessão, e a retomada usa a posição mais adiante. O roteiro também confirmou que a gravação atrasada fica isolada quando outra roda já começou e que a remoção parcial mantém o avanço ocorrido durante a gravação da biblioteca.
+
+Para o aceite no Chrome Android e no PWA instalado, use cinco faixas de teste. Avance à terceira, abra a cifra e volte. Feche o JamHub, reabra pela mesma origem e perfil, toque **Retomar roda** e confirme a terceira e a próxima faixa. Encerre a roda, reabra novamente e confira que o botão voltou a **Modo roda**. Repita no PWA com conexão e registre se o retorno veio do navegador ou de um app externo. Esse ensaio físico segue pendente.

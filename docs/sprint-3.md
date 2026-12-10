@@ -14,7 +14,9 @@ No navegador do Codex, Clássicos e MPB sem faixas mostrou o aviso, Internaciona
 
 ## S3-03 — Modo roda
 
-Implementada e validada localmente. O Modo roda usa as faixas visíveis ao iniciar e percorre a ordem da biblioteca. O cartão mostra a posição, a cifra, Toquei hoje e os controles para avançar ou encerrar. A fila fica na sessão e a prática só é registrada ao usar Toquei hoje.
+O Modo roda usa as faixas visíveis ao iniciar e percorre a ordem da biblioteca. O cartão mostra a posição, a cifra, Toquei hoje e os controles para avançar ou encerrar. A prática é registrada ao usar Toquei hoje.
+
+**Retomada local.** Ao iniciar ou avançar, o JamHub salva a ordem, a posição e o nome do recorte no navegador. Ao reabrir na mesma origem e no mesmo perfil, use **Retomar roda**. O JamHub pula faixas removidas. Se a atual sumiu, a retomada passa para a próxima disponível na ordem original. Remover a amostra descarta a fila quando nenhuma das próximas faixas permanece e preserva a fila restante quando possível. **Concluir roda**, **Encerrar roda** e aplicar um backup dispensam a fila anterior. O arquivo de backup continua contendo apenas repertório e histórico.
 
 Na prévia mobile de 390 px, a roda percorreu as três faixas de Emo e Rock, exibiu a posição de 1 de 3 a 3 de 3, manteve o acesso à cifra e exibiu a data depois de Toquei hoje. A sessão foi encerrada pela interface, sem rolagem horizontal. A rodada de desenvolvimento terminou com 35 testes, typecheck e build aprovados.
 
