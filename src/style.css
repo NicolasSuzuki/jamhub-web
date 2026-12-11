@@ -128,9 +128,6 @@ input[aria-invalid=true]{border-color:#ffb4b4}
 .sources.track-chart-actions :is(.saved-chart, .featured-chart):hover { background: var(--primary-hover); }
 .featured-chart .chart-source-text, .featured-chart .chart-source-text strong { color: var(--on-primary); }
 .featured-chart .chart-external-icon { filter: brightness(0); }
-.track-chart-actions.chart-search-options .provider-chart { border-color: var(--selected-strong-border); background: var(--selected-surface); }
-.track-chart-actions.chart-search-options .provider-chart:hover { border-color: var(--primary); background: var(--surface-hover); }
-.chart-search-options .chart-source-text { color: var(--selected-text); }
 .selected > .chart-alternatives { margin: 0 0 var(--space-8); }
 .selected > .track-chart-actions:has(+ .chart-alternatives) { margin-bottom: 0; }
 .track-listening{display:grid;gap:var(--space-8);margin-block:var(--space-12);min-width:0}
