@@ -12,7 +12,7 @@ Uso pessoal, orçamento adicional de R$ 0/mês, React + TypeScript + Vite e Clou
 | 5 | Importação direta do Spotify | Piloto publicado. Retorno geral positivo no Android. Leitura e paginação verificadas no piloto local com 101 itens e zero ignorados. Seletor pelo nome validado localmente com respostas sintéticas. Importação permanente depende da validação do tratamento dos dados. [Decisão e aceite](sprint-5.md) |
 | 6 | Descoberta de cifras | Catálogo ampliado e busca sob demanda validada no piloto local. Integração pública ainda em avaliação. [Plano](sprint-6.md) |
 | 7 | Histórico e estatísticas de prática | Planejada. Formato de eventos e migração a validar. [Plano](sprint-7.md) |
-| 8 | Recomendações por artistas semelhantes | Planejada. Fontes e qualidade a validar. [Plano](sprint-8.md) |
+| 8 | Enriquecimento musical local | Homologação técnica concluída e publicação estática autorizada em 11/12/2026. Aceite em Android físico pendente. Enriquecimento online desabilitado. Recomendações, cache persistente do ListenBrainz e endpoints autenticados seguem pendentes. [Homologação](sprint-8.md#s87--homologação-do-enriquecimento-local) |
 
 A integração da sessão Spotify à Biblioteca foi validada localmente com respostas sintéticas. A publicação da opção de salvar é uma decisão de produto. O esclarecimento sobre retenção após desconexão e exportação em backup continua pendente. [Importação para a Biblioteca](sprint-5.md#importação-para-a-biblioteca)
 

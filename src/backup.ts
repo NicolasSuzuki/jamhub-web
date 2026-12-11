@@ -1,6 +1,7 @@
 import {STATUSES, type Song} from './domain.ts';
 import {isStoredSong, type Library} from './storage.ts';
 import {validateEvents, type PracticeEvent} from './practice.ts';
+import {mergeMusicMetadata} from './music-metadata-import.ts';
 
 const format = 'jamhub-backup';
 const version = 1;
@@ -12,7 +13,8 @@ export function removableDemoSongs(current: readonly Song[], demo: readonly Song
     const example = examples.get(song.id);
     return example && song.playlists.length === 1 && song.playlists[0] === example.playlists[0] &&
       song.title === example.title && song.artist === example.artist && song.status === example.status &&
-      song.groups.length === 0 && song.lastPlayed === example.lastPlayed && song.favoriteUrl === example.favoriteUrl;
+      song.groups.length === 0 && song.lastPlayed === example.lastPlayed && song.favoriteUrl === example.favoriteUrl &&
+      song.musicMetadata === undefined;
   }).map(song => song.id));
 }
 
@@ -30,6 +32,7 @@ export function prepareBackupMerge(current: readonly Song[], incoming: readonly 
     }
     const localPractice = Date.parse(local.lastPlayed ?? '');
     const backupPractice = Date.parse(song.lastPlayed ?? '');
+    const musicMetadata = mergeMusicMetadata(local.musicMetadata, song.musicMetadata);
     merged.set(song.id, {
       ...local,
       playlists: [...new Set([...local.playlists, ...song.playlists])],
@@ -38,13 +41,14 @@ export function prepareBackupMerge(current: readonly Song[], incoming: readonly 
       lastPlayed: Number.isFinite(backupPractice) && (!Number.isFinite(localPractice) || backupPractice > localPractice)
         ? song.lastPlayed : local.lastPlayed,
       favoriteUrl: local.favoriteUrl ?? song.favoriteUrl,
+      ...(musicMetadata ? {musicMetadata} : {}),
     });
   }
   return {songs: [...merged.values()], conflicts, added: merged.size - current.length};
 }
 
-function backupSong({id, title, artist, playlists, groups, status, lastPlayed, favoriteUrl}: Song): Song {
-  return {id, title, artist, playlists, groups, status, lastPlayed, favoriteUrl};
+function backupSong({id, title, artist, playlists, groups, status, lastPlayed, favoriteUrl, musicMetadata}: Song): Song {
+  return {id, title, artist, playlists, groups, status, lastPlayed, favoriteUrl, ...(musicMetadata ? {musicMetadata} : {})};
 }
 
 function validateLibrary(value: unknown): Song[] {

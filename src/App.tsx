@@ -5,6 +5,7 @@ import {createRodaToken, discardRodaView, emptyRodaRevision, loadRoda, reconcile
 import {localDay, type PracticeEvent} from './practice';
 import Evolution from './Evolution';
 import BackupPanel from './BackupPanel';
+import {AboutSong, MusicMetadataImport} from './MusicMetadataPanel';
 import ChartSearchPilot from './ChartSearchPilot';
 import SpotifyLibrary from './SpotifyLibrary';
 import type {SpotifyLibrarySession} from './spotify';
@@ -43,6 +44,10 @@ const demoSongs = parseBackup(demoBackup);
 const homePreviewSize = 5;
 const emptyFilters = {query: '', group: 'Todos' as Group | 'Todos', status: 'Todos' as Status | 'Todos', playlist: '', onlySavedCharts: false};
 const changedRodaLibrary = 'O repertório mudou em outra aba. Recarregue o JamHub antes de usar a roda.';
+const decadeOf = (song: Song) => {
+  const year = song.musicMetadata?.firstReleaseYear;
+  return year == null ? '' : String(Math.floor(year / 10) * 10);
+};
 
 export default function App({showImport = false, initialLibrary = false, initialMessage, spotifySession, onOpenSpotify, onSpotifyDisconnect}: {
   showImport?: boolean;
@@ -65,6 +70,7 @@ export default function App({showImport = false, initialLibrary = false, initial
   const [showSpotify, setShowSpotify] = useState(Boolean(spotifySession));
   const [homeFilters, setHomeFilters] = useState(emptyFilters);
   const [libraryFilters, setLibraryFilters] = useState(emptyFilters);
+  const [libraryDecade, setLibraryDecade] = useState('');
   const [spotifyQuery, setSpotifyQuery] = useState('');
   const [selected, setSelected] = useState<string>();
   const [suggestionMode, setSuggestionMode] = useState<SuggestionMode>();
@@ -105,12 +111,15 @@ export default function App({showImport = false, initialLibrary = false, initial
   const filters = tab === 'home' ? homeFilters : libraryFilters;
   const setFilters = tab === 'home' ? setHomeFilters : setLibraryFilters;
   const {query, group, status, playlist: playlistFilter, onlySavedCharts} = filters;
-  const visible = filterSongs(songs, filters);
+  const localLibraryView = tab === 'library' && !(showSpotify && spotifySession);
+  const decades = localLibraryView ? [...new Set(songs.map(decadeOf).filter(Boolean))].sort((a, b) => Number(b) - Number(a)) : [];
+  const decade = decades.includes(libraryDecade) ? libraryDecade : '';
+  const visible = filterSongs(songs, filters).filter(song => !decade || decadeOf(song) === decade);
   const lastPractice = active?.lastPlayed ? Date.parse(active.lastPlayed) : NaN;
   const practicedToday = new Set(events.flatMap(event => event.kind === 'practice' && event.localDate === today ? [event.songId] : []));
   const playedToday = Boolean(active && practicedToday.has(active.id));
   const advancedFilterCount = Number(Boolean(playlistFilter)) + Number(group !== 'Todos')
-    + Number(status !== 'Todos') + Number(onlySavedCharts);
+    + Number(status !== 'Todos') + Number(onlySavedCharts) + Number(Boolean(decade));
   const hasFilters = Boolean(query.trim() || advancedFilterCount);
   const isEmptyHome = tab === 'home' && songs.length === 0;
   const hasLibraryView = tab === 'search' || tab === 'library';
@@ -541,6 +550,7 @@ export default function App({showImport = false, initialLibrary = false, initial
 
   function clearFilters() {
     setFilters(emptyFilters);
+    if (tab === 'library') setLibraryDecade('');
   }
 
   function restoreBackup(replacement: Library, reviewed: LibraryRead) {
@@ -731,6 +741,7 @@ export default function App({showImport = false, initialLibrary = false, initial
         </div>
         <div className="groups" role="group" aria-label="Grupos da música">{GROUPS.map(g => <label key={g}><input type="checkbox" checked={active.groups.includes(g)} onChange={e => update({groups: e.target.checked ? [...active.groups, g] : active.groups.filter(x => x !== g)})} />{g}</label>)}</div>
       </details>
+      <AboutSong key={active.id} metadata={active.musicMetadata} />
     </div>
     {currentRoda && !lastInRoda && <button className="end-roda" onClick={() => finishRoda('Roda encerrada.')}>Encerrar roda</button>}
   </>;
@@ -909,6 +920,9 @@ export default function App({showImport = false, initialLibrary = false, initial
         <h2 id="home-recent-title">Continue praticando</h2>{renderTracks(recent, true)}
       </section>}
       {tab === 'home' && libraryReady && !isEmptyHome && results}
+      {localLibraryView && libraryReady && <p className="muted metadata-coverage" role="status">
+        {songs.filter(song => song.musicMetadata).length} de {songCount(songs.length)} com metadados
+      </p>}
       {tab !== 'evolution' && (songs.length > 0 || currentSession) && <section className="library-filters" aria-label="Filtros do repertório">
         <label className="search-label">{currentSession ? 'Buscar na playlist' : 'Buscar no repertório'}
           <input id="repertoire-filter" className="filter-input" type="search" placeholder={currentSession ? 'Música ou artista…' : 'Música, artista ou playlist…'}
@@ -930,6 +944,10 @@ export default function App({showImport = false, initialLibrary = false, initial
             <label>Domínio <select value={status} onChange={e => setFilters({...filters, status: e.target.value as Status | 'Todos'})}>
               <option>Todos</option>{STATUSES.map(s => <option key={s}>{s}</option>)}
             </select></label>
+            {decades.length > 0 && <label>Década <select value={decade} onChange={e => setLibraryDecade(e.target.value)}>
+              <option value="">Todas as décadas</option>
+              {decades.map(value => <option key={value} value={value}>Anos {value}</option>)}
+            </select></label>}
             <label><input type="checkbox" checked={onlySavedCharts} onChange={e => setFilters({...filters, onlySavedCharts: e.target.checked})} />Só com cifra salva</label>
           </div>
         </details>}
@@ -965,6 +983,8 @@ export default function App({showImport = false, initialLibrary = false, initial
           </section>
         </div>
         </details>}
+        {libraryReady && <MusicMetadataImport songs={songs} onApply={(next, reviewed) =>
+          reviewed === latestSongs.current && commit(next)} />}
         <details className="disclosure data-tools" open={dataToolsOpen} onToggle={event => setDataToolsOpen(event.currentTarget.open)}>
         <summary>Backup e repertório de exemplo</summary>
         <div className="data-tools-content">

@@ -1,10 +1,12 @@
 import { GROUPS, STATUSES, safeFavorite, songKey, type Song } from './domain.ts';
 import {validateEvents, type PracticeEvent} from './practice.ts';
+import {isStoredMusicMetadata, prepareMetadataImport} from './music-metadata-import.ts';
 const KEY='jamhub:v1:songs';
 const recoveryPrefix = 'jamhub:recovery:';
 const unavailableError = 'O armazenamento do JamHub está inacessível. Permita que o navegador salve dados deste site e recarregue.';
 const changedError = 'Os dados locais mudaram desde a prévia. Recarregue o JamHub e selecione o backup novamente.';
-export function isStoredSong(x:unknown):x is Song {if(!x||typeof x!=='object')return false;const s=x as Song;return typeof s.title==='string'&&typeof s.artist==='string'&&s.id===songKey(s.title,s.artist)&&Array.isArray(s.playlists)&&s.playlists.every(v=>typeof v==='string')&&Array.isArray(s.groups)&&s.groups.every(g=>GROUPS.includes(g))&&STATUSES.includes(s.status)&&(s.lastPlayed===null||typeof s.lastPlayed==='string')&&(s.favoriteUrl===undefined||!!safeFavorite(s.favoriteUrl));}
+export function isStoredSong(x:unknown):x is Song {if(!x||typeof x!=='object')return false;const s=x as Song;return typeof s.title==='string'&&typeof s.artist==='string'&&s.id===songKey(s.title,s.artist)&&Array.isArray(s.playlists)&&s.playlists.every(v=>typeof v==='string')&&Array.isArray(s.groups)&&s.groups.every(g=>GROUPS.includes(g))&&STATUSES.includes(s.status)&&(s.lastPlayed===null||typeof s.lastPlayed==='string')&&(s.favoriteUrl===undefined||!!safeFavorite(s.favoriteUrl))&&
+  (s.musicMetadata === undefined || isStoredMusicMetadata(s.musicMetadata, s.id));}
 export type Library = {songs: Song[]; events: PracticeEvent[]};
 type LocalLibrary = Library & {rodaScope?: string};
 export type LibraryRead = Library & (
@@ -40,11 +42,30 @@ export function loadLibrary(): LibraryRead {
 }
 
 function serializeLibrary({songs, events, rodaScope}: LocalLibrary) {
+  if (songs.some(song => song.musicMetadata !== undefined &&
+      (song.id !== songKey(song.title, song.artist) || !isStoredMusicMetadata(song.musicMetadata, song.id)))) {
+    throw new Error('A biblioteca contém metadados musicais inválidos.');
+  }
   return JSON.stringify({version: 2, songs, events: validateEvents(events, songs), rodaScope});
 }
 
 export function saveLibrary(library: LocalLibrary) {
   localStorage.setItem(KEY, serializeLibrary(library));
+}
+
+export function importMusicMetadata(json: string) {
+  const before = localStorage.getItem(KEY);
+  const library = loadLibrary();
+  if (library.status !== 'ready') throw new Error(library.error);
+  const result = prepareMetadataImport(library.songs, json);
+  if (result.updated) {
+    const next = serializeLibrary({...library, songs: result.songs});
+    if (localStorage.getItem(KEY) !== before) {
+      throw new Error('O repertório mudou durante a importação. Tente novamente.');
+    }
+    localStorage.setItem(KEY, next);
+  }
+  return result;
 }
 
 function recoveryKeys() {

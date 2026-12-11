@@ -277,6 +277,14 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
           assert.ok(hit && bottom <= edge - inset + 1, 'O rodapé fica acima da navegação em Buscar e Biblioteca');
           await evaluate(selector => document.querySelector(`${selector} > summary`).focus(), trackDetails);
           await press('Tab', 9);
+          assert.equal(await evaluate(() => {
+            const summary = document.activeElement;
+            const bounds = summary.getBoundingClientRect();
+            const through = document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+            return summary.matches('.track-tools > details > summary') &&
+              summary.textContent.trim() === 'Sobre a música' && summary.contains(through);
+          }), true, 'Sobre a música recebe foco acima do rodapé');
+          await press('Tab', 9);
           assert.equal(await focusIs('.end-roda'), true);
           await press('Tab', 9);
           assert.equal(await focusIs(rodaPractice), true);

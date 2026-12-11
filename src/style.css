@@ -76,6 +76,20 @@ input[aria-invalid=true]{border-color:#ffb4b4}
 .clear-filters{min-height:44px;padding:6px 10px;font-size:13px}
 .track-tools{display:grid;gap:8px;margin-top:12px}
 .track-extras .controls select,.track-extras .groups label{min-height:44px}
+.music-facts{padding:12px;overflow-wrap:anywhere}
+.music-facts dl{margin:0;display:grid;gap:8px}
+.music-facts dl>div{display:grid;grid-template-columns:minmax(0,min(58%,16rem)) minmax(0,1fr);gap:8px}
+.music-facts dt{color:var(--muted)}
+.music-facts dd{margin:0}
+.music-facts a{display:inline-flex;align-items:center;gap:4px;min-height:44px}
+.metadata-coverage{margin:0}
+.data-tools-content.metadata-import{grid-template-columns:minmax(0,1fr);gap:8px}
+.metadata-import>p{margin:0 0 10px}
+.metadata-import>.file-action{justify-self:start;margin-bottom:8px}
+.metadata-review{overflow-wrap:anywhere}
+.metadata-review h3,.metadata-review h4{margin:0}
+.metadata-review-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}
+.metadata-review-groups ul{margin:6px 0 0;padding-inline-start:20px}
 .favorite-form{display:grid;gap:8px;margin:12px}
 .favorite-form p{margin:0}
 .favorite-form input,.favorite-form button{min-height:44px}

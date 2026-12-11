@@ -1,8 +1,11 @@
+import type {StoredMusicMetadata} from './music-metadata.ts';
+
 export const GROUPS = ['Clássicos e MPB', 'Emo e Rock', 'Internacional'] as const;
 export const STATUSES = ['Quero tocar', 'Aprendendo', 'Dominada'] as const;
 export type Group = typeof GROUPS[number];
 export type Status = typeof STATUSES[number];
-export type Song = { id: string; title: string; artist: string; playlists: string[]; groups: Group[]; status: Status; lastPlayed: string | null; favoriteUrl?: string };
+export type Song = { id: string; title: string; artist: string; playlists: string[]; groups: Group[]; status: Status;
+  lastPlayed: string | null; favoriteUrl?: string; musicMetadata?: StoredMusicMetadata };
 export type SongFilters = { query: string; group: Group | 'Todos'; status: Status | 'Todos'; playlist: string; onlySavedCharts: boolean };
 export type Provider = 'cifra' | 'ultimate' | 'youtube' | 'spotify';
 export const normalize = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().trim().replace(/\s+/g,' ');
