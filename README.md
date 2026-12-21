@@ -95,5 +95,5 @@ Marque **Toquei hoje** na ficha da música para registrar uma prática por faixa
 - [Instalação na tela inicial](docs/pwa.md)
 - [Revisão e recomendações da Sprint 3](docs/sprint-3.md)
 - [Nomes](docs/naming.md)
-- [Prompt inicial do Codex](docs/codex-start.md)
+- [Operação do Codex e índice de contexto](docs/codex-start.md) · [Medição local de utilização](docs/codex-usage.md)
 - [Instruções permanentes do agente](AGENTS.md)

@@ -14,8 +14,8 @@ JamHub é nome provisório. Projeto web responsivo, pessoal, PT-BR, orçamento R
 - Não crie repositório remoto, faça deploy ou commit/push sem solicitação.
 
 ## Fluxo de trabalho
-1. Leia README e backlog. Inspecione o diff e arquivos existentes.
-2. Execute npm install (se necessário), npm test, npm run typecheck, npm run build. Gere package-lock.json e mantenha-o no Git quando possível.
-3. Corrija erros com o menor diff. Não sobrescreva trabalho do usuário. Adicione testes para regras alteradas.
-4. Execute testes manuais de docs/testing.md quando houver navegador disponível. Reporte o que não puder testar.
-5. Atualize README/backlog apenas com fatos verificados. Informe arquivos alterados, testes executados, limitações e próximos passos.
+1. Consulte o [índice operacional](docs/codex-start.md), escolha ECO, STANDARD ou DEEP e leia as seções pertinentes do README e backlog. Inspecione o diff e carregue contexto progressivamente.
+2. Em mudanças de produto, execute npm install (se necessário), npm test, npm run typecheck e npm run build. Gere package-lock.json e mantenha-o no Git quando possível. Em mudanças exclusivamente operacionais/documentais, valide os artefatos alterados.
+3. Corrija erros com o menor diff. Preserve trabalho do usuário. Adicione testes para regras alteradas.
+4. Execute testes manuais pertinentes de docs/testing.md quando houver navegador disponível. Reporte limitações. Preserve a independência do QA e da revisão técnica quando acionados.
+5. Atualize README/backlog apenas com fatos verificados. Informe arquivos alterados, testes executados, limitações e próximos passos. Use checkpoint compacto e registre métricas incrementais por entrega quando disponíveis, conforme [medição](docs/codex-usage.md). Proponha melhorias permanentes de instruções para aprovação humana.
