@@ -1,8 +1,9 @@
+import {removeGroup, type CustomGroup} from '../src/groups.ts';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {test, type TestContext} from 'node:test';
-import {parseLibraryBackup, prepareBackupMerge, removableDemoSongs, serializeBackup} from '../src/backup.ts';
+import {parseLibraryBackup, prepareBackupMerge, prepareLibraryBackupMerge, removableDemoSongs, serializeBackup} from '../src/backup.ts';
 import {newSong} from '../src/domain.ts';
 import {metadataEntry, prepareMetadataImport, reviewMetadataImport, serializeMetadataImport} from '../src/music-metadata-import.ts';
 import type {RecordingMetadata} from '../src/music-metadata.ts';
@@ -46,20 +47,26 @@ function memoryStorage(t: TestContext) {
 
 test('importa e relê só os campos CC0, mantendo biblioteca, eventos e escopo da roda', t => {
   const {storage} = memoryStorage(t);
-  const favorite = {...song, favoriteUrl: 'https://www.cifraclub.com.br/cassia-eller/malandragem/'};
-  saveLibrary({songs: [favorite, other], events: [event], rodaScope: scope});
+  const groups: CustomGroup[] = [{id: 'personal', name: 'Acústico', color: 'azul'}];
+  const favorite = {...song, groups: ['personal'], favoriteUrl: 'https://www.cifraclub.com.br/cassia-eller/malandragem/'};
+  saveLibrary({songs: [favorite, other], groups, events: [event], rodaScope: scope});
   const write = t.mock.method(storage, 'setItem');
   const result = importMusicMetadata(file);
   assert.equal(result.updated, 1);
   assert.deepEqual(result.conflicts, []);
   assert.equal(write.mock.callCount(), 1);
   const enriched = {...favorite, musicMetadata: entry.metadata};
-  assert.deepEqual(loadLibrary(), {status: 'ready', error: '', songs: [enriched, other], events: [event], rodaScope: scope});
+  assert.deepEqual(loadLibrary(), {status: 'ready', error: '', songs: [enriched, other], events: [event], groups, rodaScope: scope});
   assert.equal(importMusicMetadata(file).updated, 0);
   assert.equal(write.mock.callCount(), 1);
   assert.deepEqual(entry.metadata.identifiers.isrcs, ['BRPGD9400246', 'BRMCA0100082']);
   assert.doesNotMatch(file, /communityGenres|CC-BY-NC-SA|mpb/);
   assert.equal(removableDemoSongs([{...song, musicMetadata: entry.metadata}], [song]).size, 0);
+  const backup = parseLibraryBackup(serializeBackup([enriched, other], [event], groups));
+  const otherFromBackup = {...other, favoriteUrl: undefined};
+  assert.deepEqual(backup, {songs: [enriched, otherFromBackup], events: [event], groups});
+  assert.deepEqual(prepareLibraryBackupMerge({songs: [enriched, other], groups}, backup).songs, [enriched, otherFromBackup]);
+  assert.deepEqual(removeGroup(backup.songs, 'personal')[0], {...enriched, groups: []});
 });
 
 test('rejeita JSON, metadados sem licença autorizada, campos externos, datas e duplicatas sem gravar', t => {

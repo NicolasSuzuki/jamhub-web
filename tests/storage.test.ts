@@ -1,6 +1,7 @@
 import {test, type TestContext} from 'node:test';
 import assert from 'node:assert/strict';
 import {listRecoveryCopies, loadLibrary, readRecoveryCopy, recoverLibrary, saveLibrary} from '../src/storage.ts';
+import {legacyGroups} from '../src/groups.ts';
 import {newSong} from '../src/domain.ts';
 import {parseLibraryBackup} from '../src/backup.ts';
 import {emptyRodaRevision, loadRoda, reconcileRoda, saveRoda, type Roda} from '../src/roda.ts';
@@ -69,7 +70,7 @@ test('roda ignora snapshots inválidos e lida com leitura, quota e remoção blo
     JSON.stringify({...valid, index: 2.5}),
     JSON.stringify({...valid, index: rodaSongs.length}),
     JSON.stringify({...valid, positions: [0, 1, 1, 2, 3]}),
-    JSON.stringify({...valid, label: 'Desconhecido'})]) {
+    JSON.stringify({...valid, label: ''})]) {
     data.set(viewKey, raw);
     assert.equal(loadRoda(rodaSongs).roda, undefined);
     assert.equal(data.get(viewKey), raw);
@@ -92,7 +93,7 @@ test('cada restauração tem uma chave de roda própria e mantém compatibilidad
   const scope = '0123456789abcdef'.repeat(2);
   assert.equal(saveRoda(session, undefined, emptyRodaRevision, 'start').status, 'saved');
   saveLibrary({songs: rodaSongs, events: [], rodaScope: scope});
-  assert.deepEqual(loadLibrary(), {songs: rodaSongs, events: [], status: 'ready', error: '', rodaScope: scope});
+  assert.deepEqual(loadLibrary(), {songs: rodaSongs, events: [], groups: legacyGroups(), status: 'ready', error: '', rodaScope: scope});
   assert.equal(loadRoda(rodaSongs, scope).roda, undefined);
   assert.equal(saveRoda({...session, sessionId: 'b'.repeat(32), index: 3}, scope, emptyRodaRevision, 'start').status, 'saved');
   assert.equal(loadRoda(rodaSongs, scope).roda?.index, 3);
@@ -120,29 +121,29 @@ test('gravação de uma roda desatualizada é recusada após avanço, encerramen
 
 test('biblioteca ausente é vazia e sem erro',t=>{
  const {data}=storage(t);
- assert.deepEqual(loadLibrary(),{status:'ready',songs:[],events:[],error:''});
+ assert.deepEqual(loadLibrary(),{status:'ready',songs:[],events:[],groups:legacyGroups(),error:''});
  data.set(key,'[]');
- assert.deepEqual(loadLibrary(),{status:'ready',songs:[],events:[],error:''});
+ assert.deepEqual(loadLibrary(),{status:'ready',songs:[],events:[],groups:legacyGroups(),error:''});
 });
 
 test('persistência v1 recupera músicas e todo o progresso',t=>{
  const {data}=storage(t);
  const songs=[{...newSong('Coração','João','P'),status:'Dominada' as const,groups:['Clássicos e MPB' as const,'Emo e Rock' as const],favoriteUrl:'https://www.cifraclub.com.br/a/b/',lastPlayed:'2026-11-30T12:00:00.000Z'},newSong('Sem favorito','A','P')];
  data.set(key,JSON.stringify(songs));
- assert.deepEqual(loadLibrary(),{status:'ready',songs,events:[],error:''});
+ assert.deepEqual(loadLibrary(),{status:'ready',songs,events:[],groups:legacyGroups(),error:''});
  const events = [{kind:'practice' as const,songId:songs[0].id,localDate:'2026-12-02',recordedAt:'2026-12-02T12:00:00.000Z'}];
  saveLibrary({songs,events});
- assert.equal(JSON.parse(data.get(key)!).version,2);
- assert.deepEqual(loadLibrary(),{status:'ready',songs,events,error:''});
+ assert.equal(JSON.parse(data.get(key)!).version,3);
+ assert.deepEqual(loadLibrary(),{status:'ready',songs,events,groups:legacyGroups(),error:''});
 });
 
 test('biblioteca antiga com link da raiz continua legível em v1 e v2', t => {
   const {data} = storage(t);
   const songs = [{...newSong('Faixa legada', 'Artista', 'Playlist'), favoriteUrl: 'https://tabs.ultimate-guitar.com/'}];
   data.set(key, JSON.stringify(songs));
-  assert.deepEqual(loadLibrary(), {status: 'ready', songs, events: [], error: ''});
+  assert.deepEqual(loadLibrary(), {status: 'ready', songs, events: [], groups: legacyGroups(), error: ''});
   saveLibrary({songs, events: []});
-  assert.deepEqual(loadLibrary(), {status: 'ready', songs, events: [], error: ''});
+  assert.deepEqual(loadLibrary(), {status: 'ready', songs, events: [], groups: legacyGroups(), error: ''});
 });
 
 test('dados corrompidos não são apagados durante leitura',t=>{
@@ -259,4 +260,23 @@ test('recuperação mantém uma cópia se a gravação falhar e a reutiliza na n
   recoverLibrary(reviewed, backup(2));
   assert.deepEqual(listRecoveryCopies(), copies);
   assert.deepEqual(loadLibrary(), {...backup(2), status: 'ready', error: ''});
+});
+
+test('catálogo legado deduplica vínculos, preserva progresso e não recria catálogo vazio v3', t => {
+  const {data} = storage(t);
+  const original = {...newSong('A', 'B', 'P'), groups: ['Emo e Rock', 'Emo e Rock'], status: 'Dominada' as const};
+  data.set(key, JSON.stringify({version: 2, songs: [original], events: []}));
+  const migrated = loadLibrary();
+  assert.equal(migrated.status, 'ready');
+  assert.deepEqual(migrated.groups, legacyGroups());
+  assert.deepEqual(migrated.songs, [{...original, groups: ['Emo e Rock']}]);
+  assert.equal(JSON.parse(data.get(key)!).version, 2);
+  saveLibrary(migrated);
+  assert.deepEqual(loadLibrary(), migrated);
+  saveLibrary({songs: [{...original, groups: []}], events: [], groups: []});
+  assert.deepEqual(loadLibrary().groups, []);
+  assert.equal(loadLibrary().songs[0].status, 'Dominada');
+  const before = data.get(key);
+  assert.throws(() => saveLibrary({songs: [original], events: [], groups: []}), /inválidos/);
+  assert.equal(data.get(key), before);
 });

@@ -2,11 +2,13 @@ import type {StoredMusicMetadata} from './music-metadata.ts';
 
 export const GROUPS = ['Clássicos e MPB', 'Emo e Rock', 'Internacional'] as const;
 export const STATUSES = ['Quero tocar', 'Aprendendo', 'Dominada'] as const;
-export type Group = typeof GROUPS[number];
+export type Group = string;
 export type Status = typeof STATUSES[number];
 export type Song = { id: string; title: string; artist: string; playlists: string[]; groups: Group[]; status: Status;
   lastPlayed: string | null; favoriteUrl?: string; musicMetadata?: StoredMusicMetadata };
-export type SongFilters = { query: string; group: Group | 'Todos'; status: Status | 'Todos'; playlist: string; onlySavedCharts: boolean };
+export type SongFilters = { query: string; status: Status | 'Todos'; playlist: string; onlySavedCharts: boolean } &
+  ({groupIds: readonly string[]; includeUngrouped: boolean; group?: never} |
+    {group: Group | 'Todos'; groupIds?: never; includeUngrouped?: never});
 export type Provider = 'cifra' | 'ultimate' | 'youtube' | 'spotify';
 export const normalize = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().trim().replace(/\s+/g,' ');
 export const songKey = (title: string, artist: string) => JSON.stringify([normalize(title), normalize(artist)]);
@@ -62,21 +64,29 @@ export function parseCsv(text: string): string[][] {
   if(inQuotes) throw new Error('CSV inválido: aspas não fechadas.');
   row.push(field); if(row.some(x=>x.trim()))rows.push(row);return rows;
 }
-export function importCsv(text:string, playlist:string): {songs:Song[]; skipped:number} {
+export function csvTrackRows(text:string, playlist:string) {
   const [header,...rows]=parseCsv(text); if(!header)throw new Error('Arquivo vazio.');
   const cols=header.map(normalize); const find=(names:string[])=>cols.findIndex(c=>names.includes(c));
   const ti=find(['track name','track','song','song name','title','name','musica','titulo','nome da faixa','track_name']);
   const ai=find(['artist name(s)','artist name','artists','artist','artista','artistas','nome do artista','artist_name']);
   if(ti<0||ai<0)throw new Error('CSV precisa de colunas de música e artista (ex.: Track Name e Artist Name(s)).');
-  let skipped=0;const songs:Song[]=[];
-  for(const row of rows){const title=row[ti]?.trim(),artist=row[ai]?.trim();if(!title||!artist){skipped++;continue;} songs.push(newSong(title,artist,playlist));}
-  return {songs:mergeSongs([],songs),skipped};
+  let skipped=0;const tracks:{song:Song; row:string[]}[]=[];
+  for(const row of rows){const title=row[ti]?.trim(),artist=row[ai]?.trim();if(!title||!artist){skipped++;continue;} tracks.push({song:newSong(title,artist,playlist),row});}
+  return {tracks,cols,skipped};
+}
+export function importCsv(text:string, playlist:string): {songs:Song[]; skipped:number} {
+  const {tracks,skipped}=csvTrackRows(text,playlist);
+  return {songs:mergeSongs([],tracks.map(track=>track.song)),skipped};
 }
 export function mergeSongs(existing:Song[], incoming:Song[]):Song[]{const map=new Map(existing.map(s=>[s.id,s]));for(const s of incoming){const old=map.get(s.id);map.set(s.id,old?{...old,playlists:[...new Set([...old.playlists,...s.playlists])]}:s);}return [...map.values()];}
 export function matches(song:Song, query:string){return normalize(`${song.title} ${song.artist} ${song.playlists.join(' ')}`).includes(normalize(query));}
 export function filterSongs(songs:Song[], filters:SongFilters):Song[]{
+  const selected = filters.groupIds === undefined
+    ? filters.group === 'Todos' ? new Set<string>() : new Set([filters.group])
+    : new Set(filters.groupIds);
+  const ungrouped = filters.includeUngrouped ?? false;
   return songs.filter(song=>matches(song,filters.query)
-    &&(filters.group==='Todos'||song.groups.includes(filters.group))
+    &&(selected.size === 0 && !ungrouped || song.groups.some(id => selected.has(id)) || ungrouped && song.groups.length === 0)
     &&(filters.status==='Todos'||song.status===filters.status)
     &&(filters.playlist===''||song.playlists.includes(filters.playlist))
     &&(!filters.onlySavedCharts||Boolean(song.favoriteUrl)));

@@ -1,8 +1,11 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import App from './App';
-import {mergeSongs, newSong, normalize} from './domain';
+import {newSong, normalize} from './domain';
+import {mergeImportedSongs} from './csv-group-import';
+import {groupUsage, orderGroups} from './groups';
+import {GroupBadge} from './GroupControls';
 import {spotifyPlaylistId, startSpotify, type SpotifyLibrarySession, type SpotifyPlaylist, type SpotifyReader} from './spotify';
-import {loadLibrary, saveLibrary} from './storage';
+import {loadLibrary, saveLibrary, type LibraryRead} from './storage';
 
 type PlaylistResult = {
   id: string;
@@ -25,6 +28,8 @@ export default function SpotifyPilot({clientId, connection}: {
   const [playlistLink, setPlaylistLink] = useState('');
   const [localPlaylistName, setLocalPlaylistName] = useState('');
   const [result, setResult] = useState<PlaylistResult>();
+  const [importReview, setImportReview] = useState<LibraryRead>();
+  const [selectedGroups, setSelectedGroups] = useState<string[]>([]);
   const [libraryView, setLibraryView] = useState(false);
   const [importMessage, setImportMessage] = useState<string>();
   const [session, setSession] = useState<SpotifyLibrarySession>();
@@ -55,6 +60,8 @@ export default function SpotifyPilot({clientId, connection}: {
     setPage(0);
     setPlaylistLink('');
     setResult(undefined);
+    setImportReview(undefined);
+    setSelectedGroups([]);
     setSession(undefined);
     setError('');
     setNotice('Spotify desconectado.');
@@ -155,6 +162,8 @@ export default function SpotifyPilot({clientId, connection}: {
       let number = 1;
       while (names.has(`Importação Spotify ${number}`)) number++;
       setLocalPlaylistName(`Importação Spotify ${number}`);
+      setImportReview(loadLibrary());
+      setSelectedGroups([]);
       setResult({id, name, read});
       setNotice('');
     });
@@ -169,18 +178,34 @@ export default function SpotifyPilot({clientId, connection}: {
   function openLibrary() {
     history.replaceState(history.state, '', '/?view=library');
     setResult(undefined);
+    setImportReview(undefined);
+    setSelectedGroups([]);
     setLibraryView(true);
   }
 
   function saveToLibrary() {
     const library = loadLibrary();
-    if (library.error) {
+    if (library.status !== 'ready') {
       setError(library.error);
       return;
     }
+    if (importReview?.status !== 'ready' || library.rodaScope !== importReview.rodaScope ||
+      JSON.stringify(library.songs) !== JSON.stringify(importReview.songs) ||
+      JSON.stringify(library.events) !== JSON.stringify(importReview.events) ||
+      JSON.stringify(library.groups) !== JSON.stringify(importReview.groups)) {
+      setImportReview(library);
+      setSelectedGroups([]);
+      setError('O repertório mudou desde a prévia. Revise os grupos e confirme novamente.');
+      return;
+    }
     try {
-      const imported = sessionTracks.map(({title, artist}) => newSong(title, artist, localPlaylistName.trim() || 'Importação Spotify'));
-      const next = mergeSongs(library.songs, imported);
+      const availableGroups = new Set(library.groups.map(group => group.id));
+      const associations = selectedGroups.filter(id => availableGroups.has(id));
+      const imported = sessionTracks.map(({title, artist}) => ({
+        ...newSong(title, artist, localPlaylistName.trim() || 'Importação Spotify'),
+        groups: associations,
+      }));
+      const next = mergeImportedSongs(library.songs, imported);
       saveLibrary({...library, songs: next});
       setImportMessage(`Importação concluída. Músicas novas: ${next.length - library.songs.length}.`);
       setSession(undefined);
@@ -260,6 +285,16 @@ export default function SpotifyPilot({clientId, connection}: {
         <label className="spotify-search">Nome no JamHub
           <input value={localPlaylistName} maxLength={100} onChange={event => setLocalPlaylistName(event.target.value)} />
         </label>
+        <fieldset className="spotify-group-selection"><legend>Grupos da importação (opcional)</legend>
+          {importReview?.status === 'ready' && importReview.groups.length > 0
+            ? orderGroups(importReview.groups, groupUsage(importReview.songs, importReview.groups)).map(group => <label key={group.id}>
+              <input type="checkbox" checked={selectedGroups.includes(group.id)} onChange={event => {
+                const checked = event.target.checked;
+                setSelectedGroups(previous => checked ? [...previous, group.id] : previous.filter(id => id !== group.id));
+              }} /><GroupBadge group={group} />
+            </label>) : <p className="muted">Nenhum grupo disponível para associar.</p>}
+          <p className="muted">Os grupos selecionados serão associados ao salvar no repertório.</p>
+        </fieldset>
         <button className="primary spotify-action spotify-import-button" aria-describedby="spotify-save-help" onClick={saveToLibrary}>Salvar no repertório</button>
         <p id="spotify-save-help">Guarda título e artista neste aparelho e inclui as faixas no próximo backup.</p>
         <button className="spotify-action" aria-describedby="spotify-session-help" onClick={() => {

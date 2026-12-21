@@ -3,6 +3,7 @@ import {readFile, readdir, writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {test} from 'node:test';
 import {newSong} from '../src/domain.ts';
+import {legacyGroups} from '../src/groups.ts';
 import {startChromePreview, until} from './chrome-preview.mjs';
 
 const libraryKey = 'jamhub:v1:songs';
@@ -505,7 +506,9 @@ test('retomada persistente do Modo roda na prévia', {timeout: 45_000}, async t 
     await click('#repertoire-backup .backup-controls button');
     const exported = await until(async () => (await readdir(profile)).find(name => /^jamhub-backup-.*\.json$/.test(name)), 'Backup exportado');
     const contents = JSON.parse(await readFile(join(profile, exported), 'utf8'));
-    assert.deepEqual(Object.keys(contents).sort(), ['events', 'format', 'songs', 'version']);
+    assert.deepEqual(Object.keys(contents).sort(), ['events', 'format', 'groups', 'songs', 'version']);
+    assert.equal(contents.version, 3);
+    assert.deepEqual(contents.groups, legacyGroups());
     assert.equal(contents.events.length, 1);
   });
 
