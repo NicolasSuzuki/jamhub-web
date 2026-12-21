@@ -26,6 +26,10 @@ O atalho **Aprender** usa as músicas do repertório que ainda podem ser aprendi
 - No **Modo roda**, mostre o contexto, a posição, o progresso e **Fechar** acima do título da faixa. Priorize **Minha cifra**, depois o catálogo ou a busca preenchida. Reúna última prática, edição da favorita, domínio, grupos e playlists em **Detalhes da faixa**. Mantenha **Encerrar roda** separado. Fixe **Toquei hoje** ou **Tocada hoje** ao lado de **Próxima música**, substituída por **Concluir roda** na última faixa. O rodapé acompanha os limites da ficha e respeita a área segura e a navegação inferior. Ao avançar, mantenha a ficha aberta e leve o foco ao título da faixa seguinte.
 - No celular, título, artista e seta abrem a ficha quando há favorita. **Minha cifra ↗** leva ao link salvo. Sem favorita, a barra diz **Ver cifras** e **Tocar agora** abre a ficha automaticamente. **Sugerir outra** fica na ficha móvel aberta a partir de uma recomendação.
 
+## Grupos e listas do repertório
+
+Use nome visível e cor nas etiquetas. O verde saturado fica reservado à confirmação principal e à seleção; as cores do catálogo são informativas. Os controles de grupos usam carvão, superfícies quentes e texto marfim. Nas listas de Buscar e Biblioteca, mantenha linhas de pelo menos 64 px, miniatura de 32 a 40 px, divisórias finas, espaço para nomes longos e o atalho de cifra como controle independente. A seleção coletiva informa o total selecionado e a quantidade visível nos filtros.
+
 ## Importação · piloto Spotify
 
 Na Biblioteca, **Importar playlist** reúne o CSV e o Spotify quando configurado. Backup e gerenciamento da amostra ficam em **Backup e repertório de exemplo**. Na prévia do Spotify, explique junto de cada ação se os dados ficam salvos no dispositivo ou disponíveis durante a sessão.

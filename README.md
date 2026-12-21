@@ -29,11 +29,15 @@ npm run preview
 4. Filtre por música/artista, playlist, grupo, domínio ou **Só com cifra salva**. As sugestões usam os filtros do Início. A consulta em Buscar e Biblioteca fica em um conjunto separado. No celular, a faixa recolhida dá acesso direto à cifra favorita quando ela existir.
 5. Recarregue a página; confirme a persistência. Reimporte o mesmo CSV e confira que o progresso não foi perdido.
 
+## Grupos personalizados
+
+Em **Biblioteca → Gerenciar grupos**, crie, renomeie ou exclua grupos, escolha cores e confira quantas músicas estão associadas. Em cada ficha ou cadastro, selecione zero ou mais grupos. Os filtros combinam os grupos selecionados e **Sem grupo** por alternativa, junto aos outros critérios. Na Biblioteca, **Selecionar músicas** permite adicionar ou remover em lote as faixas selecionadas que correspondem aos filtros atuais, inclusive em outras páginas. Excluir um grupo preserva as músicas e o progresso.
+
 ## CSV
 
 Cabeçalhos aceitos incluem `Track Name,Artist Name(s)`, `title,artist`, `Título;Artista`. BOM, vírgula/ponto e vírgula, aspas e quebras de linha entre aspas são aceitos. Cada arquivo vira uma playlist, com nome opcional digitado no app. Apenas título, artista e nome da playlist são retidos. Arquivos acima de 5 MB são recusados. Deduplicação por título e artista normalizados; remixes e grafias divergentes podem continuar como registros separados. A importação não é sincronização com Spotify. Não adicione CSVs pessoais ao Git.
 
-A reimportação adiciona faixas e preserva as músicas anteriores e o progresso, inclusive quando o novo CSV da mesma playlist tem menos faixas.
+A reimportação adiciona faixas e preserva as músicas anteriores e o progresso, inclusive quando o novo CSV da mesma playlist tem menos faixas. Use a coluna opcional `grupos` ou `groups` com nomes separados por `|`. Uma barra invertida antes de `|` ou de outra barra invertida permite incluí-los no nome. A prévia mostra grupos reconhecidos, novos e inválidos. A criação de novos grupos requer seleção expressa antes de confirmar. O Spotify aplica os grupos opcionais somente ao salvar no repertório.
 
 ## Arquitetura
 
@@ -45,9 +49,9 @@ React + TypeScript + Vite, CSS puro, localStorage, funções de domínio puras. 
 2. No destino, use **Escolher backup** na mesma seção ou **Restaurar backup** no Início vazio. Confira o nome do JSON selecionado e os totais na prévia.
 3. Para combinar as bibliotecas, clique em **Mesclar backup**. Se houver cifras favoritas diferentes na mesma faixa, escolha qual manter. Para restaurar exatamente o conteúdo do arquivo, abra **Substituir em vez de mesclar** e confirme.
 
-A mesclagem adiciona faixas sem duplicar, reúne grupos e playlists e mantém a prática mais recente e o domínio mais avançado. Uma faixa ausente no arquivo continua na biblioteca atual. [Transferência entre aparelhos](docs/sprint-2-plan.md#mesclagem-entre-aparelhos).
+A mesclagem adiciona faixas sem duplicar, reúne grupos e playlists e mantém a prática mais recente e o domínio mais avançado. Grupos de nomes equivalentes são unificados mantendo a identidade e a cor locais. Em caso de conflito ambíguo entre identificadores e nomes, a mesclagem é bloqueada. Uma faixa ausente no arquivo continua na biblioteca atual. [Transferência entre aparelhos](docs/sprint-2-plan.md#mesclagem-entre-aparelhos).
 
-O arquivo é processado no navegador. O limite é de 20 MB e a gravação depende do espaço disponível no armazenamento do navegador. O backup v2 inclui o histórico de prática. Arquivos v1 continuam restauráveis e preservam o progresso antigo. Guarde o JSON como um arquivo pessoal, fora de `public/` e do Git.
+O arquivo é processado no navegador. O limite é de 20 MB e a gravação depende do espaço disponível no armazenamento do navegador. O backup v3 inclui o catálogo personalizado, as associações, o histórico e os metadados musicais locais existentes. Arquivos v1 e v2 continuam restauráveis, com os três grupos legados e o histórico disponível no formato original. Guarde o JSON como um arquivo pessoal, fora de `public/` e do Git.
 
 Se a biblioteca local estiver corrompida, abra a restauração, selecione um backup válido e confirme **Preservar original e restaurar**. O JamHub guarda e confere uma cópia exata do valor original antes de substituir. Depois, use **Cópias dos dados originais** para baixar o conteúdo guardado. Se o armazenamento estiver inacessível, permita o armazenamento do site e recarregue o app.
 

@@ -1,4 +1,4 @@
-import {GROUPS, type Group, type Song} from './domain.ts';
+import {type Group, type Song} from './domain.ts';
 
 export type Roda = {
   ids: string[];
@@ -84,7 +84,7 @@ export function loadRoda(songs: readonly Pick<Song, 'id'>[], scope?: string): Ro
     if (!positions.every((value, index): value is number => typeof value === 'number' && Number.isSafeInteger(value) &&
       value >= 0 && (index === 0 || value > Number(positions[index - 1])))) return {revision};
     const savedLabel = saved.label;
-    const label = savedLabel === 'Repertório' ? savedLabel : GROUPS.find(group => group === savedLabel);
+    const label = typeof savedLabel === 'string' && savedLabel.trim() ? savedLabel : undefined;
     if (!label) return {revision};
     const resumeAt = Math.max(position, positions[saved.index]);
     const index = positions.findIndex(value => value >= resumeAt);

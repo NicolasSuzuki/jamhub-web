@@ -135,7 +135,7 @@ test('recuperação, identificação de backup e reimportação na prévia', {ti
         const name = await until(async () => (await readdir(profile)).find(name =>
           /^jamhub-backup-\d{4}-\d\d-\d\d\.json$/.test(name)), 'Download do backup normal');
         const exported = JSON.parse(await readFile(join(profile, name), 'utf8'));
-        assert.equal(exported.version, 2);
+        assert.equal(exported.version, 3);
         assert.deepEqual(exported.songs, [{...recovered, status: 'Dominada'}]);
         assert.equal(exported.events.length, 2);
       }
@@ -248,6 +248,8 @@ test('recuperação, identificação de backup e reimportação na prévia', {ti
     const full = await fixture('duas-faixas.csv', 'Título;Artista\r\nFaixa A;Artista A\r\nFaixa B;Artista B\r\n');
     const part = await fixture('uma-faixa.csv', 'Título;Artista\r\nFaixa B;Artista B\r\n');
     await chooseFile(csvInput, full);
+    await until(() => evaluate(() => Boolean(document.querySelector('.csv-review'))), 'Prévia CSV disponível');
+    await evaluate(() => [...document.querySelectorAll('.csv-review button')].find(button => button.textContent.trim() === 'Confirmar importação').click());
     await until(async () => JSON.parse(await readRaw())?.songs.length === 2, 'CSV inicial importado');
     await click('.track-row .track');
     await click('.performance-actions button');
@@ -261,6 +263,8 @@ test('recuperação, identificação de backup e reimportação na prévia', {ti
     assert.equal(before.songs[0].status, 'Dominada');
     assert.equal(before.events.length, 2);
     await chooseFile(csvInput, part);
+    await until(() => evaluate(() => Boolean(document.querySelector('.csv-review'))), 'Prévia CSV disponível');
+    await evaluate(() => [...document.querySelectorAll('.csv-review button')].find(button => button.textContent.trim() === 'Confirmar importação').click());
     await until(async () => (await text('.message'))?.includes('0 novas músicas'), 'CSV menor reimportado');
     await load(320);
     assert.deepEqual(JSON.parse(await readRaw()), before);

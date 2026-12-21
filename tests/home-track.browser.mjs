@@ -17,7 +17,7 @@ const next = '.roda-footer .primary';
 const rodaPractice = '.roda-footer button:first-child';
 const rodaClose = '.roda-close';
 const play = '#play-now';
-const onlySaved = '.library-filters input[type="checkbox"]';
+const onlySaved = '.library-filters .filters > label:last-child input[type="checkbox"]';
 const favoriteDetails = '.track-extras:has(> .favorite-form)';
 const trackDetails = '.track-tools > details:has(.groups)';
 

@@ -1,7 +1,9 @@
-import {STATUSES, type Song} from './domain.ts';
+import {normalize, STATUSES, type Song} from './domain.ts';
 import {isStoredSong, type Library} from './storage.ts';
 import {validateEvents, type PracticeEvent} from './practice.ts';
 import {mergeMusicMetadata} from './music-metadata-import.ts';
+
+import {isGroupCatalog, legacyGroups, migrateLegacySongs, validAssociations, type CustomGroup} from './groups.ts';
 
 const format = 'jamhub-backup';
 const version = 1;
@@ -47,6 +49,40 @@ export function prepareBackupMerge(current: readonly Song[], incoming: readonly 
   return {songs: [...merged.values()], conflicts, added: merged.size - current.length};
 }
 
+export function prepareLibraryBackupMerge(
+  current: Pick<Library, 'songs' | 'groups'>,
+  incoming: Pick<Library, 'songs' | 'groups'>,
+) {
+  const groups = [...current.groups];
+  const byId = new Map(current.groups.map(group => [group.id, group]));
+  const byName = new Map(current.groups.map(group => [normalize(group.name), group]));
+  const remap = new Map<string, string>();
+
+  for (const group of incoming.groups) {
+    const name = normalize(group.name);
+    const localWithId = byId.get(group.id);
+    if (localWithId && normalize(localWithId.name) !== name) {
+      throw new Error(`Conflito de identidade de grupo: "${localWithId.name}" e "${group.name}" possuem o mesmo identificador. A mesclagem precisa de uma decisão do responsável pelo produto.`);
+    }
+    const local = byName.get(name);
+    if (local) {
+      remap.set(group.id, local.id);
+      continue;
+    }
+    groups.push(group);
+    remap.set(group.id, group.id);
+  }
+
+  const songs = incoming.songs.map(song => ({
+    ...song,
+    groups: [...new Set(song.groups.map(id => {
+      const mapped = remap.get(id);
+      if (mapped === undefined) throw new Error('O backup contém associações de grupo inválidas.');
+      return mapped;
+    }))],
+  }));
+  return {...prepareBackupMerge(current.songs, songs), groups, remap};
+}
 function backupSong({id, title, artist, playlists, groups, status, lastPlayed, favoriteUrl, musicMetadata}: Song): Song {
   return {id, title, artist, playlists, groups, status, lastPlayed, favoriteUrl, ...(musicMetadata ? {musicMetadata} : {})};
 }
@@ -61,8 +97,13 @@ function validateLibrary(value: unknown): Song[] {
   return value.map(backupSong);
 }
 
-export function serializeBackup(songs: readonly Song[], events?: readonly PracticeEvent[]): string {
+export function serializeBackup(songs: readonly Song[], events?: readonly PracticeEvent[], groups?: readonly CustomGroup[]): string {
   const library = validateLibrary(songs);
+  if (groups !== undefined) {
+    if (!isGroupCatalog(groups) || !validAssociations(library, groups)) throw new Error('O backup contém grupos inválidos.');
+    return JSON.stringify({format, version: 3, groups, songs: library, events: validateEvents(events ?? [], library)});
+  }
+  if (!validAssociations(library, legacyGroups())) throw new Error('O backup contém dados de repertório inválidos.');
   return JSON.stringify(events === undefined
     ? {format, version, songs: library}
     : {format, version: 2, songs: library, events: validateEvents(events, library)});
@@ -82,10 +123,13 @@ export function parseLibraryBackup(text: string): Library {
   if (!data || typeof data !== 'object' || !('format' in data) || data.format !== format) {
     throw new Error('Este arquivo não é um backup do JamHub.');
   }
-  if (!('version' in data) || (data.version !== version && (data.version !== 2 || !('events' in data)))) {
+  if (!('version' in data) || (data.version !== version && ((data.version !== 2 && data.version !== 3) || !('events' in data)))) {
     throw new Error('Esta versão de backup não é compatível com o JamHub.');
   }
-  const songs = validateLibrary('songs' in data ? data.songs : undefined);
-  const events = data.version === 2 && 'events' in data ? validateEvents(data.events, songs) : [];
-  return {songs, events};
+  const validated = validateLibrary('songs' in data ? data.songs : undefined);
+  const songs = data.version === 3 ? validated : migrateLegacySongs(validated);
+  const groups = data.version === 3 ? ('groups' in data ? data.groups : undefined) : legacyGroups();
+  if (!isGroupCatalog(groups) || !validAssociations(songs, groups)) throw new Error('O backup contém dados de repertório inválidos.');
+  const events = data.version !== 1 && 'events' in data ? validateEvents(data.events, songs) : [];
+  return {songs, events, groups};
 }

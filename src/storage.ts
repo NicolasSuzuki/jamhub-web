@@ -1,14 +1,15 @@
-import { GROUPS, STATUSES, safeFavorite, songKey, type Song } from './domain.ts';
+import { STATUSES, safeFavorite, songKey, type Song } from './domain.ts';
 import {validateEvents, type PracticeEvent} from './practice.ts';
 import {isStoredMusicMetadata, prepareMetadataImport} from './music-metadata-import.ts';
+import {isGroupCatalog, legacyGroups, migrateLegacySongs, validAssociations, type CustomGroup} from './groups.ts';
 const KEY='jamhub:v1:songs';
 const recoveryPrefix = 'jamhub:recovery:';
 const unavailableError = 'O armazenamento do JamHub está inacessível. Permita que o navegador salve dados deste site e recarregue.';
 const changedError = 'Os dados locais mudaram desde a prévia. Recarregue o JamHub e selecione o backup novamente.';
-export function isStoredSong(x:unknown):x is Song {if(!x||typeof x!=='object')return false;const s=x as Song;return typeof s.title==='string'&&typeof s.artist==='string'&&s.id===songKey(s.title,s.artist)&&Array.isArray(s.playlists)&&s.playlists.every(v=>typeof v==='string')&&Array.isArray(s.groups)&&s.groups.every(g=>GROUPS.includes(g))&&STATUSES.includes(s.status)&&(s.lastPlayed===null||typeof s.lastPlayed==='string')&&(s.favoriteUrl===undefined||!!safeFavorite(s.favoriteUrl))&&
+export function isStoredSong(x:unknown):x is Song {if(!x||typeof x!=='object')return false;const s=x as Song;return typeof s.title==='string'&&typeof s.artist==='string'&&s.id===songKey(s.title,s.artist)&&Array.isArray(s.playlists)&&s.playlists.every(v=>typeof v==='string')&&Array.isArray(s.groups)&&s.groups.every(g=>typeof g==='string' && !!g)&&STATUSES.includes(s.status)&&(s.lastPlayed===null||typeof s.lastPlayed==='string')&&(s.favoriteUrl===undefined||!!safeFavorite(s.favoriteUrl))&&
   (s.musicMetadata === undefined || isStoredMusicMetadata(s.musicMetadata, s.id));}
-export type Library = {songs: Song[]; events: PracticeEvent[]};
-type LocalLibrary = Library & {rodaScope?: string};
+export type Library = {songs: Song[]; events: PracticeEvent[]; groups: CustomGroup[]};
+type LocalLibrary = Omit<Library, 'groups'> & {groups?: CustomGroup[]; rodaScope?: string};
 export type LibraryRead = Library & (
   {status: 'ready'; error: ''; rodaScope?: string}
   | {status: 'corrupt'; error: string; original: string}
@@ -20,15 +21,22 @@ export function loadLibrary(): LibraryRead {
   try {
     raw = localStorage.getItem(KEY);
   } catch {
-    return {status: 'unavailable', songs: [], events: [], error: unavailableError};
+    return {status: 'unavailable', songs: [], events: [], groups: legacyGroups(), error: unavailableError};
   }
-  if (raw === null) return {status: 'ready', songs: [], events: [], error: ''};
+  if (raw === null) return {status: 'ready', songs: [], events: [], groups: legacyGroups(), error: ''};
   try {
     const data: unknown = JSON.parse(raw);
-    if (Array.isArray(data) && data.every(isStoredSong)) return {status: 'ready', songs: data, events: [], error: ''};
-    if (data && typeof data === 'object' && 'version' in data && data.version === 2 &&
+    if (Array.isArray(data) && data.every(isStoredSong)) {
+      const songs = migrateLegacySongs(data);
+      const groups = legacyGroups();
+      if (validAssociations(songs, groups)) return {status: 'ready', songs, events: [], groups, error: ''};
+    }
+    if (data && typeof data === 'object' && 'version' in data && (data.version === 2 || data.version === 3) &&
       'songs' in data && Array.isArray(data.songs) && data.songs.every(isStoredSong) && 'events' in data) {
-      const saved: LibraryRead = {status: 'ready', songs: data.songs, events: validateEvents(data.events, data.songs), error: ''};
+      const groups = data.version === 2 ? legacyGroups() : 'groups' in data ? data.groups : undefined;
+      const songs = data.version === 2 ? migrateLegacySongs(data.songs) : data.songs;
+      if (!isGroupCatalog(groups) || !validAssociations(songs, groups)) throw new Error('Grupos inválidos');
+      const saved: LibraryRead = {status: 'ready', songs, events: validateEvents(data.events, songs), groups, error: ''};
       if ('rodaScope' in data && typeof data.rodaScope === 'string' && /^[a-f0-9]{32}$/.test(data.rodaScope)) {
         saved.rodaScope = data.rodaScope;
       }
@@ -37,16 +45,19 @@ export function loadLibrary(): LibraryRead {
   } catch {
     // Preserve the exact stored string even if parsing or validation failed.
   }
-  return {status: 'corrupt', songs: [], events: [], original: raw,
+  return {status: 'corrupt', songs: [], events: [], groups: legacyGroups(), original: raw,
     error: 'A biblioteca local está corrompida. Escolha um backup do JamHub para substituir o repertório e preservar uma cópia dos dados originais.'};
 }
 
-function serializeLibrary({songs, events, rodaScope}: LocalLibrary) {
+function serializeLibrary({songs, events, groups = legacyGroups(), rodaScope}: LocalLibrary) {
+  if (!isGroupCatalog(groups) || !songs.every(isStoredSong) || !validAssociations(songs, groups)) {
+    throw new Error('A biblioteca contém grupos ou músicas inválidos.');
+  }
   if (songs.some(song => song.musicMetadata !== undefined &&
       (song.id !== songKey(song.title, song.artist) || !isStoredMusicMetadata(song.musicMetadata, song.id)))) {
     throw new Error('A biblioteca contém metadados musicais inválidos.');
   }
-  return JSON.stringify({version: 2, songs, events: validateEvents(events, songs), rodaScope});
+  return JSON.stringify({version: 3, groups, songs, events: validateEvents(events, songs), rodaScope});
 }
 
 export function saveLibrary(library: LocalLibrary) {

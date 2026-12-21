@@ -1,8 +1,11 @@
-import {Fragment, useEffect, useRef, useState} from 'react';
-import {GROUPS, STATUSES, favoriteForSave, filterSongs, importCsv, isReviewEligible, links, listeningSearchLinks, mergeSongs, newSong, sourceLinks, suggest, type Group, type Song, type Status, type SuggestionMode} from './domain';
+import {Fragment, useMemo, useEffect, useRef, useState} from 'react';
+import {STATUSES, favoriteForSave, filterSongs, isReviewEligible, links, listeningSearchLinks, mergeSongs, newSong, sourceLinks, suggest, type Song, type Status, type SuggestionMode} from './domain';
 import {loadLibrary, recoverLibrary, saveLibrary, type Library, type LibraryRead} from './storage';
 import {createRodaToken, discardRodaView, emptyRodaRevision, loadRoda, reconcileRoda, sameRodaRevision, saveRoda, type Roda, type RodaState} from './roda';
 import {localDay, type PracticeEvent} from './practice';
+import {analyzeGroupCsv, prepareGroupCsvImport, type GroupCsvAnalysis} from './csv-group-import';
+import {GroupBadge, GroupManagement, GroupPicker, SongGroupEditor} from './GroupControls';
+import {applyGroupAssociation, groupUsage, orderGroups, removeGroup, visibleSelection, type CustomGroup} from './groups';
 import Evolution from './Evolution';
 import BackupPanel from './BackupPanel';
 import {AboutSong, MusicMetadataImport} from './MusicMetadataPanel';
@@ -42,7 +45,8 @@ function songCount(count: number) {
 const practiceDate = new Intl.DateTimeFormat('pt-BR', {dateStyle: 'medium'});
 const demoSongs = parseBackup(demoBackup);
 const homePreviewSize = 5;
-const emptyFilters = {query: '', group: 'Todos' as Group | 'Todos', status: 'Todos' as Status | 'Todos', playlist: '', onlySavedCharts: false};
+const repertoirePageSize = 100;
+const emptyFilters = {query: '', groupIds: [] as string[], includeUngrouped: false, status: 'Todos' as Status | 'Todos', playlist: '', onlySavedCharts: false};
 const changedRodaLibrary = 'O repertório mudou em outra aba. Recarregue o JamHub antes de usar a roda.';
 const decadeOf = (song: Song) => {
   const year = song.musicMetadata?.firstReleaseYear;
@@ -58,7 +62,10 @@ export default function App({showImport = false, initialLibrary = false, initial
   onSpotifyDisconnect?: () => void;
 }) {
   const [library, setLibrary] = useState(loadLibrary);
-  const {songs, events} = library;
+  const {songs, events, groups} = library;
+  const groupCounts = useMemo(() => groupUsage(songs, groups), [songs, groups]);
+  const orderedGroups = useMemo(() => orderGroups(groups, groupCounts), [groups, groupCounts]);
+  const groupNameById = (id: string) => groups.find(group => group.id === id)?.name ?? id;
   const libraryReady = library.status === 'ready';
   const rodaScope = libraryReady ? library.rodaScope : undefined;
   const [today, setToday] = useState(() => localDay(new Date()));
@@ -70,6 +77,28 @@ export default function App({showImport = false, initialLibrary = false, initial
   const [showSpotify, setShowSpotify] = useState(Boolean(spotifySession));
   const [homeFilters, setHomeFilters] = useState(emptyFilters);
   const [libraryFilters, setLibraryFilters] = useState(emptyFilters);
+  const [searchFilters, setSearchFilters] = useState(emptyFilters);
+  const [resultPage, setResultPage] = useState<{scope: string; index: number; selected?: string}>();
+  const resultPageHeading = useRef<HTMLParagraphElement>(null);
+  const [bulkMode, setBulkMode] = useState(false);
+  const [bulkSelected, setBulkSelected] = useState<Set<string>>(() => new Set());
+  const [bulkGroup, setBulkGroup] = useState('');
+  const [bulkReview, setBulkReview] = useState<'add' | 'remove'>();
+  const [bulkFeedback, setBulkFeedback] = useState('');
+  const bulkReviewButton = useRef<HTMLButtonElement>(null);
+  const bulkActionButton = useRef<HTMLButtonElement | null>(null);
+  const bulkToolbar = useRef<HTMLElement>(null);
+  const bulkStartButton = useRef<HTMLButtonElement>(null);
+  const bulkSelectVisibleButton = useRef<HTMLButtonElement>(null);
+  const bulkModeFocusRequested = useRef(false);
+  useEffect(() => {
+    if (!bulkModeFocusRequested.current) return;
+    bulkModeFocusRequested.current = false;
+    (bulkMode ? bulkSelectVisibleButton.current : bulkStartButton.current)?.focus();
+  }, [bulkMode]);
+  useEffect(() => {
+    if (bulkReview) bulkReviewButton.current?.focus();
+  }, [bulkReview]);
   const [libraryDecade, setLibraryDecade] = useState('');
   const [spotifyQuery, setSpotifyQuery] = useState('');
   const [selected, setSelected] = useState<string>();
@@ -82,6 +111,7 @@ export default function App({showImport = false, initialLibrary = false, initial
   const [url, setUrl] = useState('');
   const [favoriteFeedback, setFavoriteFeedback] = useState('');
   const [favoriteError, setFavoriteError] = useState(false);
+  const [addGroups, setAddGroups] = useState<string[]>([]);
   const [addError, setAddError] = useState('');
   const [playlist, setPlaylist] = useState('');
   const [importOpen, setImportOpen] = useState(showImport);
@@ -89,6 +119,15 @@ export default function App({showImport = false, initialLibrary = false, initial
   const [reviewDemoRemoval, setReviewDemoRemoval] = useState(false);
   const [addTrackOpen, setAddTrackOpen] = useState(false);
   const file = useRef<HTMLInputElement>(null);
+  const csvRequest = useRef(0);
+  const csvReviewHeading = useRef<HTMLHeadingElement>(null);
+  const [csvReading, setCsvReading] = useState(false);
+  const [csvReview, setCsvReview] = useState<{filename: string; analysis: GroupCsvAnalysis; reviewed: LibraryRead}>();
+  const [csvApproved, setCsvApproved] = useState<Set<string>>(() => new Set());
+  const [csvError, setCsvError] = useState('');
+  useEffect(() => {
+    if (csvReview) csvReviewHeading.current?.focus();
+  }, [csvReview]);
   const latestSongs = useRef(songs);
   const latestEvents = useRef(events);
   const suggestionRounds = useRef(new Map<SuggestionMode, {scope: string; shown: Set<string>}>());
@@ -108,17 +147,28 @@ export default function App({showImport = false, initialLibrary = false, initial
   const [dockOpen, setDockOpen] = useState(() => matchMedia('(min-width: 1080px)').matches);
   const active = songs.find(s => s.id === selected);
   const playlists = [...new Set(songs.flatMap(s => s.playlists))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  const filters = tab === 'home' ? homeFilters : libraryFilters;
-  const setFilters = tab === 'home' ? setHomeFilters : setLibraryFilters;
-  const {query, group, status, playlist: playlistFilter, onlySavedCharts} = filters;
+  const filters = tab === 'home' ? homeFilters : tab === 'library' ? libraryFilters : searchFilters;
+  const setFilters = tab === 'home' ? setHomeFilters : tab === 'library' ? setLibraryFilters : setSearchFilters;
+  const {query, groupIds, includeUngrouped, status, playlist: playlistFilter, onlySavedCharts} = filters;
   const localLibraryView = tab === 'library' && !(showSpotify && spotifySession);
   const decades = localLibraryView ? [...new Set(songs.map(decadeOf).filter(Boolean))].sort((a, b) => Number(b) - Number(a)) : [];
   const decade = decades.includes(libraryDecade) ? libraryDecade : '';
-  const visible = filterSongs(songs, filters).filter(song => !decade || decadeOf(song) === decade);
+  const visible = useMemo(() => filterSongs(songs, filters).filter(song => !decade || decadeOf(song) === decade), [songs, filters, decade]);
+  const resultScope = JSON.stringify([tab, filters, decade]);
+  const totalResultPages = Math.max(1, Math.ceil(visible.length / repertoirePageSize));
+  const selectedResultIndex = tab !== 'home' && selected ? visible.findIndex(song => song.id === selected) : -1;
+  const selectedPage = selectedResultIndex < 0 ? 0 : Math.floor(selectedResultIndex / repertoirePageSize);
+  const requestedPage = resultPage?.scope === resultScope && resultPage.selected === selected
+    ? resultPage.index : selectedPage;
+  const currentResultPage = Math.min(requestedPage, totalResultPages - 1);
+  const resultStart = currentResultPage * repertoirePageSize;
+  const pageTracks = visible.slice(resultStart, resultStart + repertoirePageSize);
+  const selectedVisible = bulkMode && localLibraryView ? visibleSelection(visible, bulkSelected) : [];
+  const bulkTargetName = groups.find(group => group.id === bulkGroup)?.name;
   const lastPractice = active?.lastPlayed ? Date.parse(active.lastPlayed) : NaN;
   const practicedToday = new Set(events.flatMap(event => event.kind === 'practice' && event.localDate === today ? [event.songId] : []));
   const playedToday = Boolean(active && practicedToday.has(active.id));
-  const advancedFilterCount = Number(Boolean(playlistFilter)) + Number(group !== 'Todos')
+  const advancedFilterCount = Number(Boolean(playlistFilter)) + Number(groupIds.length > 0 || includeUngrouped)
     + Number(status !== 'Todos') + Number(onlySavedCharts) + Number(Boolean(decade));
   const hasFilters = Boolean(query.trim() || advancedFilterCount);
   const isEmptyHome = tab === 'home' && songs.length === 0;
@@ -191,6 +241,7 @@ export default function App({showImport = false, initialLibrary = false, initial
     if (target === 'repertoire-backup' || (page === 'library' && !libraryReady)) setDataToolsOpen(true);
     if (target === 'manual-track-title') setAddTrackOpen(true);
     setTab(page);
+    setBulkReview(undefined);
     setFocusTarget(target);
   }
 
@@ -211,7 +262,7 @@ export default function App({showImport = false, initialLibrary = false, initial
     setMessage('');
   }
 
-  function commit(next: Song[], nextEvents = latestEvents.current, nextRodaScope = rodaScope) {
+  function commit(next: Song[], nextEvents = latestEvents.current, nextRodaScope = rodaScope, nextGroups = groups) {
     if (!libraryReady) {
       setMessage(library.error);
       return false;
@@ -219,11 +270,11 @@ export default function App({showImport = false, initialLibrary = false, initial
     try {
       const current = loadLibrary();
       if (current.status !== 'ready' || current.rodaScope !== rodaScope || JSON.stringify(current.songs) !== JSON.stringify(latestSongs.current) ||
-        JSON.stringify(current.events) !== JSON.stringify(latestEvents.current)) {
+        JSON.stringify(current.events) !== JSON.stringify(latestEvents.current) || JSON.stringify(current.groups) !== JSON.stringify(groups)) {
         setMessage('O repertório mudou em outra página. Recarregue antes de salvar.');
         return false;
       }
-      const saved = {songs: next, events: nextEvents, rodaScope: nextRodaScope};
+      const saved = {songs: next, groups: nextGroups, events: nextEvents, rodaScope: nextRodaScope};
       saveLibrary(saved);
       showSavedLibrary(saved);
       return true;
@@ -231,6 +282,24 @@ export default function App({showImport = false, initialLibrary = false, initial
       setMessage('Não foi possível salvar. Verifique o armazenamento do navegador.');
       return false;
     }
+  }
+
+  function saveGroup(group: CustomGroup) {
+    const nextGroups = groups.some(existing => existing.id === group.id)
+      ? groups.map(existing => existing.id === group.id ? group : existing)
+      : [...groups, group];
+    return commit(latestSongs.current, latestEvents.current, rodaScope, nextGroups);
+  }
+
+  function deleteGroup(id: string) {
+    if (!commit(removeGroup(latestSongs.current, id), latestEvents.current, rodaScope, groups.filter(group => group.id !== id))) return false;
+    const withoutGroup = (previous: typeof emptyFilters) => ({...previous, groupIds: previous.groupIds.filter(groupId => groupId !== id)});
+    setHomeFilters(withoutGroup);
+    setLibraryFilters(withoutGroup);
+    setSearchFilters(withoutGroup);
+    if (bulkGroup === id) {setBulkGroup(''); setBulkReview(undefined);}
+    setAddGroups(previous => previous.filter(groupId => groupId !== id));
+    return true;
   }
 
   function showTrackDialog() {
@@ -250,6 +319,7 @@ export default function App({showImport = false, initialLibrary = false, initial
       setFocusTarget('desktop-track-summary');
     } else {
       selectedTrackRow.current?.focus({preventScroll: true});
+      setResultPage({scope: resultScope, index: currentResultPage});
       setSelected(undefined);
     }
   }
@@ -316,26 +386,65 @@ export default function App({showImport = false, initialLibrary = false, initial
       localDate: localDay(now), recordedAt: now.toISOString(), from: previous.status, to});
   }
 
+  function clearCsvReview() {
+    csvRequest.current++;
+    setCsvReading(false);
+    setCsvReview(undefined);
+    setCsvApproved(new Set());
+    setCsvError('');
+    if (file.current) file.current.value = '';
+  }
+
+  function cancelCsvReview() {
+    clearCsvReview();
+    file.current?.focus();
+  }
+
   async function handleFile(f: File) {
+    clearCsvReview();
+    const request = csvRequest.current;
+    setCsvReading(true);
+    const reviewed = library;
     try {
-      if (f.size > 5 * 1024 * 1024) {
-        setMessage('Arquivo acima de 5 MB. Divida a playlist.');
-        return;
-      }
-      const result = addCsv(await f.text(), playlist.trim() || f.name.replace(/\.csv$/i, ''));
-      if (result) setMessage(`${result.added} novas músicas; ${result.skipped} linhas sem título/artista ignoradas. ${result.songs.length} músicas únicas no arquivo.`);
+      if (f.size > 5 * 1024 * 1024) throw new Error('Arquivo acima de 5 MB. Divida a playlist.');
+      const text = await f.text();
+      if (request !== csvRequest.current) return;
+      const analysis = analyzeGroupCsv(text, playlist.trim() || f.name.replace(/\.csv$/i, ''), reviewed.groups);
+      setCsvReview({filename: f.name, analysis, reviewed});
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Falha ao importar.');
+      if (request === csvRequest.current) setCsvError(error instanceof Error ? error.message : 'Falha ao importar.');
     } finally {
-      if (file.current) file.current.value = '';
+      if (request === csvRequest.current) {
+        setCsvReading(false);
+        if (file.current) file.current.value = '';
+      }
     }
   }
 
-  function addCsv(text: string, name: string) {
-    const result = importCsv(text, name);
-    const current = latestSongs.current;
-    const next = mergeSongs(current, result.songs);
-    return commit(next) ? {...result, added: next.length - current.length} : undefined;
+  function confirmCsvImport() {
+    if (!csvReview) return;
+    const {analysis, reviewed} = csvReview;
+    const current = loadLibrary();
+    if (reviewed !== library || reviewed.status !== 'ready' || current.status !== 'ready' ||
+      reviewed.rodaScope !== current.rodaScope || JSON.stringify(reviewed.groups) !== JSON.stringify(current.groups) ||
+      JSON.stringify(reviewed.songs) !== JSON.stringify(current.songs) || JSON.stringify(reviewed.events) !== JSON.stringify(current.events)) {
+      clearCsvReview();
+      setCsvError('O repertório ou os grupos mudaram desde a prévia. Recarregue o JamHub, escolha o CSV novamente e revise os grupos.');
+      file.current?.focus();
+      return;
+    }
+    try {
+      const result = prepareGroupCsvImport(analysis, reviewed.songs, reviewed.groups, csvApproved);
+      if (!commit(result.songs, reviewed.events, reviewed.rodaScope, result.groups)) {
+        setCsvError('Não foi possível salvar a importação. Nenhuma alteração foi aplicada.');
+        return;
+      }
+      clearCsvReview();
+      setMessage(`${result.songs.length - reviewed.songs.length} novas músicas; ${analysis.skipped} linhas sem título/artista ignoradas. ${new Set(analysis.tracks.map(track => track.song.id)).size} músicas únicas no arquivo.`);
+      file.current?.focus();
+    } catch (error) {
+      setCsvError(error instanceof Error ? error.message : 'Não foi possível preparar a importação.');
+    }
   }
 
   function startDemo() {
@@ -406,7 +515,7 @@ export default function App({showImport = false, initialLibrary = false, initial
     const previous = suggestionRounds.current.get(mode);
     const shown = previous?.scope === scope ? previous.shown : new Set<string>();
     suggestionRounds.current.set(mode, {scope, shown});
-    const song = suggest(visible, group, mode, selected, undefined, shown);
+    const song = suggest(visible, 'Todos', mode, selected, undefined, shown);
     const fromSuggestion = from === 'track' || from === 'card';
     if (fromSuggestion && song?.id === selected) {
       setSuggestionNotice({origin: from, scope, text: 'Esta é a única faixa elegível. Ajuste os filtros para ver outras opções.'});
@@ -423,7 +532,8 @@ export default function App({showImport = false, initialLibrary = false, initial
         ? 'Nenhuma faixa em Aprendendo ou Dominada nos filtros atuais. Ajuste os filtros para revisar.'
         : 'Seu repertório ainda não tem faixas em Aprendendo ou Dominada. Use Tocar agora ou altere o domínio de uma faixa.');
     } else {
-      const target = group === 'Todos' ? 'nos filtros atuais' : `no grupo ${group} com os filtros atuais`;
+      const filterNames = [...groupIds.map(groupNameById), ...(includeUngrouped ? ['Sem grupo'] : [])];
+      const target = filterNames.length ? `nos grupos ${filterNames.join(', ')} com os filtros atuais` : 'nos filtros atuais';
       const eligible = mode === 'review' ? ' em Aprendendo ou Dominada' : mode === 'discover' ? ' para aprender' : '';
       const notice = `Nenhuma música${eligible} ${target}. Ajuste os filtros ou classifique seu repertório.`;
       if (fromSuggestion) setSuggestionNotice({origin: from, scope, text: notice});
@@ -478,7 +588,7 @@ export default function App({showImport = false, initialLibrary = false, initial
       return;
     }
     if (!storeRoda({ids: candidates.map(song => song.id), index: 0,
-      label: homeFilters.group === 'Todos' ? 'Repertório' : homeFilters.group, sessionId: createRodaToken()})) return;
+      label: [...homeFilters.groupIds.map(groupNameById), ...(homeFilters.includeUngrouped ? ['Sem grupo'] : [])].join(', ') || 'Repertório', sessionId: createRodaToken()})) return;
     setMessage('');
     choose(first, {keepRoda: true});
   }
@@ -512,8 +622,9 @@ export default function App({showImport = false, initialLibrary = false, initial
       setMessage('');
       return;
     }
-    const song = newSong(title, artist, 'Cadastro manual');
-    const next = mergeSongs(songs, [song]);
+    const song = {...newSong(title, artist, 'Cadastro manual'), groups: addGroups.filter(id => groups.some(group => group.id === id))};
+    const next = mergeSongs(songs, [song]).map(saved => saved.id === song.id
+      ? {...saved, groups: [...new Set([...saved.groups, ...song.groups])]} : saved);
     if (commit(next)) {
       const saved = next.find(s => s.id === song.id)!;
       if (!filterSongs([saved], filters).length) clearFilters();
@@ -522,6 +633,7 @@ export default function App({showImport = false, initialLibrary = false, initial
       setTitle('');
       titleEdited.current = false;
       setArtist('');
+      setAddGroups([]);
       setAddTrackOpen(false);
     }
   }
@@ -573,10 +685,10 @@ export default function App({showImport = false, initialLibrary = false, initial
       if (current.status === 'unavailable') return current.error;
       if (current.status === 'corrupt') return 'A biblioteca ficou ilegível desde a prévia. Recarregue o JamHub para iniciar a recuperação.';
       if (current.rodaScope !== reviewed.rodaScope || JSON.stringify(current.songs) !== JSON.stringify(reviewed.songs) ||
-        JSON.stringify(current.events) !== JSON.stringify(reviewed.events)) {
+        JSON.stringify(current.events) !== JSON.stringify(reviewed.events) || JSON.stringify(current.groups) !== JSON.stringify(reviewed.groups)) {
         return 'A biblioteca mudou desde a revisão. Recarregue o app e selecione o backup novamente.';
       }
-      if (!commit(restored.songs, restored.events, restored.rodaScope)) {
+      if (!commit(restored.songs, restored.events, restored.rodaScope, restored.groups)) {
         return 'Não foi possível gravar o backup. Verifique o armazenamento do navegador.';
       }
     }
@@ -592,6 +704,12 @@ export default function App({showImport = false, initialLibrary = false, initial
     setRodaNotice('');
     setHomeFilters(emptyFilters);
     setLibraryFilters(emptyFilters);
+    setSearchFilters(emptyFilters);
+    setResultPage(undefined);
+    setAddGroups([]);
+    setBulkSelected(new Set());
+    setBulkGroup('');
+    setBulkReview(undefined);
     navigate('library', 'repertoire-backup');
   }
 
@@ -739,7 +857,8 @@ export default function App({showImport = false, initialLibrary = false, initial
         <div className="controls">
           <label>Domínio <select value={active.status} onChange={e => changeStatus(e.target.value as Status)}>{STATUSES.map(s => <option key={s}>{s}</option>)}</select></label>
         </div>
-        <div className="groups" role="group" aria-label="Grupos da música">{GROUPS.map(g => <label key={g}><input type="checkbox" checked={active.groups.includes(g)} onChange={e => update({groups: e.target.checked ? [...active.groups, g] : active.groups.filter(x => x !== g)})} />{g}</label>)}</div>
+        <SongGroupEditor key={active.id} groups={orderedGroups} selected={active.groups} onCreate={saveGroup}
+          onSave={ids => update({groups: ids})} />
       </details>
       <AboutSong key={active.id} metadata={active.musicMetadata} />
     </div>
@@ -765,17 +884,25 @@ export default function App({showImport = false, initialLibrary = false, initial
   const homeRepertoire = tab === 'home' ? visible.filter(song => !recentIds.has(song.id)).slice(0, homePreviewSize) : [];
   const renderTracks = (tracks: Song[], showPractice = false) => <div className="tracks">{tracks.map(s => <Fragment key={s.id}>
     <div className="track-row">
+      {bulkMode && localLibraryView && <label className="bulk-row-check"><input type="checkbox" checked={bulkSelected.has(s.id)}
+        aria-label={'Selecionar ' + s.title + ' — ' + s.artist} onChange={event => {
+          const checked = event.target.checked;
+          setBulkSelected(previous => {const next = new Set(previous); if (checked) next.add(s.id); else next.delete(s.id); return next;});
+        }} /></label>}
       <button ref={tab !== 'home' && s.id === selected ? selectedTrackRow : undefined}
         className={'track ' + (s.id === selected ? 'chosen' : '')} aria-expanded={tab !== 'home' ? s.id === selected : undefined}
         aria-pressed={tab === 'home' ? s.id === selected : undefined} onClick={() => {
-          if (tab !== 'home' && s.id === selected) setSelected(undefined);
-          else choose(s, {keepRoda: tab !== 'home'});
+          if (tab !== 'home' && s.id === selected) {
+            setResultPage({scope: resultScope, index: currentResultPage});
+            setSelected(undefined);
+          } else choose(s, {keepRoda: tab !== 'home'});
         }}>
-        <span className="art" aria-hidden="true">{tab === 'home' ? <img src={trackIcon} alt="" /> : '♫'}</span>
+        <span className="art" aria-hidden="true"><img src={trackIcon} alt="" /></span>
         <span className="track-text">
           <strong>{s.title}</strong>
           <small>{s.artist}</small>
           {showPractice && practicedToday.has(s.id) && <small className="home-track-practice">Tocada hoje</small>}
+          {s.groups.length > 0 && <span className="group-labels">{orderedGroups.filter(group => s.groups.includes(group.id)).map(group => <GroupBadge key={group.id} group={group} />)}</span>}
           {tab !== 'home' && s.playlists.length > 0 && <small className="track-playlists">{s.playlists.join(' · ')}</small>}
         </span>
         {tab !== 'home' && <span className="tag">{s.status}</span>}
@@ -789,13 +916,40 @@ export default function App({showImport = false, initialLibrary = false, initial
     </div>
     {tab !== 'home' && s.id === selected && trackPanel}
   </Fragment>)}</div>;
-  const results = !(tab === 'home' && recent.length > 0 && homeRepertoire.length === 0) && <section aria-label="Resultados do repertório">
+  function changeResultPage(index: number, returnToResults = false) {
+    setResultPage({scope: resultScope, index, selected});
+    if (returnToResults) {
+      resultPageHeading.current?.focus({preventScroll: true});
+      resultPageHeading.current?.scrollIntoView({block: 'start'});
+    }
+  }
+
+  function resultPagination(bottom = false) {
+    return totalResultPages > 1 && <div className="result-pagination" role="group" aria-label={bottom ? 'Paginação após resultados' : 'Paginação do repertório'}>
+      <button type="button" disabled={currentResultPage === 0} onClick={() => changeResultPage(currentResultPage - 1, true)}>Página anterior</button>
+      <label>Página <select value={currentResultPage} onChange={event => changeResultPage(Number(event.target.value), bottom)}>
+        {Array.from({length: totalResultPages}, (_, index) => <option key={index} value={index}>{index + 1} de {totalResultPages}</option>)}
+      </select></label>
+      <button type="button" disabled={currentResultPage + 1 === totalResultPages} onClick={() => changeResultPage(currentResultPage + 1, true)}>Próxima página</button>
+    </div>;
+  }
+
+  const results = !(tab === 'home' && recent.length > 0 && homeRepertoire.length === 0) && <section className={hasLibraryView ? 'repertoire-results' : undefined} aria-label="Resultados do repertório">
     {tab === 'home' && <div className="home-repertoire-heading"><h2>Do seu repertório</h2><button aria-label={`Ver biblioteca, ${songCount(songs.length)}`} onClick={() => navigate('library')}>{songCount(songs.length)}</button></div>}
     {tab === 'search' && <h2>Resultados do repertório</h2>}
     {visible.length === 0 ? <div className="empty empty-results">
       <p>{songs.length ? 'Nenhuma música com os filtros atuais.' : 'Seu repertório está vazio.'}</p>
       {tab === 'search' && <button onClick={openChartSearchFromResults}>Buscar cifra de outra música</button>}
-    </div> : renderTracks(tab === 'home' ? homeRepertoire : visible)}
+    </div> : tab === 'home' ? renderTracks(homeRepertoire) : <>
+      {totalResultPages > 1 && <>
+        <p className="muted result-page-count" ref={resultPageHeading} tabIndex={-1} aria-live="polite">
+          Exibindo {resultStart + 1}–{resultStart + pageTracks.length} de {songCount(visible.length)}.
+        </p>
+        {resultPagination()}
+      </>}
+      {renderTracks(pageTracks)}
+      {resultPagination(true)}
+    </>}
   </section>;
 
   const desktopDock = hasHomeTrack && active && <details className="home-track-dock" open={dockOpen} onToggle={event => setDockOpen(event.currentTarget.open)}>
@@ -819,9 +973,11 @@ export default function App({showImport = false, initialLibrary = false, initial
       {tab === 'home' && libraryReady && <div className="home-sidebar-tools">
         {songs.length > 0 && <div role="group" aria-label="Filtrar sugestões por grupo">
           <p>Seus grupos</p>
-          {GROUPS.map(name => <button key={name} aria-pressed={group === name} onClick={() => {
-            setHomeFilters(previous => ({...previous, group: previous.group === name ? 'Todos' : name}));
+          {orderedGroups.map(({id, name}) => <button key={id} aria-pressed={groupIds.includes(id)} onClick={() => {
+            setHomeFilters(previous => ({...previous, groupIds: previous.groupIds.includes(id)
+              ? previous.groupIds.filter(value => value !== id) : [...previous.groupIds, id]}));
           }}>{name}</button>)}
+          <button aria-pressed={includeUngrouped} onClick={() => setHomeFilters(previous => ({...previous, includeUngrouped: !previous.includeUngrouped}))}>Sem grupo</button>
         </div>}
         <button className="home-sidebar-import" onClick={() => navigate('library', 'playlist-import')}>Importar playlists</button>
       </div>}
@@ -861,7 +1017,7 @@ export default function App({showImport = false, initialLibrary = false, initial
           <div className="home-suggestion-meta">
             <p className="home-suggestion-label">Sua próxima música</p>
             <h2 id="home-suggestion-title" aria-live="polite">{active.title}</h2>
-            <p>{[active.artist, ...active.groups].join(' · ')}</p>
+            <p>{[active.artist, ...orderedGroups.filter(group => active.groups.includes(group.id)).map(group => group.name)].join(' · ')}</p>
           </div>
           <div className="home-suggestion-tools">
             {(cardChart || !mobile) && <button className="home-suggestion-view" aria-haspopup={mobile ? 'dialog' : undefined} onClick={event => openSuggestedTrack(event.currentTarget)}>Ver ficha <span aria-hidden="true">›</span></button>}
@@ -938,9 +1094,12 @@ export default function App({showImport = false, initialLibrary = false, initial
             <label>Playlist <select value={playlistFilter} onChange={e => setFilters({...filters, playlist: e.target.value})}>
               <option value="">Todas as playlists</option>{playlists.map(p => <option key={p} value={p}>{p}</option>)}
             </select></label>
-            <label>Grupo <select value={group} onChange={e => setFilters({...filters, group: e.target.value as Group | 'Todos'})}>
-              <option>Todos</option>{GROUPS.map(g => <option key={g}>{g}</option>)}
-            </select></label>
+            <fieldset className="group-filter"><legend>Grupos</legend>
+              {orderedGroups.map(({id, name}) => <label key={id}><input type="checkbox" checked={groupIds.includes(id)}
+                onChange={event => setFilters(previous => ({...previous, groupIds: event.target.checked
+                  ? [...previous.groupIds, id] : previous.groupIds.filter(value => value !== id)}))} />{name}</label>)}
+              <label><input type="checkbox" checked={includeUngrouped} onChange={event => setFilters(previous => ({...previous, includeUngrouped: event.target.checked}))} />Sem grupo</label>
+            </fieldset>
             <label>Domínio <select value={status} onChange={e => setFilters({...filters, status: e.target.value as Status | 'Todos'})}>
               <option>Todos</option>{STATUSES.map(s => <option key={s}>{s}</option>)}
             </select></label>
@@ -959,6 +1118,7 @@ export default function App({showImport = false, initialLibrary = false, initial
         </div>}
       </section>}
       {tab === 'library' && !currentSession && <>
+        {libraryReady && <GroupManagement groups={orderedGroups} counts={groupCounts} onSave={saveGroup} onDelete={deleteGroup} />}
         {libraryReady && <details className="disclosure data-tools" open={importOpen} onToggle={event => setImportOpen(event.currentTarget.open)}>
         <summary>Importar playlist</summary>
         <div className="data-tools-content">
@@ -978,7 +1138,29 @@ export default function App({showImport = false, initialLibrary = false, initial
                 <input ref={file} aria-label="Arquivo CSV da playlist" aria-describedby="csv-import-help"
                   type="file" accept=".csv,text/csv" onChange={e => {const f = e.target.files?.[0]; if (f) void handleFile(f);}} />
               </label>
-              <p id="csv-import-help" className="muted">A importação adiciona faixas e preserva as músicas anteriores e seu progresso.</p>
+              <p id="csv-import-help" className="muted">A importação adiciona faixas e preserva as músicas anteriores e seu progresso. Use a coluna opcional grupos (ou groups) para informar associações, separadas por |. Use uma barra invertida antes de | ou de outra barra invertida para incluir esse caractere no nome.</p>
+              {csvReading && <div className="controls"><p role="status">Lendo CSV…</p><button type="button" onClick={cancelCsvReview}>Cancelar importação</button></div>}
+              {csvReview && <div className="csv-review" aria-labelledby="csv-review-title">
+                <h3 id="csv-review-title" ref={csvReviewHeading} tabIndex={-1}>Revise a importação</h3>
+                <p>{csvReview.filename} · {new Set(csvReview.analysis.tracks.map(track => track.song.id)).size} música(s) válidas · {csvReview.analysis.skipped} linha(s) ignoradas.</p>
+                <div className="csv-known-groups"><h4>Grupos reconhecidos</h4>
+                  {csvReview.analysis.known.length ? <div className="group-labels">{csvReview.analysis.known.map(group => <GroupBadge key={group.id} group={group} />)}</div> : <p className="muted">Nenhum grupo reconhecido.</p>}
+                </div>
+                {csvReview.analysis.unknown.length > 0 && <fieldset className="csv-unknown-groups"><legend>Autorizar criação de novos grupos</legend>
+                  <p>Marque os grupos que deseja criar. Os demais serão ignorados, mantendo as músicas e as associações reconhecidas.</p>
+                  {csvReview.analysis.unknown.map(group => <label key={group.key}><input type="checkbox" checked={csvApproved.has(group.key)} onChange={event => {
+                    const checked = event.target.checked;
+                    setCsvApproved(previous => {const next = new Set(previous); if (checked) next.add(group.key); else next.delete(group.key); return next;});
+                  }} />{group.name}</label>)}
+                </fieldset>}
+                {csvReview.analysis.invalid.length > 0 && <div className="csv-invalid-groups">
+                  <h4>Grupos inválidos</h4><p>Estas associações serão ignoradas. As músicas válidas serão importadas.</p>
+                  <ul>{csvReview.analysis.invalid.map(name => <li key={name}>{name || '(nome vazio)'}</li>)}</ul>
+                </div>}
+                <div className="controls"><button className="primary" type="button" onClick={confirmCsvImport}>Confirmar importação</button>
+                  <button type="button" onClick={cancelCsvReview}>Cancelar importação</button></div>
+              </div>}
+              {csvError && <p role="alert" className="form-feedback error">{csvError}</p>}
             </div>
           </section>
         </div>
@@ -999,11 +1181,43 @@ export default function App({showImport = false, initialLibrary = false, initial
         </div>
         </details>
       </>}
+      {localLibraryView && libraryReady && songs.length > 0 && <section ref={bulkToolbar} className="bulk-toolbar" tabIndex={-1} aria-label="Operações em massa">
+        {!bulkMode ? <button ref={bulkStartButton} type="button" onClick={() => {bulkModeFocusRequested.current = true; setBulkMode(true); setBulkFeedback('');}}>Selecionar músicas</button> : <>
+          <div className="controls">
+            <button ref={bulkSelectVisibleButton} type="button" onClick={() => setBulkSelected(previous => new Set([...previous, ...visible.map(song => song.id)]))}>Selecionar visíveis</button>
+            <button type="button" onClick={() => setBulkSelected(new Set())}>Limpar seleção</button>
+            <button type="button" onClick={() => {bulkModeFocusRequested.current = true; setBulkMode(false); setBulkSelected(new Set()); setBulkReview(undefined);}}>Sair da seleção</button>
+          </div>
+          <p role="status">{bulkSelected.size} selecionadas · {selectedVisible.length} visíveis. Somente as músicas nos filtros atuais serão alteradas, incluindo todas as páginas.</p>
+          {groups.length === 0 ? <p className="muted">Crie um grupo para realizar operações em massa.</p> :
+            <div className="controls bulk-group-actions">
+              <label>Grupo da operação<select value={bulkGroup} onChange={event => {setBulkGroup(event.target.value); setBulkReview(undefined);}}>
+                <option value="">Escolher grupo</option>{orderedGroups.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
+              </select></label>
+              <button type="button" disabled={!selectedVisible.length || !bulkTargetName} onClick={event => {bulkActionButton.current = event.currentTarget; setBulkReview('add');}}>Adicionar grupo</button>
+              <button type="button" disabled={!selectedVisible.length || !bulkTargetName} onClick={event => {bulkActionButton.current = event.currentTarget; setBulkReview('remove');}}>Remover grupo</button>
+            </div>}
+          {bulkReview && <div className="bulk-confirm" role="group" aria-label="Confirmar operação em massa">
+            <p>{bulkReview === 'add' ? 'Adicionar' : 'Remover'} {bulkTargetName} em {selectedVisible.length} música(s) visíveis?</p>
+            <div className="controls"><button ref={bulkReviewButton} type="button" className="primary" disabled={!selectedVisible.length || !bulkTargetName} onClick={() => {
+              const ids = new Set(selectedVisible);
+              if (commit(applyGroupAssociation(latestSongs.current, ids, bulkGroup, bulkReview))) {
+                setBulkFeedback(`Associações atualizadas em ${ids.size} música(s).`);
+                setBulkSelected(previous => new Set([...previous].filter(id => !ids.has(id))));
+              } else setBulkFeedback('Não foi possível concluir a operação. Nenhuma associação foi modificada.');
+              setBulkReview(undefined);
+              bulkToolbar.current?.focus();
+            }}>Confirmar operação</button>
+            <button type="button" onClick={() => {setBulkReview(undefined); bulkActionButton.current?.focus();}}>Cancelar operação</button></div>
+          </div>}
+        </>}
+        {bulkFeedback && <p role="status">{bulkFeedback}</p>}
+      </section>}
       {currentSession ? <SpotifyLibrary session={currentSession} songs={songs} query={spotifyQuery} /> : libraryReady &&
         (tab === 'evolution' ? <Evolution songs={songs} events={events} today={today} /> : tab !== 'home' && results)}
       {tab === 'search' && !currentSession && libraryReady && <details className="disclosure add-track" open={addTrackOpen}
         onToggle={event => setAddTrackOpen(event.currentTarget.open)}>
-        <summary>Adicionar música ou buscar cifra</summary>
+        <summary id="manual-track-summary">Adicionar música ou buscar cifra</summary>
         <div className="add-track-content">
           <form className="add-track-form" onSubmit={e => {e.preventDefault(); add();}}>
             <label>Música<input id="manual-track-title" aria-invalid={Boolean(addError) && !title.trim()} aria-describedby={addError ? 'add-error' : undefined} value={title} onChange={e => {
@@ -1013,7 +1227,11 @@ export default function App({showImport = false, initialLibrary = false, initial
               setAddError('');
             }} /></label>
             <label>Artista<input aria-invalid={Boolean(addError) && !artist.trim()} aria-describedby={addError ? 'add-error' : undefined} value={artist} onChange={e => {setArtist(e.target.value); setSelected(undefined); setAddError('');}} /></label>
+            <div className="manual-group-picker">{addTrackOpen && <GroupPicker groups={orderedGroups} selected={addGroups} onChange={setAddGroups} onCreate={saveGroup} />}</div>
             <button type="submit" className="primary">Salvar música</button>
+            <button type="button" onClick={() => {
+              setTitle(''); titleEdited.current = false; setArtist(''); setAddGroups([]); setAddError(''); setAddTrackOpen(false); setFocusTarget('manual-track-summary');
+            }}>Cancelar cadastro</button>
           </form>
           {addError && <p id="add-error" role="alert" className="form-feedback error">{addError}</p>}
           {!active && title.trim() && artist.trim() && <>
