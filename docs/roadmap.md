@@ -16,6 +16,10 @@ Uso pessoal, orçamento adicional de R$ 0/mês, React + TypeScript + Vite e Clou
 
 A integração da sessão Spotify à Biblioteca foi validada localmente com respostas sintéticas. A publicação da opção de salvar é uma decisão de produto. O esclarecimento sobre retenção após desconexão e exportação em backup continua pendente. [Importação para a Biblioteca](sprint-5.md#importação-para-a-biblioteca)
 
+## Grupos personalizados
+
+Integração local do Workshop B3 sobre a Sprint 8. Catálogo v3, migração, gestão, associação, filtros, importações e backups compatíveis, com paginação no repertório. Revisão e QA da versão oficial, publicação e aceite físico pendentes. [Roteiro de testes](testing.md#grupos-personalizados).
+
 ## Atualização de 02/12/2026
 
 - **Sprint 5.** A versão publicada oferece as duas modalidades. A medição em produção chegou à tela de conexão. A importação e a comparação dos backups com uma conta real seguem pendentes. [Medição](sprint-5.md#medição-da-importação-em-produção--02122026)

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {mkdtemp, readFile, realpath, rm} from 'node:fs/promises';
+import {mkdir, mkdtemp, readFile, realpath, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
-import {preview} from 'vite';
+import {createServer, preview} from 'vite';
 
 export async function until(check, message) {
   for (let attempt = 0; attempt < 75; attempt++) {
@@ -15,7 +15,7 @@ export async function until(check, message) {
   assert.fail(message);
 }
 
-export async function startChromePreview(t) {
+export async function startChromePreview(t, {port = Number(process.env.JAMHUB_PREVIEW_PORT ?? 0), dev = false} = {}) {
   assert.ok(process.env.JAMHUB_CHROME, 'Defina JAMHUB_CHROME com o caminho do executável do Chrome ou Chromium.');
   const temp = await realpath(tmpdir());
   const profile = await mkdtemp(join(temp, 'jamhub-browser-'));
@@ -27,12 +27,16 @@ export async function startChromePreview(t) {
     socket?.close();
     browser?.kill();
     await browserClosed;
-    server?.httpServer.close();
+    if (dev) await server?.close();
+    else server?.httpServer.close();
     assert.equal(dirname(profile), temp);
     await rm(profile, {recursive: true, force: true, maxRetries: 5});
   });
 
-  server = await preview({preview: {host: '127.0.0.1', port: 0}});
+  if (dev) {
+    server = await createServer({server: {host: '127.0.0.1', port, strictPort: port !== 0}});
+    await server.listen();
+  } else server = await preview({preview: {host: '127.0.0.1', port, strictPort: port !== 0}});
   const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
   assert.match(await (await fetch(origin)).text(), /id="root"/);
   browser = spawn(process.env.JAMHUB_CHROME, [
@@ -43,12 +47,12 @@ export async function startChromePreview(t) {
   browserClosed = new Promise(resolve => browser.once('close', resolve));
   browser.on('error', error => {launchError = error;});
 
-  const port = await until(async () => {
+  const debuggerPort = await until(async () => {
     if (launchError) throw launchError;
     const portFile = await readFile(join(profile, 'DevToolsActivePort'), 'utf8').catch(() => '');
     return portFile.split('\n')[0].trim();
   }, 'Chrome iniciou');
-  const [page] = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  const [page] = await (await fetch(`http://127.0.0.1:${debuggerPort}/json/list`)).json();
   socket = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => {
     socket.addEventListener('open', resolve, {once: true});
@@ -103,5 +107,12 @@ export async function startChromePreview(t) {
 
   await command('Runtime.enable');
   await command('Page.enable');
-  return {origin, profile, command, evaluate, chooseFile, setValue, click, text, focusIs, errors};
+  async function captureScreenshot(name) {
+    const directory = process.env.JAMHUB_SCREENSHOTS;
+    if (!directory) return;
+    await mkdir(directory, {recursive: true});
+    const {data} = await command('Page.captureScreenshot', {format: 'png'});
+    await writeFile(join(directory, name + '.png'), Buffer.from(data, 'base64'));
+  }
+  return {origin, profile, command, evaluate, chooseFile, setValue, click, text, focusIs, errors, captureScreenshot};
 }

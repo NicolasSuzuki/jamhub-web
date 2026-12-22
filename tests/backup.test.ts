@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {parseBackup, parseLibraryBackup, prepareBackupMerge, removableDemoSongs, serializeBackup} from '../src/backup.ts';
+import {parseBackup, parseLibraryBackup, prepareBackupMerge, prepareLibraryBackupMerge, removableDemoSongs, serializeBackup} from '../src/backup.ts';
+import {legacyGroups, type CustomGroup} from '../src/groups.ts';
 import type {PracticeEvent} from '../src/practice.ts';
 import {newSong, type Song} from '../src/domain.ts';
 
@@ -38,7 +39,7 @@ test('backups v1 e v2 ainda restauram e mesclam favoritas antigas com link da ra
   for (const [version, history] of [[1, []], [2, events]] as const) {
     const file = JSON.stringify({format: 'jamhub-backup', version, songs: [legacy], events: history});
     const restored = parseLibraryBackup(file);
-    assert.deepEqual(restored, {songs: [legacy], events: history});
+    assert.deepEqual(restored, {songs: [legacy], events: history, groups: legacyGroups()});
     assert.deepEqual(prepareBackupMerge([{...practiced, favoriteUrl: undefined}], restored.songs).songs, [legacy]);
     const exported = serializeBackup(restored.songs, version === 2 ? restored.events : undefined);
     assert.deepEqual(parseLibraryBackup(exported), restored);
@@ -93,4 +94,50 @@ test('mesclar backup sinaliza favoritas diferentes e preserva prática válida a
   assert.equal(merged.songs[0].lastPlayed, practiced.lastPlayed);
   assert.deepEqual(prepareBackupMerge([{...practiced, favoriteUrl: undefined}], [incoming]).conflicts, []);
   assert.equal(prepareBackupMerge([{...practiced, favoriteUrl: undefined}], [incoming]).songs[0].favoriteUrl, alternative);
+});
+
+test('backup v3 preserva catálogo vazio e personalizado, vínculos e grupos vazios', () => {
+  const groups: CustomGroup[] = [{id: 'custom-1', name: 'Acústico', color: 'azul'}, {id: 'custom-2', name: 'Vazio', color: 'verde'}];
+  const songs = [{...practiced, groups: ['custom-1']}];
+  const exported = serializeBackup(songs, [], groups);
+  assert.equal(JSON.parse(exported).version, 3);
+  assert.deepEqual(parseLibraryBackup(exported), {songs, groups, events: []});
+  assert.deepEqual(parseLibraryBackup(serializeBackup([], [], [])), {songs: [], groups: [], events: []});
+  assert.throws(() => serializeBackup(songs, [], []), /grupos inválidos/);
+});
+
+test('mesclagem v3 unifica grupos equivalentes, mantém metadados locais, remapeia vínculos e conserva grupos vazios', () => {
+  const current = {
+    groups: [{id: 'local', name: 'Acústico', color: 'azul'}, {id: 'local-empty', name: 'Local vazio', color: 'cinza'}] as CustomGroup[],
+    songs: [{...practiced, groups: ['local']}],
+  };
+  const incoming = {
+    groups: [{id: 'remote', name: 'ACUSTICO', color: 'verde'}, {id: 'remote-empty', name: 'Backup vazio', color: 'rosa'}] as CustomGroup[],
+    songs: [{...practiced, groups: ['remote'], favoriteUrl: 'https://tabs.ultimate-guitar.com/tab/artista/faixa-chords-123'},
+      {...newSong('Faixa nova', 'Artista', 'Backup'), groups: ['remote']}],
+  };
+  const before = JSON.stringify([current, incoming]);
+  const merged = prepareLibraryBackupMerge(current, incoming);
+  assert.deepEqual(merged.groups, [...current.groups, incoming.groups[1]]);
+  assert.deepEqual(merged.songs.map(song => song.groups), [['local'], ['local']]);
+  assert.equal(merged.songs[0].favoriteUrl, practiced.favoriteUrl);
+  assert.equal(merged.conflicts.length, 1);
+  assert.equal(merged.remap.get('remote'), 'local');
+  assert.equal(merged.added, 1);
+  const repeated = prepareLibraryBackupMerge(merged, incoming);
+  assert.deepEqual(repeated.groups, merged.groups);
+  assert.equal(serializeBackup(repeated.songs, [], repeated.groups), serializeBackup(merged.songs, [], merged.groups));
+  assert.equal(repeated.added, 0);
+  assert.equal(JSON.stringify([current, incoming]), before);
+});
+
+test('mesclagem v3 bloqueia conflito ambíguo de identidade sem modificar os dados', () => {
+  const current = {groups: [{id: 'same', name: 'Local', color: 'azul'}] as CustomGroup[], songs: [{...practiced, groups: ['same']}]};
+  const incoming = {groups: [{id: 'same', name: 'Backup', color: 'verde'}] as CustomGroup[], songs: [{...practiced, groups: ['same']}]};
+  const before = JSON.stringify([current, incoming]);
+  assert.throws(() => prepareLibraryBackupMerge(current, incoming), /Conflito de identidade.*responsável pelo produto/);
+  assert.equal(JSON.stringify([current, incoming]), before);
+
+  const equivalent = {...incoming, groups: [{id: 'same', name: 'LOCAL', color: 'verde'}] as CustomGroup[]};
+  assert.deepEqual(prepareLibraryBackupMerge(current, equivalent).groups, current.groups);
 });

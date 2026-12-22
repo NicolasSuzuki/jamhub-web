@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {newSong} from '../src/domain.ts';
+import {startChromePreview,until} from './chrome-preview.mjs';
+
+test('paginação de 5.000 músicas e seleção entre páginas', {timeout:60000}, async t => {
+ const c=await startChromePreview(t);
+ const {command,evaluate,setValue,click}=c;
+ const key='jamhub:v1:songs';
+ const groups=[{id:'a',name:'Grupo QA A',color:'azul'},{id:'b',name:'Grupo QA B',color:'verde'}];
+ const songs=Array.from({length:5000},(_,i)=>newSong((i<150?'Alvo ':'Normal ')+String(i).padStart(4,'0'),'Artista QA','QA'));
+ const data=()=>evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+ const exact=async(text,scope='body')=>{await until(()=>evaluate((text,scope)=>Boolean([...document.querySelectorAll(scope+' button')].find(b=>b.textContent.trim()===text&&b.getClientRects().length)),text,scope),'Botão '+text);await evaluate((text,scope)=>[...document.querySelectorAll(scope+' button')].find(b=>b.textContent.trim()===text&&b.getClientRects().length).click(),text,scope);};
+ const trackCount=()=>evaluate(()=>document.querySelectorAll('.track-row').length);
+ const pageCount=()=>c.text('.result-page-count');
+ const selectPage=n=>setValue('.result-pagination select',String(n));
+ const shot=c.captureScreenshot;
+ await command('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
+ await command('Page.navigate',{url:c.origin});await until(()=>evaluate(()=>!!document.querySelector('nav')),'App');
+ await evaluate((k,s,g)=>localStorage.setItem(k,JSON.stringify({version:3,songs:s,groups:g,events:[]})),key,songs,groups);
+ await command('Page.reload');await until(()=>evaluate(()=>!!document.querySelector('#play-now')),'Repertório');
+ await exact('Biblioteca','nav');assert.equal(await trackCount(),100);assert.match(await pageCount(),/Exibindo 1–100 de 5000/);
+ assert.equal(await evaluate(()=>document.querySelector('.result-pagination select').options.length),50);
+ await exact('Selecionar músicas','.bulk-toolbar');await click('.bulk-row-check input');assert.match(await c.text('.bulk-toolbar'),/1 selecionadas · 1 visíveis/);
+ await selectPage(49);assert.equal(await trackCount(),100);assert.match(await pageCount(),/4901–5000 de 5000/);
+ await evaluate(()=>[...document.querySelectorAll('.bulk-row-check input')].at(-1).click());
+ assert.match(await c.text('.bulk-toolbar'),/2 selecionadas · 2 visíveis/);
+ await evaluate(()=>[...document.querySelectorAll('.track-row .track')].at(-1).click());
+ assert.equal(await c.text('#selected-track-title'),'Normal 4999');
+ await evaluate(()=>[...document.querySelectorAll('.track-row .track')].at(-1).click());assert.match(await pageCount(),/4901–5000/);
+ await setValue('#repertoire-filter','Alvo');assert.equal(await trackCount(),100);assert.match(await pageCount(),/1–100 de 150/);
+ assert.match(await c.text('.bulk-toolbar'),/2 selecionadas · 1 visíveis/);
+ await setValue('.bulk-group-actions select','a');await exact('Adicionar grupo','.bulk-toolbar');assert.match(await c.text('.bulk-confirm'),/1 música/);
+ await exact('Confirmar operação','.bulk-confirm');let d=await data();assert.deepEqual(d.songs[0].groups,['a']);assert.deepEqual(d.songs[4999].groups,[]);
+ await exact('Limpar seleção','.bulk-toolbar');await exact('Selecionar visíveis','.bulk-toolbar');
+ assert.match(await c.text('.bulk-toolbar'),/150 selecionadas · 150 visíveis/);assert.match(await c.text('.bulk-toolbar'),/todas as páginas/);
+ await selectPage(1);assert.equal(await trackCount(),50);assert.match(await pageCount(),/101–150 de 150/);
+ assert.equal(await evaluate(()=>[...document.querySelectorAll('.bulk-row-check input')].every(e=>e.checked)),true);
+ await setValue('.bulk-group-actions select','b');await exact('Adicionar grupo','.bulk-toolbar');assert.match(await c.text('.bulk-confirm'),/150 música/);
+ await evaluate(()=>document.querySelector('.bulk-confirm').scrollIntoView({block:'center'}));await shot('qa-m5-paginacao-massa');
+ await exact('Confirmar operação','.bulk-confirm');d=await data();
+ assert.deepEqual(d.songs[0].groups,['a','b']);assert.equal(d.songs.slice(0,150).every(s=>s.groups.includes('b')),true);assert.equal(d.songs.slice(150).every(s=>s.groups.length===0),true);
+ await exact('Limpar seleção','.bulk-toolbar');await exact('Sair da seleção','.bulk-toolbar');await click('.clear-filters');await exact('Selecionar músicas','.bulk-toolbar');await exact('Selecionar visíveis','.bulk-toolbar');
+ assert.match(await c.text('.bulk-toolbar'),/5000 selecionadas · 5000 visíveis/);await exact('Sair da seleção','.bulk-toolbar');
+ for(const width of [320,390]) {
+   await command('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:true});await until(()=>evaluate(w=>innerWidth===w,width),'Viewport');
+   assert.ok(await evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await selectPage(49);assert.equal(await trackCount(),100);
+   await evaluate(()=>document.querySelector('.result-page-count').scrollIntoView({block:'start'}));await shot('qa-m5-paginacao-mobile-'+width);
+ }
+ await exact('Buscar','nav');assert.equal(await trackCount(),100);assert.match(await pageCount(),/1–100 de 5000/);
+ await selectPage(49);assert.equal(await trackCount(),100);assert.match(await pageCount(),/4901–5000/);
+ assert.deepEqual(c.errors,[]);console.log('PASS 5.000 músicas, 100 por página, seleção global e filtro B4 sem tocar ocultas');
+});

@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
-import {maxBackupBytes, parseLibraryBackup, prepareBackupMerge, serializeBackup} from './backup';
+import {maxBackupBytes, parseLibraryBackup, prepareLibraryBackupMerge, serializeBackup} from './backup';
 import {mergeEvents} from './practice';
 import {listRecoveryCopies, loadLibrary, readRecoveryCopy, type Library, type LibraryRead} from './storage';
 
@@ -24,7 +24,7 @@ function downloadJson(blob: Blob, filename: string) {
 
 export default function BackupPanel({library, onRestore}: Props) {
   const [pending, setPending] = useState<{
-    request: number; filename: string; backup: Library; reviewed: LibraryRead; merge?: ReturnType<typeof prepareBackupMerge>;
+    request: number; filename: string; backup: Library; reviewed: LibraryRead; merge?: ReturnType<typeof prepareLibraryBackupMerge>; mergeError?: string;
   }>();
   const [copies, setCopies] = useState(listRecoveryCopies);
   const [favorites, setFavorites] = useState<Record<string, string>>({});
@@ -62,7 +62,7 @@ export default function BackupPanel({library, onRestore}: Props) {
       return;
     }
     try {
-      const blob = new Blob([serializeBackup(saved.songs, saved.events)], {type: 'application/json'});
+      const blob = new Blob([serializeBackup(saved.songs, saved.events, saved.groups)], {type: 'application/json'});
       if (blob.size > maxBackupBytes) throw new Error('O backup excede o limite de 20 MB.');
       downloadJson(blob, `jamhub-backup-${new Date().toISOString().slice(0, 10)}.json`);
       setFeedback({text: 'Download do backup solicitado ao navegador.'});
@@ -93,8 +93,13 @@ export default function BackupPanel({library, onRestore}: Props) {
       const text = await file.text();
       if (request !== readRequest.current) return;
       const backup = parseLibraryBackup(text);
-      setPending({request, filename: file.name, backup, reviewed: library,
-        merge: library.status === 'ready' ? prepareBackupMerge(library.songs, backup.songs) : undefined});
+      let merge: ReturnType<typeof prepareLibraryBackupMerge> | undefined;
+      let mergeError: string | undefined;
+      if (library.status === 'ready') {
+        try {merge = prepareLibraryBackupMerge(library, backup);}
+        catch (error) {mergeError = error instanceof Error ? error.message : 'Não foi possível preparar a mesclagem dos grupos.';}
+      }
+      setPending({request, filename: file.name, backup, reviewed: library, merge, mergeError});
     } catch (error) {
       if (request === readRequest.current) {
         setFeedback({text: error instanceof Error ? error.message : 'Não foi possível ler o arquivo.', error: true});
@@ -116,7 +121,8 @@ export default function BackupPanel({library, onRestore}: Props) {
     const next = merge ? merge.songs.map(song =>
       favorites[song.id] ? {...song, favoriteUrl: favorites[song.id]} : song) : pending.backup.songs;
     const history = merge ? mergeEvents(pending.reviewed.events, pending.backup.events) : pending.backup.events;
-    const error = onRestore({songs: next, events: history}, pending.reviewed);
+    const groups = merge?.groups ?? pending.backup.groups;
+    const error = onRestore({songs: next, events: history, groups}, pending.reviewed);
     if (pending.reviewed.status === 'corrupt') setCopies(listRecoveryCopies());
     clearSelection();
     if (error) fileInput.current?.focus();
@@ -149,9 +155,10 @@ export default function BackupPanel({library, onRestore}: Props) {
     {pending && <div className="backup-review" key={pending.request}>
       <h3 ref={reviewHeading} tabIndex={-1} aria-describedby="backup-file-name">Revise o backup</h3>
       <p id="backup-file-name">Arquivo escolhido <strong>{pending.filename}</strong></p>
-      <p id="backup-summary">Músicas no arquivo: <strong>{pending.backup.songs.length}</strong>. Registros de atividade no arquivo: <strong>{pending.backup.events.length}</strong>.
-        {pending.merge && <> Músicas na biblioteca atual: <strong>{pending.reviewed.songs.length}</strong>.</>}
+      <p id="backup-summary">Músicas no arquivo: <strong>{pending.backup.songs.length}</strong>. Grupos no arquivo: <strong>{pending.backup.groups.length}</strong>. Registros de atividade no arquivo: <strong>{pending.backup.events.length}</strong>.
+        {pending.reviewed.status === 'ready' && <> Músicas na biblioteca atual: <strong>{pending.reviewed.songs.length}</strong>.</>}
       </p>
+      {pending.mergeError && <p role="alert" className="form-feedback error backup-merge-error">{pending.mergeError} A mesclagem está bloqueada. Cancele e resolva o conflito ou confirme a substituição integral.</p>}
       {pending.merge && <p id="backup-merge">A mesclagem adiciona <strong>{pending.merge.added}</strong> e mantém <strong>{pending.merge.songs.length}</strong> no total. Para faixas em comum, reúne grupos e playlists e preserva a prática mais recente e o domínio mais avançado.</p>}
       {pending.merge && pending.merge.conflicts.length > 0 && <div className="backup-conflicts">
         <h4>Escolha qual cifra favorita manter</h4>
@@ -172,12 +179,12 @@ export default function BackupPanel({library, onRestore}: Props) {
         <button onClick={cancelBackup}>Cancelar</button>
       </div>
       <details className="disclosure backup-replace">
-        <summary>{pending.merge ? 'Substituir em vez de mesclar' : 'Confirmar recuperação por substituição'}</summary>
-        <p id="backup-replace">{pending.merge
+        <summary>{pending.reviewed.status === 'ready' ? 'Substituir em vez de mesclar' : 'Confirmar recuperação por substituição'}</summary>
+        <p id="backup-replace">{pending.reviewed.status === 'ready'
           ? `O backup substituirá o repertório e os ${pending.reviewed.events.length} registros de atividade deste aparelho. Exporte uma cópia antes de confirmar.`
           : 'A biblioteca atual está corrompida. O JamHub guardará e conferirá uma cópia dos dados originais neste navegador antes de substituir o repertório pelo arquivo escolhido.'}</p>
         <div className="controls"><button aria-describedby="backup-file-name backup-summary backup-replace" onClick={() => applyBackup('replace')}>
-          {pending.merge ? 'Substituir repertório' : 'Preservar original e restaurar'}
+          {pending.reviewed.status === 'ready' ? 'Substituir repertório' : 'Preservar original e restaurar'}
         </button></div>
       </details>
     </div>}

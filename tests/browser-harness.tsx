@@ -71,7 +71,7 @@ function startHarness() {
   function rememberValid(raw: string) {
     try {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) || (parsed?.version === 2 && Array.isArray(parsed.songs))) lastValidRaw = raw;
+      if (Array.isArray(parsed) || ([2, 3].includes(parsed?.version) && Array.isArray(parsed.songs))) lastValidRaw = raw;
     } catch {
       // Keep the last valid synthetic snapshot when exercising corrupt data.
     }
@@ -185,7 +185,7 @@ function startHarness() {
         if (Array.isArray(parsed)) {
           songs = parsed as Song[];
           parseState = 'array JSON';
-        } else if (parsed && typeof parsed === 'object' && 'version' in parsed && parsed.version === 2 &&
+        } else if (parsed && typeof parsed === 'object' && 'version' in parsed && (parsed.version === 2 || parsed.version === 3) &&
           'songs' in parsed && Array.isArray(parsed.songs)) {
           songs = parsed.songs as Song[];
           parseState = 'biblioteca v2';

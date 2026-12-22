@@ -449,3 +449,5 @@
 .is-home .selected:not(.with-roda-footer) .track-tools > details { border: 0; }
 .is-home .selected:not(.with-roda-footer) .track-tools > details > summary { padding-inline: 0; }
 .is-home .selected:not(.with-roda-footer) .chart-alternatives summary { color: var(--text-secondary); }
+
+.home-sidebar-tools [role='group']{max-height:40vh;overflow-y:auto;overflow-wrap:anywhere}
