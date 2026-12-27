@@ -17,6 +17,7 @@ const next = '.roda-footer .primary';
 const rodaPractice = '.roda-footer button:first-child';
 const rodaClose = '.roda-close';
 const play = '#play-now';
+const rodaConfig = '.roda-config-dialog[open]';
 const onlySaved = '.library-filters .filters > label:last-child input[type="checkbox"]';
 const favoriteDetails = '.track-extras:has(> .favorite-form)';
 const trackDetails = '.track-tools > details:has(.groups)';
@@ -58,6 +59,12 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
     await command('Input.dispatchKeyEvent', {type: 'keyUp', ...event});
   }
   const open = () => evaluate(selector => Boolean(document.querySelector(selector)?.open), dialog);
+  async function startNewRoda() {
+    await click('.home-action-roda');
+    await until(() => evaluate(selector => Boolean(document.querySelector(selector)), rodaConfig), 'Configuração da roda aberta');
+    await click(rodaConfig + ' .primary');
+    await until(() => evaluate(selector => !document.querySelector(selector), rodaConfig), 'Roda confirmada');
+  }
   const focusVisible = () => evaluate(() => getComputedStyle(document.activeElement).outlineStyle === 'solid');
   const destinations = () => evaluate(() => window.destinations);
   const href = selector => evaluate(selector => document.querySelector(selector)?.href, selector);
@@ -107,10 +114,24 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
     });
   `});
 
+  await t.test('configuração da roda explica filtro vazio e permite cancelar', async () => {
+    await load(320, true);
+    await setValue('#repertoire-filter', 'sem qualquer correspondência');
+    await evaluate(() => document.querySelector('.home-action-roda').focus());
+    await press('Enter', 13);
+    await until(() => evaluate(selector => Boolean(document.querySelector(selector)), rodaConfig), 'Configuração visível');
+    assert.match(await text(rodaConfig + ' [role=status]'), /Nenhuma música/);
+    assert.equal(await evaluate(selector => document.querySelector(selector).disabled, rodaConfig + ' .primary'), true);
+    await click(rodaConfig + ' header button');
+    await until(() => evaluate(selector => !document.querySelector(selector), rodaConfig), 'Configuração cancelada');
+    assert.equal(await evaluate(() => localStorage.getItem('jamhub:v1:roda')), null);
+    await until(() => focusIs('.home-action-roda'), 'Foco voltou ao botão Modo roda');
+  });
+
   await t.test('A+C mostra arte local e abre a roda imersiva com foco recuperável', async () => {
     await load(1440, false);
     assert.ok(await evaluate(() => [...document.querySelectorAll('.track-row .art img')].every(img => img.src.startsWith(location.origin) && img.src.includes('/assets/cover-'))));
-    await click('.home-action-roda');
+    await startNewRoda();
     await until(() => evaluate(() => Boolean(document.querySelector('.ac-immersive-roda'))), 'Roda imersiva aberta');
     assert.equal(await evaluate(() => document.querySelector('main').inert && document.querySelector('aside').inert), true);
     assert.ok(await evaluate(() => document.querySelector('.ac-next-roda strong')?.textContent));
@@ -192,8 +213,8 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
     }
 
     await load(390, true);
-    await click('.home-action-roda');
-    await touch(opener);
+    await startNewRoda();
+    assert.equal(await open(), true);
     const rodaSections = ['cifras', 'chart-alternatives', 'track-listening', 'track-tools', 'roda-footer'];
     await checkListening(favorite, rodaSections);
     await touch(next);
@@ -234,8 +255,11 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
       await load(width, mobile);
       await evaluate(songs => localStorage.setItem('jamhub:v1:songs', JSON.stringify(songs)), [pontes, catalog]);
       await load(width, mobile, false);
-      await click('.home-action-roda');
+      await startNewRoda();
       if (mobile) {
+        assert.equal(await open(), true);
+        await touch(rodaClose);
+        await until(async () => !await open(), 'Ficha fechada antes de verificar atalho');
         await touch(row);
         assert.equal((await destinations()).at(-1), pontes.favoriteUrl);
         await touch(opener);
@@ -364,9 +388,9 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
     for (const width of [320, 390, 1440]) {
       const mobile = width < 700;
       await load(width, mobile);
-      await click('.home-action-roda');
+      await startNewRoda();
       if (mobile) {
-        await touch(opener);
+        assert.equal(await open(), true);
         await command('Emulation.setDeviceMetricsOverride', {width, height: 1000, deviceScaleFactor: 1, mobile});
         const {bottom, edge, hit} = await footerLayout();
         assert.ok(hit && Math.abs(edge - bottom) < 2, 'A ficha curta também mantém o rodapé na base');
@@ -450,8 +474,8 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
       await load(width, mobile);
       await evaluate(songs => localStorage.setItem('jamhub:v1:songs', JSON.stringify(songs)), queue);
       await load(width, mobile, false);
-      await click('.home-action-roda');
-      if (mobile) await touch(opener);
+      await startNewRoda();
+      if (mobile) assert.equal(await open(), true);
       const initial = await geometry();
 
       for (const [index, song] of queue.entries()) {
@@ -622,9 +646,8 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
     assert.equal(await focusIs(title), true);
     assert.equal(await open(), true);
     await press('Escape', 27);
-    await click('.home-action-roda');
-    assert.equal(await open(), false);
-    await touch(opener);
+    await startNewRoda();
+    assert.equal(await open(), true);
     assert.equal(await text('.roda-progress p > strong'), '1 de 3');
     await touch(next);
     assert.equal(await text('.roda-progress p > strong'), '2 de 3');
@@ -635,8 +658,8 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
     await click('.track-row .track');
     assert.match(await text('.resume-roda'), /faixa 2 de 3/);
     await click('.resume-roda');
-    assert.equal(await open(), false);
-    await touch(opener);
+    assert.equal(await evaluate(selector => Boolean(document.querySelector(selector)), rodaConfig), false);
+    assert.equal(await open(), true);
     assert.equal(await text('.roda-progress p > strong'), '2 de 3');
 
     for (const width of [900, 1440]) {

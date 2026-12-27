@@ -538,3 +538,10 @@ html:has(main .roda-footer) {
 }
 .home-sidebar-tools [role="group"] button[aria-pressed=true]:focus-visible{outline:3px solid #faf9f6;outline-offset:-3px}
 @media(max-width:700px){.ac-library-dock .mobile-track-bar{bottom:calc(var(--navigation-mobile-height) + var(--roda-safe-bottom) + 4px)}.ac-library-dock .track-dialog .selected-meta .ac-track-cover{display:block;width:min(38vw,150px);max-height:150px;margin:0 auto 8px}}
+.roda-config-dialog{color:var(--text-primary);background:var(--surface);border:1px solid var(--border);border-radius:16px;width:min(560px,calc(100% - 24px));max-height:calc(100dvh - 24px);padding:0;overflow:auto}
+.roda-config-dialog::backdrop{background:#080c0cbb}
+.roda-config-dialog header,.roda-config-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px;position:sticky;background:var(--surface);z-index:1}
+.roda-config-dialog header{top:0;border-bottom:1px solid var(--border)}.roda-config-dialog h2,.roda-config-footer p{margin:0}.roda-config-footer{bottom:0;border-top:1px solid var(--border);flex-wrap:wrap}
+.roda-config-fields{display:grid;gap:12px;padding:16px;min-width:0}.roda-config-fields>label{display:grid;gap:6px;font-size:14px}.roda-config-fields>label.roda-config-checkbox{display:flex;align-items:center;gap:8px;min-height:44px}
+.roda-config-fields .group-filter{max-height:160px;overflow:auto}.roda-config-fields :is(input:not([type=checkbox]),select),.roda-config-dialog button{min-height:44px;max-width:100%}
+@media(max-width:380px){.roda-config-footer .primary{width:100%}}

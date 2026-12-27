@@ -13,6 +13,8 @@ const tracks = ['Abertura', 'Segunda', 'Terceira', 'Quarta', 'Final'].map(title 
   ({...newSong(title, 'Artista de teste', 'Roteiro'), favoriteUrl}));
 const roda = '.home-action-roda';
 const next = '.roda-footer .primary';
+const config = '.roda-config-dialog[open]';
+const confirmRoda = config + ' .primary';
 const end = '.end-roda';
 const title = '#selected-track-title';
 const position = '.roda-progress p > strong';
@@ -74,6 +76,17 @@ test('retomada persistente do Modo roda na prévia', {timeout: 45_000}, async t 
       visit, roda), 'Página recarregada após o clique');
   }
 
+  const configOpen = () => evaluate(selector => Boolean(document.querySelector(selector)), config);
+  async function openRoda(clickInPage, isConfigOpen, fresh) {
+    await clickInPage(roda);
+    if (fresh) {
+      await until(isConfigOpen, 'Configuração da nova roda aberta');
+      await clickInPage(confirmRoda);
+    }
+    await until(async () => !await isConfigOpen(), 'Configuração fechada');
+  }
+  const startNewRoda = () => openRoda(click, configOpen, true);
+  const resumeRoda = () => openRoda(click, configOpen, false);
   const queue = () => evaluate(key => {
     const sessionId = localStorage.getItem(key);
     if (localStorage.getItem(`${key}:ativa:${sessionId}`) === null) return null;
@@ -103,6 +116,7 @@ test('retomada persistente do Modo roda na prévia', {timeout: 45_000}, async t 
       Boolean(window.rodaPeer.document.querySelector(roda)), url, roda), 'A segunda aba carregou');
   }
   const peerClick = selector => evaluate(selector => window.rodaPeer.document.querySelector(selector).click(), selector);
+  const peerConfigOpen = () => evaluate(selector => Boolean(window.rodaPeer.document.querySelector(selector)), config);
   const peerText = selector => evaluate(selector => window.rodaPeer.document.querySelector(selector)?.textContent.trim(), selector);
   const closePeer = () => evaluate(() => window.rodaPeer?.close());
   async function removeExamples() {
@@ -123,7 +137,7 @@ test('retomada persistente do Modo roda na prévia', {timeout: 45_000}, async t 
     await openDemo();
     await openPeer();
     try {
-      await peerClick(roda);
+      await openRoda(peerClick, peerConfigOpen, true);
       await until(async () => await peerText(position) === '1 de 39', 'A segunda aba iniciou a roda');
       await peerClick(next);
       await until(async () => await peerText(position) === '2 de 39', 'A segunda aba avançou');
@@ -143,18 +157,18 @@ test('retomada persistente do Modo roda na prévia', {timeout: 45_000}, async t 
 
   await t.test('uma aba desatualizada não apaga um avanço nem recria a roda encerrada', async () => {
     await openPage({seed: true});
-    await click(roda);
+    await startNewRoda();
     await click(next);
     await openPeer();
     try {
-      await peerClick(roda);
+      await openRoda(peerClick, peerConfigOpen, false);
       await until(async () => await peerText(position) === '2 de 5', 'A segunda aba retomou a roda');
       await click(next);
       await peerClick(end);
       await until(async () => /A roda mudou em outra aba/.test(await peerText('.selected .form-feedback.error')),
         'O encerramento desatualizado foi recusado');
       assert.equal((await queue()).index, 2);
-      await peerClick(roda);
+      await openRoda(peerClick, peerConfigOpen, false);
       await until(async () => await peerText(position) === '3 de 5', 'A segunda aba retomou o novo avanço');
 
       await click(end);
@@ -172,10 +186,10 @@ test('retomada persistente do Modo roda na prévia', {timeout: 45_000}, async t 
 
   await t.test('encerramento entre a leitura e a gravação invalida o avanço que já estava em andamento', async () => {
     await openPage({seed: true});
-    await click(roda);
+    await startNewRoda();
     await openPeer();
     try {
-      await peerClick(roda);
+      await openRoda(peerClick, peerConfigOpen, false);
       await until(async () => await peerText(position) === '1 de 5', 'A segunda aba retomou a mesma faixa');
       await evaluate((key, end) => {
         const {getItem, setItem, removeItem} = Storage.prototype;
@@ -223,7 +237,7 @@ test('retomada persistente do Modo roda na prévia', {timeout: 45_000}, async t 
     await t.test(startsAnother ? 'avanço pausado da sessão antiga não altera a nova sessão' :
       'dois avanços confirmados prevalecem sobre um avanço pausado na primeira posição', async () => {
       await openPage({seed: true});
-      await click(roda);
+      await startNewRoda();
       const url = `${origin}/?roda-isolada=${++loadNumber}`;
       const {targetId} = await command('Target.createTarget', {url});
       const {sessionId} = await command('Target.attachToTarget', {targetId, flatten: true});
@@ -241,7 +255,7 @@ test('retomada persistente do Modo roda na prévia', {timeout: 45_000}, async t 
       try {
         await command('Emulation.setDeviceMetricsOverride', {width: 1440, height: 844, deviceScaleFactor: 1, mobile: false}, sessionId);
         await until(() => isolatedText(roda), 'A aba independente carregou');
-        await isolatedClick(roda);
+        await openRoda(isolatedClick, () => peerEvaluate(() => Boolean(document.querySelector('.roda-config-dialog[open]'))), false);
         await until(async () => await isolatedText(position) === '1 de 5', 'A segunda aba retomou a primeira faixa');
         await command('Debugger.enable');
         const original = await evaluate((key, pausedKey) => {
@@ -271,7 +285,7 @@ test('retomada persistente do Modo roda na prévia', {timeout: 45_000}, async t 
         if (startsAnother) {
           await isolatedClick(end);
           await until(async () => await isolatedText(roda) === 'Modo roda', 'A sessão antiga foi encerrada');
-          await isolatedClick(roda);
+          await openRoda(isolatedClick, () => peerEvaluate(() => Boolean(document.querySelector('.roda-config-dialog[open]'))), true);
           await until(async () => await isolatedText(position) === '1 de 5', 'A nova sessão foi iniciada');
         }
         await isolatedClick(next);
@@ -286,7 +300,7 @@ test('retomada persistente do Modo roda na prévia', {timeout: 45_000}, async t 
         await delayed;
         assert.equal(await evaluate(() => window.lateProgressWritten), true);
         await openPage();
-        await click(roda);
+        await resumeRoda();
         await step(startsAnother ? 'Segunda' : 'Terceira', startsAnother ? '2 de 5' : '3 de 5');
         assert.equal(await evaluate(key => localStorage.getItem(key), rodaKey), latest);
       } finally {
@@ -302,7 +316,7 @@ test('retomada persistente do Modo roda na prévia', {timeout: 45_000}, async t 
     await openDemo([demo[0], ...retained, ...demo.slice(1)]);
     await openPeer();
     try {
-      await peerClick(roda);
+      await openRoda(peerClick, peerConfigOpen, true);
       await until(async () => await peerText(position) === '1 de 41', 'A segunda aba iniciou a roda mista');
       await peerClick(next);
       await until(async () => await peerText(title) === retained[0].title, 'A roda chegou à primeira faixa que permanece');
@@ -320,7 +334,7 @@ test('retomada persistente do Modo roda na prévia', {timeout: 45_000}, async t 
       await removeExamples();
       assert.deepEqual(JSON.parse(await library()).songs, retained);
       await openPage();
-      await click(roda);
+      await resumeRoda();
       await step(retained[1].title, '2 de 2');
     } finally {
       await closePeer();
@@ -332,7 +346,7 @@ test('retomada persistente do Modo roda na prévia', {timeout: 45_000}, async t 
     await openDemo([...demo, ...retained]);
     await openPeer();
     try {
-      await peerClick(roda);
+      await openRoda(peerClick, peerConfigOpen, true);
       await until(async () => await peerText(position) === '1 de 41', 'A segunda aba iniciou a roda mista');
       await peerClick(next);
       await until(async () => await peerText(position) === '2 de 41', 'A segunda aba avançou na roda mista');
@@ -349,7 +363,7 @@ test('retomada persistente do Modo roda na prévia', {timeout: 45_000}, async t 
       assert.deepEqual(JSON.parse(await library()).songs, retained);
       await openPage();
       assert.match(await text(roda), /Retomar roda.*Faixa 1 de 2/s);
-      await click(roda);
+      await resumeRoda();
       await step(retained[0].title, '1 de 2');
       await click(next);
       await step(retained[1].title, '2 de 2');
@@ -360,7 +374,7 @@ test('retomada persistente do Modo roda na prévia', {timeout: 45_000}, async t 
 
   await t.test('a roda do demo removido não volta mesmo com a exclusão da chave bloqueada', async () => {
     await openDemo();
-    await click(roda);
+    await startNewRoda();
     await click(next);
     await evaluate(() => {window.failRemove = true;});
     await removeExamples();
@@ -373,15 +387,16 @@ test('retomada persistente do Modo roda na prévia', {timeout: 45_000}, async t 
 
   await t.test('recarrega imediatamente, reabre e segue a ordem original de cinco faixas', async () => {
     await openPage({width: 390, seed: true});
-    await reloadOnClick(roda);
-    assert.match(await text(roda), /Retomar roda.*Faixa 1 de 5/s);
     await click(roda);
-    await click('.mobile-track-open');
+    await until(configOpen, 'Configuração da roda antes da gravação');
+    assert.equal(await queue(), null);
+    await reloadOnClick(confirmRoda);
+    assert.match(await text(roda), /Retomar roda.*Faixa 1 de 5/s);
+    await resumeRoda();
     await click(next);
     await reloadOnClick(next);
     assert.match(await text(roda), /Retomar roda.*Faixa 3 de 5/s);
-    await click(roda);
-    await click('.mobile-track-open');
+    await resumeRoda();
     await step('Terceira', '3 de 5');
 
     const {targetInfos: previous} = await command('Target.getTargets');
@@ -403,7 +418,7 @@ test('retomada persistente do Modo roda na prévia', {timeout: 45_000}, async t 
     await command('Page.navigate', {url: 'about:blank'});
     await openPage();
     assert.match(await text(roda), /Retomar roda.*Faixa 3 de 5/s);
-    await click(roda);
+    await resumeRoda();
     await step('Terceira', '3 de 5');
     await click(next);
     await step('Quarta', '4 de 5');
@@ -419,7 +434,7 @@ test('retomada persistente do Modo roda na prévia', {timeout: 45_000}, async t 
     await evaluate(key => localStorage.setItem(key, '{'), rodaKey);
     await openPage();
     assert.equal(await text(roda), 'Modo roda');
-    await click(roda);
+    await startNewRoda();
     await click(next);
     await click(next);
     const saved = JSON.parse(await library());
@@ -427,7 +442,7 @@ test('retomada persistente do Modo roda na prévia', {timeout: 45_000}, async t 
       {...saved, songs: [tracks[4], tracks[1], tracks[3]]});
     await openPage();
     assert.match(await text(roda), /Retomar roda.*Faixa 2 de 3/s);
-    await click(roda);
+    await resumeRoda();
     await step('Quarta', '2 de 3');
     await click(next);
     await step('Final', '3 de 3');
@@ -439,7 +454,7 @@ test('retomada persistente do Modo roda na prévia', {timeout: 45_000}, async t 
 
   await t.test('falhas na chave da roda preservam a biblioteca e permitem nova tentativa', async () => {
     await openPage({seed: true});
-    await click(roda);
+    await startNewRoda();
     await evaluate(() => {window.writeFailure = 'roda';});
     await click(next);
     await step('Segunda', '2 de 5');
@@ -451,7 +466,7 @@ test('retomada persistente do Modo roda na prévia', {timeout: 45_000}, async t 
     assert.equal(await text(roda), 'Modo roda');
     assert.match(await text('main > .form-feedback.error'), /Não foi possível ler a roda salva/);
     await openPage();
-    await click(roda);
+    await resumeRoda();
     await step('Abertura', '1 de 5');
     await evaluate(() => {window.failRemove = true;});
     await click(end);
@@ -465,7 +480,7 @@ test('retomada persistente do Modo roda na prévia', {timeout: 45_000}, async t 
 
   await t.test('substituição invalida a roda mesmo com os mesmos IDs e falha ao excluir a chave', async () => {
     await openPage({seed: true});
-    await click(roda);
+    await startNewRoda();
     await click(next);
     const before = await library();
     const backupName = 'restaurar-com-mesmos-ids.json';
@@ -494,7 +509,7 @@ test('retomada persistente do Modo roda na prévia', {timeout: 45_000}, async t 
     assert.match(scope, /^[a-f0-9]{32}$/);
     await openPage();
     assert.equal(await text(roda), 'Modo roda');
-    await click(roda);
+    await startNewRoda();
     await click(next);
     await click('.roda-footer button:first-child');
     assert.equal(JSON.parse(await library()).rodaScope, scope);

@@ -3,6 +3,7 @@ import {STATUSES, favoriteForSave, filterSongs, isReviewEligible, links, listeni
 import {loadLibrary, recoverLibrary, saveLibrary, type Library, type LibraryRead} from './storage';
 import {createRodaToken, discardRodaView, emptyRodaRevision, loadRoda, reconcileRoda, sameRodaRevision, saveRoda, type Roda, type RodaState} from './roda';
 import {localDay, type PracticeEvent} from './practice';
+import {orderRoda, rodaCandidates, type RodaOrder} from './roda-queue';
 import {analyzeGroupCsv, prepareGroupCsvImport, type GroupCsvAnalysis} from './csv-group-import';
 import {GroupBadge, GroupManagement, GroupPicker, SongGroupEditor} from './GroupControls';
 import {applyGroupAssociation, groupUsage, orderGroups, removeGroup, visibleSelection, type CustomGroup} from './groups';
@@ -135,6 +136,12 @@ export default function App({showImport = false, initialLibrary = false, initial
   const suggestionRounds = useRef(new Map<SuggestionMode, {scope: string; shown: Set<string>}>());
   const [{roda, revision: rodaRevision, error: rodaError}, setRodaState] = useState<RodaState>(() => libraryReady ? loadRoda(songs, rodaScope) : {});
   const [rodaNotice, setRodaNotice] = useState('');
+  const [rodaConfig, setRodaConfig] = useState<{filters: typeof emptyFilters; order: RodaOrder}>();
+  const rodaConfigDialog = useRef<HTMLDialogElement>(null);
+  const rodaConfigTrigger = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (rodaConfig && !rodaConfigDialog.current?.open) rodaConfigDialog.current?.showModal();
+  }, [rodaConfig]);
   const selectedHeading = useRef<HTMLHeadingElement>(null);
   const selectedTrackRow = useRef<HTMLButtonElement>(null);
   const rodaScroll = useRef<HTMLDivElement>(null);
@@ -150,6 +157,7 @@ export default function App({showImport = false, initialLibrary = false, initial
   const active = songs.find(s => s.id === selected);
   const playlists = [...new Set(songs.flatMap(s => s.playlists))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const filters = tab === 'home' ? homeFilters : tab === 'library' ? libraryFilters : searchFilters;
+  const rodaPool = useMemo(() => rodaConfig ? rodaCandidates(songs, rodaConfig.filters) : [], [songs, rodaConfig]);
   const setFilters = tab === 'home' ? setHomeFilters : tab === 'library' ? setLibraryFilters : setSearchFilters;
   const {query, groupIds, includeUngrouped, status, playlist: playlistFilter, onlySavedCharts} = filters;
   const localLibraryView = tab === 'library' && !(showSpotify && spotifySession);
@@ -579,29 +587,40 @@ export default function App({showImport = false, initialLibrary = false, initial
   }
 
   function startRoda() {
-    setTab('home');
     if (roda) {
       const song = songs.find(song => song.id === roda.ids[roda.index]);
       if (song) {
         if (storeRoda(roda)) {
+          setTab('home');
           if (!mobile) setDockOpen(true);
           choose(song, {keepRoda: true, openMobileTrack: mobile, rodaAdvance: true});
         }
         return;
       }
-    }
-    const candidates = filterSongs(songs, homeFilters);
-    const first = candidates[0];
-    if (!first) {
-      setMessage('Nenhuma música disponível para a roda. Ajuste os filtros.');
-      if (tab !== 'home') setFocusTarget('page-title');
+      setMessage('A faixa da roda salva não está mais disponível. Recarregue o JamHub para conferir a fila.');
       return;
     }
+    rodaConfigTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setRodaConfig({filters: {...(tab === 'evolution' || currentSession ? homeFilters : filters)}, order: 'original'});
+  }
+
+  function changeRodaFilters(patch: Partial<typeof emptyFilters>) {
+    setRodaConfig(previous => previous && {...previous, filters: {...previous.filters, ...patch}});
+  }
+
+  function beginConfiguredRoda() {
+    if (roda || !rodaConfig || !rodaPool.length) return;
+    const candidates = orderRoda(rodaPool, rodaConfig.order);
+    const groupNames = [...rodaConfig.filters.groupIds.map(groupNameById), ...(rodaConfig.filters.includeUngrouped ? ['Sem grupo'] : [])];
     if (!storeRoda({ids: candidates.map(song => song.id), index: 0,
-      label: [...homeFilters.groupIds.map(groupNameById), ...(homeFilters.includeUngrouped ? ['Sem grupo'] : [])].join(', ') || 'Repertório', sessionId: createRodaToken()})) return;
+      label: groupNames.join(', ') || rodaConfig.filters.playlist || 'Repertório', sessionId: createRodaToken()})) return;
+    rodaConfigTrigger.current = null;
+    rodaConfigDialog.current?.close();
+    setRodaConfig(undefined);
     setMessage('');
+    setTab('home');
     if (!mobile) setDockOpen(true);
-    choose(first, {keepRoda: true});
+    choose(candidates[0], {keepRoda: true, openMobileTrack: mobile, rodaAdvance: true});
   }
 
   function advanceRoda() {
@@ -1267,6 +1286,32 @@ export default function App({showImport = false, initialLibrary = false, initial
         {import.meta.env.VITE_JAMHUB_REVISION && <span className="app-version">Versão {import.meta.env.VITE_JAMHUB_REVISION.slice(0, 7)}</span>}
       </footer>
     </main>
+    <dialog ref={rodaConfigDialog} className="roda-config-dialog" aria-labelledby="roda-config-title" onClose={() => {
+      setRodaConfig(undefined);
+      if (rodaConfigTrigger.current?.isConnected) rodaConfigTrigger.current.focus();
+      rodaConfigTrigger.current = null;
+    }}>
+      {rodaConfig && <>
+        <header><h2 id="roda-config-title">Preparar roda</h2><button onClick={() => rodaConfigDialog.current?.close()}>Cancelar</button></header>
+        <div className="roda-config-fields">
+          <label>Buscar músicas<input type="search" value={rodaConfig.filters.query} onChange={event => changeRodaFilters({query: event.target.value})} /></label>
+          <fieldset className="group-filter"><legend>Grupos</legend>
+            {orderedGroups.map(group => <label key={group.id}><input type="checkbox" checked={rodaConfig.filters.groupIds.includes(group.id)}
+              onChange={event => changeRodaFilters({groupIds: event.target.checked ? [...rodaConfig.filters.groupIds, group.id] : rodaConfig.filters.groupIds.filter(id => id !== group.id)})}/>{group.name}</label>)}
+            <label><input type="checkbox" checked={rodaConfig.filters.includeUngrouped} onChange={event => changeRodaFilters({includeUngrouped: event.target.checked})}/>Sem grupo</label>
+          </fieldset>
+          <label>Playlist<select value={rodaConfig.filters.playlist} onChange={event => changeRodaFilters({playlist: event.target.value})}><option value="">Todas as playlists</option>{playlists.map(name => <option key={name}>{name}</option>)}</select></label>
+          <label>Domínio<select value={rodaConfig.filters.status} onChange={event => changeRodaFilters({status: event.target.value as Status | 'Todos'})}><option>Todos</option>{STATUSES.map(value => <option key={value}>{value}</option>)}</select></label>
+          <label className="roda-config-checkbox"><input type="checkbox" checked={rodaConfig.filters.onlySavedCharts} onChange={event => changeRodaFilters({onlySavedCharts: event.target.checked})}/>Só com cifra salva</label>
+          <label>Ordem<select value={rodaConfig.order} onChange={event => setRodaConfig({...rodaConfig, order: event.target.value as RodaOrder})}>
+            <option value="original">Ordem original</option><option value="varied">Variada</option><option value="least-recent">Menos recentemente praticadas</option>
+          </select></label>
+        </div>
+        {rodaError && <p className="form-feedback error" role="alert">{rodaError}</p>}
+        <div className="roda-config-footer"><p role="status">{rodaPool.length ? songCount(rodaPool.length) + ' na roda' : 'Nenhuma música com esses filtros.'}</p>
+          <button className="primary" disabled={Boolean(roda) || !rodaPool.length} onClick={beginConfiguredRoda}>Começar roda</button></div>
+      </>}
+    </dialog>
     {hasDockTrack && active && (mobile ? <>
       <div className={`mobile-track-bar${highlightSearch ? ' mobile-track-search' : ''}`}>
         <button ref={mobileTrackButton} className="mobile-track-open" aria-haspopup="dialog" aria-controls="home-track-dialog"
