@@ -11,7 +11,7 @@ test('grupos personalizados no navegador', {timeout: 90000}, async t => {
  const event={kind:'practice',songId:seed[0].id,localDate:'2026-12-17',recordedAt:'2026-12-17T12:00:00.000Z'};
  const raw=()=>evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
  const exact=async(text,scope='body')=>{await until(()=>evaluate((text,scope)=>Boolean([...document.querySelectorAll(scope+' button')].find(e=>e.textContent.trim()===text && e.getClientRects().length)),text,scope),'Botão '+text);await evaluate((text,scope)=>[...document.querySelectorAll(scope+' button')].find(e=>e.textContent.trim()===text && e.getClientRects().length).click(),text,scope);};
- const open=async()=>{await exact('Biblioteca','nav');await until(()=>evaluate(()=>!!document.querySelector('.group-management summary')),'Gestão');await click('.group-management summary');};
+ const open=async()=>{await exact('Biblioteca','nav');await until(()=>evaluate(()=>!!document.querySelector('.group-management summary')),'Gestão');if(await evaluate(()=>document.querySelector('#library-tools').hidden)) await click('.library-tools-toggle');await until(()=>evaluate(()=>!document.querySelector('#library-tools').hidden),'Ferramentas abertas');if(!await evaluate(()=>document.querySelector('.group-management').open)) await click('.group-management summary');};
  const shot=c.captureScreenshot;
  const resize=(width,mobile=false)=>command('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile});
  const create=async(name,color)=>{await exact('Novo grupo','.group-management');await setValue('.group-management .group-editor input',name);if(color)await setValue('.group-management .group-editor select',color);await exact('Criar grupo','.group-management');};

@@ -101,7 +101,13 @@ export async function startChromePreview(t, {port = Number(process.env.JAMHUB_PR
       input.dispatchEvent(new Event(input instanceof HTMLSelectElement ? 'change' : 'input', {bubbles: true}));
     }, selector, value);
   }
-  const click = selector => evaluate(selector => document.querySelector(selector).click(), selector);
+  async function click(selector) {
+    if (await evaluate(selector => Boolean(document.querySelector(selector)?.closest('#library-tools[hidden]')), selector)) {
+      await evaluate(() => document.querySelector('.library-tools-toggle').click());
+      await until(() => evaluate(() => !document.querySelector('#library-tools').hidden), 'Ferramentas abertas');
+    }
+    await evaluate(selector => document.querySelector(selector).click(), selector);
+  }
   const text = selector => evaluate(selector => document.querySelector(selector)?.textContent.trim(), selector);
   const focusIs = selector => evaluate(selector => document.activeElement?.matches(selector), selector);
 

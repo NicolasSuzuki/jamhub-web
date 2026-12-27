@@ -107,6 +107,22 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
     });
   `});
 
+  await t.test('A+C mostra arte local e abre a roda imersiva com foco recuperável', async () => {
+    await load(1440, false);
+    assert.ok(await evaluate(() => [...document.querySelectorAll('.track-row .art img')].every(img => img.src.startsWith(location.origin) && img.src.includes('/assets/cover-'))));
+    await click('.home-action-roda');
+    await until(() => evaluate(() => Boolean(document.querySelector('.ac-immersive-roda'))), 'Roda imersiva aberta');
+    assert.equal(await evaluate(() => document.querySelector('main').inert && document.querySelector('aside').inert), true);
+    assert.ok(await evaluate(() => document.querySelector('.ac-next-roda strong')?.textContent));
+    await press('Escape', 27);
+    await until(() => evaluate(() => !document.querySelector('.ac-immersive-roda') && !document.querySelector('main').inert), 'Voltar ao repertório');
+    assert.equal(await focusIs('#desktop-track-summary'), true);
+    await click('nav button:nth-child(3)');
+    assert.equal(await evaluate(() => document.querySelector('#library-tools').hidden), true);
+    await click('.library-tools-toggle');
+    assert.equal(await evaluate(() => document.querySelector('#library-tools').hidden), false);
+  });
+
   await t.test('atalhos da ficha no Início, em Buscar, na Biblioteca e no Modo roda', async () => {
     const sections = ['cifras', 'chart-alternatives', 'track-listening', 'performance-actions', 'track-tools'];
     const listening = '.track-listening a';
@@ -228,6 +244,15 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
 
       for (const navPosition of [1, 2, 3]) {
         if (navPosition !== 1) await click(`nav button:nth-child(${navPosition})`);
+        if (navPosition === 3) {
+          if (mobile) {
+            assert.equal(await open(), false);
+            await touch(opener);
+            assert.equal(await open(), true);
+          } else if (!await evaluate(() => document.querySelector('.home-track-dock').open)) {
+            await click('#desktop-track-summary');
+          }
+        }
         assert.equal(await text(title), pontes.title);
         assert.equal(await text('.roda-progress p > strong'), '1 de 2');
         assert.deepEqual(await chartTaskOrder(), sections);
@@ -259,7 +284,7 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
         assert.ok(appearance.sizes.every(({width, height}) => width >= 44 && height >= 44));
         assert.deepEqual(appearance.providerLabels, ['Cifra Club Buscar no Google', 'Ultimate Guitar Buscar no Google']);
         assert.equal(appearance.iconsLoaded, true);
-        assert.equal(appearance.beside, !mobile && navPosition !== 1);
+        assert.equal(appearance.beside, !mobile && navPosition === 2);
         if (!matchingLinks) matchingLinks = appearance.links;
         assert.deepEqual(appearance.links, matchingLinks);
         assert.equal(new URL(appearance.links[0]).searchParams.get('q'), `site:cifraclub.com.br ${pontes.title} ${pontes.artist}`);
@@ -272,9 +297,9 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
           await click('.track-row:first-child > .track');
         }
         if (navPosition !== 1) {
-          await evaluate(() => document.querySelector('.selected').scrollIntoView({block: 'start', behavior: 'instant'}));
+          if (navPosition === 2) await evaluate(() => document.querySelector('.selected').scrollIntoView({block: 'start', behavior: 'instant'}));
           const {bottom, edge, inset, hit} = await footerLayout();
-          assert.ok(hit && bottom <= edge - inset + 1, 'O rodapé fica acima da navegação em Buscar e Biblioteca');
+          assert.ok(hit && bottom <= edge - inset + 1, 'O rodapé fica acessível na ficha de Buscar ou Biblioteca');
           await evaluate(selector => document.querySelector(`${selector} > summary`).focus(), trackDetails);
           await press('Tab', 9);
           assert.equal(await evaluate(() => {
@@ -310,10 +335,28 @@ test('Tocar agora, favoritas e sugestões na prévia do JamHub', {timeout: 45_00
 
       if (mobile) await touch(next);
       else await press('Enter', 13);
-      await until(() => focusIs(title), 'O foco chega ao título após avançar pela ficha inline');
+      await until(() => focusIs(title), 'O foco chega ao título após avançar pela ficha');
       if (mobile) assert.equal(await open(), true);
       assert.equal(await text(title), catalog.title);
       assert.equal(await text('.roda-progress p > strong'), '2 de 2');
+    }
+  });
+
+  await t.test('Biblioteca intermediária traz a ficha para a área visível ao escolher no fim da lista', async () => {
+    for (const width of [701, 900, 1079]) {
+      await load(width, false);
+      const many = Array.from({length: 45}, (_, index) => newSong('Faixa ' + index, 'Teste QA', 'Lista'));
+      await evaluate(songs => localStorage.setItem('jamhub:v1:songs', JSON.stringify(songs)), many);
+      await load(width, false, false);
+      await click('nav button:nth-child(3)');
+      await evaluate(() => document.querySelector('.track-row:last-of-type > .track').scrollIntoView({block:'end', behavior:'instant'}));
+      await click('.track-row:last-of-type > .track');
+      await until(() => focusIs(title), 'Foco na ficha da faixa');
+      assert.equal(await text(title), many.at(-1).title);
+      assert.ok(await evaluate(selector => {
+        const bounds = document.querySelector(selector).getBoundingClientRect();
+        return bounds.top >= 0 && bounds.bottom <= innerHeight;
+      }, title));
     }
   });
 

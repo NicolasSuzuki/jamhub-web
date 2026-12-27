@@ -16,6 +16,8 @@ import {chartSearchDemo} from './chart-candidates';
 import demoBackup from '../examples/repertoire-default.json?raw';
 import {parseBackup, removableDemoSongs} from './backup';
 import brandIcon from './assets/ui/brand.svg';
+const coverArt = Object.values(import.meta.glob('./assets/art/cover-*.jpg', {eager: true, query: '?url', import: 'default'})) as string[];
+function artFor(id: string) { return coverArt[Array.from(id).reduce((hash, char) => (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0, 0) % coverArt.length]; }
 import compassIcon from './assets/ui/compass.svg';
 import externalIcon from './assets/ui/external.svg';
 import favoriteIcon from './assets/ui/favorite.svg';
@@ -24,7 +26,6 @@ import rodaIcon from './assets/ui/roda.svg';
 import shuffleIcon from './assets/ui/shuffle.svg';
 import cifraIcon from './assets/ui/source-cifra.svg';
 import ultimateIcon from './assets/ui/source-ultimate.svg';
-import trackIcon from './assets/ui/track.svg';
 
 const labels = {cifra: 'Cifra Club', ultimate: 'Ultimate Guitar', youtube: 'YouTube', spotify: 'Spotify'};
 const chartProviders = ['cifra', 'ultimate'] as const;
@@ -114,6 +115,7 @@ export default function App({showImport = false, initialLibrary = false, initial
   const [addGroups, setAddGroups] = useState<string[]>([]);
   const [addError, setAddError] = useState('');
   const [playlist, setPlaylist] = useState('');
+  const [libraryToolsOpen, setLibraryToolsOpen] = useState(showImport || !libraryReady);
   const [importOpen, setImportOpen] = useState(showImport);
   const [dataToolsOpen, setDataToolsOpen] = useState(!libraryReady);
   const [reviewDemoRemoval, setReviewDemoRemoval] = useState(false);
@@ -178,6 +180,8 @@ export default function App({showImport = false, initialLibrary = false, initial
   const demoRemovals = tab === 'library' && !currentSession ? removableDemoSongs(songs, demoSongs) : undefined;
   if (demoRemovals?.size) for (const event of events) demoRemovals.delete(event.songId);
   const hasHomeTrack = tab === 'home' && Boolean(active);
+  const hasLibraryTrack = localLibraryView && Boolean(active && visible.includes(active));
+  const hasDockTrack = hasHomeTrack || hasLibraryTrack;
   const showRodaErrorInTrack = active && (hasHomeTrack || (hasLibraryView && !currentSession && visible.includes(active)));
 
   useEffect(() => {
@@ -213,6 +217,8 @@ export default function App({showImport = false, initialLibrary = false, initial
         dock.scrollTop = 0;
         if (rodaScroll.current) rodaScroll.current.scrollTop = 0;
         heading?.scrollIntoView({block: 'nearest'});
+      } else if (tab === 'library' && compactDesktop) {
+        heading?.scrollIntoView({block: 'nearest', behavior: 'instant'});
       }
       heading?.focus({preventScroll: true});
       return;
@@ -234,6 +240,7 @@ export default function App({showImport = false, initialLibrary = false, initial
   }, [focusTarget]);
 
   function navigate(page: Page, target = 'page-title') {
+    if (page === 'library' && (target === 'playlist-import' || target === 'repertoire-backup' || !libraryReady)) setLibraryToolsOpen(true);
     if (target === 'playlist-import') {
       setShowSpotify(false);
       setImportOpen(true);
@@ -576,7 +583,10 @@ export default function App({showImport = false, initialLibrary = false, initial
     if (roda) {
       const song = songs.find(song => song.id === roda.ids[roda.index]);
       if (song) {
-        if (storeRoda(roda)) choose(song, {keepRoda: true});
+        if (storeRoda(roda)) {
+          if (!mobile) setDockOpen(true);
+          choose(song, {keepRoda: true, openMobileTrack: mobile, rodaAdvance: true});
+        }
         return;
       }
     }
@@ -590,6 +600,7 @@ export default function App({showImport = false, initialLibrary = false, initial
     if (!storeRoda({ids: candidates.map(song => song.id), index: 0,
       label: [...homeFilters.groupIds.map(groupNameById), ...(homeFilters.includeUngrouped ? ['Sem grupo'] : [])].join(', ') || 'Repertório', sessionId: createRodaToken()})) return;
     setMessage('');
+    if (!mobile) setDockOpen(true);
     choose(first, {keepRoda: true});
   }
 
@@ -761,6 +772,7 @@ export default function App({showImport = false, initialLibrary = false, initial
 
   const spotifyAvailable = Boolean(import.meta.env.VITE_SPOTIFY_CLIENT_ID?.trim());
   const lastInRoda = currentRoda && currentRoda.index + 1 === currentRoda.ids.length;
+  const nextRodaSong = currentRoda && !lastInRoda ? songs.find(song => song.id === currentRoda.ids[currentRoda.index + 1]) : undefined;
   const alternateCharts = active && alternateChartProviders.length > 0 && <details className="chart-alternatives" key={`chart-alternatives-${active.id}`}>
     <summary>Buscar outras versões</summary>
     <div className="sources chart-actions track-chart-actions" role="group" aria-label="Buscar outras versões">
@@ -794,6 +806,7 @@ export default function App({showImport = false, initialLibrary = false, initial
   </p>;
   const trackBody = active && <>
     {currentRoda ? <div className="roda-progress">
+      {hasHomeTrack && !mobile && !compactDesktop && <span className="ac-roda-brand"><img src={brandIcon} alt="" />JamHub</span>}
       <div className="roda-header-row">
         <p role="status">
           <span className="roda-context"><strong>Modo roda</strong><span>{currentRoda.label}</span></span>
@@ -804,7 +817,7 @@ export default function App({showImport = false, initialLibrary = false, initial
       <progress value={currentRoda.index + 1} max={currentRoda.ids.length} aria-label="Posição na roda" />
     </div> : null}
     {rodaError && showRodaErrorInTrack && <p className="form-feedback error" role="status">{rodaError}</p>}
-    <div className="selected-meta">
+    <div className="selected-meta"><img className="ac-track-cover" src={artFor(active.id)} alt="" />
       <h2 id="selected-track-title" ref={selectedHeading} tabIndex={-1}>{active.title}</h2>
       <p className="selected-artist">{active.artist}</p>
       {!hasHomeTrack && !currentRoda && <span className="tag">{active.status}</span>}
@@ -872,6 +885,7 @@ export default function App({showImport = false, initialLibrary = false, initial
         <span>{lastInRoda ? 'Concluir roda' : 'Próxima música'}</span>
         {!lastInRoda && <span aria-hidden="true">→</span>}
       </button>
+      {hasDockTrack && nextRodaSong && <div className="ac-next-roda"><img src={artFor(nextRodaSong.id)} alt="" /><span><small>A seguir</small><strong>{nextRodaSong.title}</strong><span>{nextRodaSong.artist}</span></span></div>}
     </div>}
   </section>;
 
@@ -890,14 +904,18 @@ export default function App({showImport = false, initialLibrary = false, initial
           setBulkSelected(previous => {const next = new Set(previous); if (checked) next.add(s.id); else next.delete(s.id); return next;});
         }} /></label>}
       <button ref={tab !== 'home' && s.id === selected ? selectedTrackRow : undefined}
-        className={'track ' + (s.id === selected ? 'chosen' : '')} aria-expanded={tab !== 'home' ? s.id === selected : undefined}
-        aria-pressed={tab === 'home' ? s.id === selected : undefined} onClick={() => {
-          if (tab !== 'home' && s.id === selected) {
+        className={'track ' + (s.id === selected ? 'chosen' : '')} aria-expanded={tab !== 'home' && !localLibraryView ? s.id === selected : undefined}
+        aria-pressed={tab === 'home' || localLibraryView ? s.id === selected : undefined} onClick={event => {
+          if (localLibraryView) {
+            if (mobile) suggestionTrackTrigger.current = event.currentTarget;
+            else setDockOpen(true);
+            choose(s, {keepRoda: true, openMobileTrack: mobile});
+          } else if (tab !== 'home' && s.id === selected) {
             setResultPage({scope: resultScope, index: currentResultPage});
             setSelected(undefined);
           } else choose(s, {keepRoda: tab !== 'home'});
         }}>
-        <span className="art" aria-hidden="true"><img src={trackIcon} alt="" /></span>
+        <span className="art" aria-hidden="true"><img src={artFor(s.id)} alt="" /></span>
         <span className="track-text">
           <strong>{s.title}</strong>
           <small>{s.artist}</small>
@@ -914,7 +932,7 @@ export default function App({showImport = false, initialLibrary = false, initial
           choose(s, {openMobileTrack: true});
         }}>Ficha</button>}
     </div>
-    {tab !== 'home' && s.id === selected && trackPanel}
+    {tab !== 'home' && !localLibraryView && s.id === selected && trackPanel}
   </Fragment>)}</div>;
   function changeResultPage(index: number, returnToResults = false) {
     setResultPage({scope: resultScope, index, selected});
@@ -952,14 +970,15 @@ export default function App({showImport = false, initialLibrary = false, initial
     </>}
   </section>;
 
-  const desktopDock = hasHomeTrack && active && <details className="home-track-dock" open={dockOpen} onToggle={event => setDockOpen(event.currentTarget.open)}>
+  const desktopRodaMode = Boolean(hasHomeTrack && currentRoda && dockOpen && !mobile && !compactDesktop);
+  const desktopDock = hasDockTrack && active && <details onKeyDown={event => {if (desktopRodaMode && event.key === 'Escape') {event.preventDefault(); closeRodaTrack();}}} className={'home-track-dock' + (desktopRodaMode ? ' ac-immersive-roda' : '')} open={dockOpen} onToggle={event => setDockOpen(event.currentTarget.open)}>
     <summary id="desktop-track-summary" ref={desktopTrackSummary}><span>{currentRoda ? 'Modo roda' : 'Sua música'}</span><strong>{active.title}</strong><span className="dock-close">Fechar</span></summary>
     {trackPanel}
   </details>;
   const brand = <div className="brand"><span className="brand-mark"><img src={brandIcon} alt="" /></span>JamHub</div>;
 
-  return <div className={`shell${tab === 'home' ? ' is-home' : ''}${hasHomeTrack ? ' has-home-track' : ''}`}>
-    <aside>
+  return <div className={`shell${tab === 'home' ? ' is-home' : ''}${hasDockTrack ? ' has-home-track' : ''}${hasLibraryTrack ? ' ac-library-dock' : ''}`}>
+    <aside inert={desktopRodaMode}>
       {brand}
       <nav aria-label="Navegação principal">{navigation.map(({key, label}) =>
         <button key={key} className={tab === key ? 'nav active' : 'nav'} aria-current={tab === key ? 'page' : undefined} onClick={() => navigate(key)}>
@@ -982,13 +1001,14 @@ export default function App({showImport = false, initialLibrary = false, initial
         <button className="home-sidebar-import" onClick={() => navigate('library', 'playlist-import')}>Importar playlists</button>
       </div>}
     </aside>
-    <main>
+    <main inert={desktopRodaMode}>
       {tab === 'home' && <div className="home-mobile-brand">{brand}</div>}
       <header>
         <div><h1 id="page-title" tabIndex={-1}>{tab === 'home' ? 'O que vamos tocar hoje?' : tab === 'search' ? 'Buscar música' : tab === 'evolution' ? 'Sua evolução' : 'Meu repertório'}</h1>
         </div>
-        {hasLibraryView && songTotal > 0 && <span className="pill">{songCount(songTotal)}</span>}
+        {hasLibraryView && <div className="ac-library-actions">{songTotal > 0 && <span className="pill">{songCount(songTotal)}</span>}{localLibraryView && <button type="button" className="library-tools-toggle" aria-expanded={libraryToolsOpen} aria-controls="library-tools" onClick={() => setLibraryToolsOpen(open => !open)}>Ferramentas</button>}</div>}
       </header>
+      {localLibraryView && libraryReady && songs.length > 0 && <section className="ac-library-cover" aria-label="Resumo do repertório"><img src={artFor('repertorio')} alt="" /><div><h2>Todas as músicas</h2><p>{songCount(songs.length)} · {groups.length} {groups.length === 1 ? 'grupo' : 'grupos'}</p></div></section>}
       {message && <div role="status" className="message">{message}<button className="message-dismiss" aria-label="Fechar aviso" onClick={() => setMessage('')}>×</button></div>}
       {rodaError && (!showRodaErrorInTrack || (hasHomeTrack && (mobile || !dockOpen))) &&
         <p className="form-feedback error" role="status">{rodaError}</p>}
@@ -1034,9 +1054,10 @@ export default function App({showImport = false, initialLibrary = false, initial
           </div>
           {currentSuggestionNotice?.origin === 'card' && <p className="home-suggestion-notice" role="status">{currentSuggestionNotice.text}</p>}
         </section> : <div className="home-play-intro">
-          <div className="home-play-copy"><h2>Uma música do seu repertório</h2>
-            <p>Receba uma sugestão para começar a tocar.</p></div>
-          <button id="play-now" className="home-action home-action-play primary" aria-describedby={hasFilters ? 'suggestion-scope' : undefined} onClick={() => recommend('any', 'play-now')}>
+          <div className="home-play-copy">{roda && <small className="ac-roda-eyebrow">Roda em andamento</small>}<h2>{roda ? roda.label : 'Uma música do seu repertório'}</h2>
+            <p>{roda ? 'Faixa ' + (roda.index + 1) + ' de ' + roda.ids.length : 'Receba uma sugestão para começar a tocar.'}</p></div>
+          {roda && <button className="home-action ac-resume-hero" onClick={startRoda}>Retomar roda →</button>}
+          <button id="play-now" className={'home-action home-action-play' + (roda ? ' ac-play-secondary' : ' primary')} aria-describedby={hasFilters ? 'suggestion-scope' : undefined} onClick={() => recommend('any', 'play-now')}>
             <img src={shuffleIcon} alt="" />Tocar agora
           </button>
         </div>}
@@ -1072,13 +1093,11 @@ export default function App({showImport = false, initialLibrary = false, initial
             }}>Desconectar Spotify</button>
         </div>
       </details>}
+      {tab === 'home' && libraryReady && groups.length > 0 && songs.length > 0 && <section className="ac-home-groups"><div className="ac-group-heading"><h2>Seus grupos</h2><button onClick={() => navigate('library')}>Ver biblioteca</button></div><div className="ac-group-grid">{orderedGroups.map(group => <button key={group.id} aria-pressed={groupIds.includes(group.id)} onClick={() => setHomeFilters(previous => ({...previous, groupIds: previous.groupIds.includes(group.id) ? previous.groupIds.filter(id => id !== group.id) : [...previous.groupIds, group.id]}))}><img src={artFor(group.id)} alt="" /><span>{group.name}<small>{songCount(groupCounts.get(group.id) ?? 0)}</small></span></button>)}</div></section>}
       {recent.length > 0 && <section className="home-recent" aria-labelledby="home-recent-title">
         <h2 id="home-recent-title">Continue praticando</h2>{renderTracks(recent, true)}
       </section>}
       {tab === 'home' && libraryReady && !isEmptyHome && results}
-      {localLibraryView && libraryReady && <p className="muted metadata-coverage" role="status">
-        {songs.filter(song => song.musicMetadata).length} de {songCount(songs.length)} com metadados
-      </p>}
       {tab !== 'evolution' && (songs.length > 0 || currentSession) && <section className="library-filters" aria-label="Filtros do repertório">
         <label className="search-label">{currentSession ? 'Buscar na playlist' : 'Buscar no repertório'}
           <input id="repertoire-filter" className="filter-input" type="search" placeholder={currentSession ? 'Música ou artista…' : 'Música, artista ou playlist…'}
@@ -1117,7 +1136,8 @@ export default function App({showImport = false, initialLibrary = false, initial
           {hasFilters && <button className="clear-filters" onClick={clearFilters}>Limpar filtros</button>}
         </div>}
       </section>}
-      {tab === 'library' && !currentSession && <>
+      {tab === 'library' && !currentSession && <section id="library-tools" className="ac-library-tools" hidden={!libraryToolsOpen} aria-label="Ferramentas do repertório">
+        {libraryReady && <p className="muted metadata-coverage" role="status">{songs.filter(song => song.musicMetadata).length} de {songCount(songs.length)} com metadados</p>}
         {libraryReady && <GroupManagement groups={orderedGroups} counts={groupCounts} onSave={saveGroup} onDelete={deleteGroup} />}
         {libraryReady && <details className="disclosure data-tools" open={importOpen} onToggle={event => setImportOpen(event.currentTarget.open)}>
         <summary>Importar playlist</summary>
@@ -1180,7 +1200,7 @@ export default function App({showImport = false, initialLibrary = false, initial
           </section>}
         </div>
         </details>
-      </>}
+      </section>}
       {localLibraryView && libraryReady && songs.length > 0 && <section ref={bulkToolbar} className="bulk-toolbar" tabIndex={-1} aria-label="Operações em massa">
         {!bulkMode ? <button ref={bulkStartButton} type="button" onClick={() => {bulkModeFocusRequested.current = true; setBulkMode(true); setBulkFeedback('');}}>Selecionar músicas</button> : <>
           <div className="controls">
@@ -1247,11 +1267,11 @@ export default function App({showImport = false, initialLibrary = false, initial
         {import.meta.env.VITE_JAMHUB_REVISION && <span className="app-version">Versão {import.meta.env.VITE_JAMHUB_REVISION.slice(0, 7)}</span>}
       </footer>
     </main>
-    {hasHomeTrack && active && (mobile ? <>
+    {hasDockTrack && active && (mobile ? <>
       <div className={`mobile-track-bar${highlightSearch ? ' mobile-track-search' : ''}`}>
         <button ref={mobileTrackButton} className="mobile-track-open" aria-haspopup="dialog" aria-controls="home-track-dialog"
           aria-label={`${mobileTrackLabel} de ${active.title} — ${active.artist}`} onClick={showTrackDialog}>
-          <span className="track-text"><strong>{active.title}</strong><small>{active.artist}</small></span>
+          <img className="ac-mini-cover" src={artFor(active.id)} alt="" /><span className="track-text"><strong>{active.title}</strong><small>{active.artist}</small></span>
           {mobileQuickChart ? <span className="track-open-chevron" aria-hidden="true" /> : <span className="track-open-label">{mobileTrackLabel}</span>}
         </button>
         {active.favoriteUrl && <a className="mobile-track-favorite" href={active.favoriteUrl} target="_blank" rel="noopener noreferrer"

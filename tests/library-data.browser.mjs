@@ -73,6 +73,8 @@ test('recuperação, identificação de backup e reimportação na prévia', {ti
   }
   async function openBackup() {
     await click(libraryNav);
+    if (await evaluate(() => document.querySelector('#library-tools').hidden)) await click('.library-tools-toggle');
+    await until(() => evaluate(() => !document.querySelector('#library-tools').hidden), 'Ferramentas abertas');
     await evaluate(() => {document.querySelector('#repertoire-backup').closest('details').open = true;});
   }
   async function chooseBackup(path, filename) {
