@@ -96,6 +96,19 @@ function officialAudio(record: Recording) {
     !release['release-group']?.['secondary-types']?.length);
 }
 
+function originalAlbum(rows: Recording[]) {
+  const albums = rows.filter(row => officialAudio(row) && row.releases?.some(release =>
+    release.status === 'Official' && release['release-group']?.['primary-type'] === 'Album' &&
+    !release['release-group']['secondary-types']?.length &&
+    release.date === row['first-release-date']));
+  if (albums.length !== 1) return;
+  const first = albums[0];
+  const date = musicReleaseDate(first['first-release-date']);
+  if (!date || date.length !== 10 || !first.isrcs?.length) return;
+  return rows.every(row => row === first || (row.isrcs?.length && !officialAudio(row) &&
+    Number(musicReleaseDate(row['first-release-date'])?.slice(0, 4)) > Number(date.slice(0, 4)))) ? first : undefined;
+}
+
 function candidate(record: Recording): RecordingCandidate {
   return {mbid: record.id, title: record.title, artist: creditText(record),
     version: record.disambiguation || null, durationMs: duration(record)};
@@ -292,6 +305,18 @@ export async function identifyMusicBrainzOnServer(lookup: MusicLookup, options: 
     const audio = plain ? candidates.filter(row => !alternate(row)) : candidates;
     if (!incomplete && candidates.length > 1 && audio.length === 1 && officialAudio(audio[0])) {
       alternatives = candidates;
+    } else if (!incomplete && lookup.by === 'title-artist' && plain && audio.length === 2 &&
+        audio.every(row => row['first-release-date']) &&
+        audio[0]['first-release-date']!.slice(0, 4) !== audio[1]['first-release-date']!.slice(0, 4)) {
+      const details: Recording[] = [];
+      for (const row of audio) {
+        const detail = await get('recording/' + row.id, {inc: includes});
+        if (!isRecording(detail) || detail.id !== row.id || !exactMatch(detail, lookup.title, lookup.artist)) break;
+        details.push({...detail, 'first-release-date': detail['first-release-date'] ?? row['first-release-date']});
+      }
+      const original = details.length === 2 && originalAlbum(details);
+      if (original) return {status: 'confirmed', confirmation: {by: lookup.by, recording: metadata(original, original)}};
+      return {status: 'ambiguous', candidates: candidates.map(candidate), incomplete: false};
     } else if (incomplete || candidates.length > 1 || (candidates.length && !audio.length)) {
       return {status: 'ambiguous', candidates: candidates.map(candidate), incomplete};
     }

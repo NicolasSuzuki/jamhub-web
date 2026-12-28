@@ -82,6 +82,18 @@ test('não descarta áudio desconhecido nem decide com resultados parciais ou ap
   assert.equal(api.calls.length, 3);
 });
 
+test('prefere estreia em álbum oficial a gravação posterior sem álbum, mas preserva empate entre álbuns', async () => {
+  const album = {id: other, title: 'Disco', status: 'Official', date: '2018-11-09', 'release-group': {'primary-type': 'Album'}};
+  const first = {...row, 'first-release-date': album.date, isrcs: ['USEP41827001'], releases: [album]};
+  const later = {...row, id: other, 'first-release-date': '2019-01-16', isrcs: ['USEP41902003']};
+  const list = {count: 2, recordings: [later, first]};
+  const api = mock(list, later, first, list, {...later, releases: [{...album, date: later['first-release-date']}]}, first);
+  const result = await identifyMusicBrainz(textLookup, api);
+  assert.equal(result.status, 'confirmed');
+  assert.equal(result.confirmation.recording.identifiers.recordingMbid, mbid);
+  assert.equal((await identifyMusicBrainz(textLookup, api)).status, 'ambiguous');
+});
+
 test('versão ao vivo e participação ausente não substituem a gravação solicitada', async () => {
   const api = mock({count: 3, recordings: [
     {...row, title: 'Malandragem - Ao Vivo'},
