@@ -165,15 +165,22 @@ test('falha de gravação e mudança concorrente não substituem a biblioteca', 
 });
 
 test('CLI exporta MBID confirmado manualmente e retém a saída quando o resultado é ambíguo', () => {
-  const row = {id: mbid, title: song.title, 'artist-credit': [{name: song.artist}],
-    'first-release-date': '1994-01', genres: [{name: 'mpb'}], isrcs: ['BRPGD9400246']};
-  const preloader = `globalThis.fetch = async url => Response.json(url.pathname.endsWith('/recording')
-    ? {count: 2, recordings: [${JSON.stringify(row)}, ${JSON.stringify({...row, id: anotherMbid})}]}
-    : ${JSON.stringify(row)});`;
+  const candidates = [mbid, anotherMbid].map(mbid => ({mbid, title: song.title, artist: song.artist}));
+  const preloader = `globalThis.fetch = async (url, init) => {
+    if (url.href !== 'https://jamhub.example/api/musicbrainz' || init.method !== 'POST' ||
+        new Headers(init.headers).get('Authorization') !== 'Bearer ' + 'a'.repeat(64)) throw Error('Transporte inválido');
+    const lookup = JSON.parse(init.body);
+    if (lookup.by === 'mbid' && lookup.mbid === '${mbid}') {
+      return Response.json({status: 'confirmed', confirmation: {by: 'mbid', recording: ${JSON.stringify(recording)}}});
+    }
+    if (lookup.by !== 'title-artist') throw Error('Consulta inválida');
+    return Response.json({status: 'ambiguous', incomplete: false, candidates: ${JSON.stringify(candidates)}});
+  };`;
   const script = fileURLToPath(new URL('../scripts/musicbrainz-enrich.mjs', import.meta.url));
   const run = (...args: string[]) => spawnSync(process.execPath, ['--experimental-strip-types',
     '--import', 'data:text/javascript,' + encodeURIComponent(preloader), script, ...args, song.title, song.artist],
-  {encoding: 'utf8', timeout: 5000});
+  {encoding: 'utf8', timeout: 5000, env: {...process.env,
+    JAMHUB_ORIGIN: 'https://jamhub.example', MUSICBRAINZ_TOKEN: 'a'.repeat(64)}});
   const success = run('--mbid', mbid);
   assert.equal(success.status, 0, success.stderr);
   const result = prepareMetadataImport([song], success.stdout);
@@ -184,4 +191,5 @@ test('CLI exporta MBID confirmado manualmente e retém a saída quando o resulta
   assert.equal(ambiguous.status, 1);
   assert.equal(ambiguous.stdout, '');
   assert.match(ambiguous.stderr, /ambígua/);
+  assert.ok(ambiguous.stderr.includes(anotherMbid));
 });
