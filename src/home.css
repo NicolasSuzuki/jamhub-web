@@ -451,3 +451,9 @@
 .is-home .selected:not(.with-roda-footer) .chart-alternatives summary { color: var(--text-secondary); }
 
 .home-sidebar-tools [role='group']{max-height:40vh;overflow-y:auto;overflow-wrap:anywhere}
+.discovery { margin: 12px 0; min-width: 0; }
+.discovery-body, .discovery-body label, .discovery-body article { display: grid; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.discovery-body { padding: 12px; grid-template-columns: minmax(0, 1fr); }
+.discovery-body select { width: 100%; min-width: 0; min-height: 44px; }
+.discovery-body article { border-top: 1px solid var(--border); padding-top: 12px; }
+.discovery-body a { display: inline-flex; align-items: center; min-height: 44px; margin-right: 16px; color: var(--green); }

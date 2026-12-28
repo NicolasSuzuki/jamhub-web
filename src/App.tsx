@@ -10,6 +10,7 @@ import {applyGroupAssociation, groupUsage, orderGroups, removeGroup, visibleSele
 import Evolution from './Evolution';
 import BackupPanel from './BackupPanel';
 import {AboutSong, MusicMetadataImport} from './MusicMetadataPanel';
+import {Discovery} from './Discovery';
 import ChartSearchPilot from './ChartSearchPilot';
 import SpotifyLibrary from './SpotifyLibrary';
 import type {SpotifyLibrarySession} from './spotify';
@@ -1110,6 +1111,12 @@ export default function App({showImport = false, initialLibrary = false, initial
           </button>
         </div>
       </section>)}
+      {tab === 'home' && libraryReady && songs.length > 0 && !roda &&
+        <Discovery songs={songs} open={(song, trigger) => {
+          if (mobile) suggestionTrackTrigger.current = trigger;
+          else setDockOpen(true);
+          choose(song, {openMobileTrack: true});
+        }} />}
       {compactDesktop && desktopDock}
       {tab !== 'home' && roda && <button className="resume-roda" onClick={startRoda}>Retomar roda · faixa {roda.index + 1} de {roda.ids.length}</button>}
       {hasLibraryView && spotifySession && <div className="library-scopes" role="group" aria-label="Origem das músicas">
