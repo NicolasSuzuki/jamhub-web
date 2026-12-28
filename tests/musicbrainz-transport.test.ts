@@ -39,12 +39,34 @@ test('Pages aceita chave pessoal cadastrada e rejeita após revogação', async 
   assert.equal(enabled.headers.get('X-JamHub-Personal-Lookup'), 'enabled');
   assert.equal(enabled.headers.get('Cache-Control'), 'no-store');
   assert.equal((await lookup(key)).status, 200);
+  const browser = (action: string, cookie: string, origin = host, credential: string | null = null) => {
+    const req = request(input, credential);
+    req.headers.set('Origin', origin);
+    if (action) req.headers.set('X-JamHub-Session', action);
+    if (cookie) req.headers.set('Cookie', cookie);
+    return onRequest({request: req, env});
+  };
+  assert.equal((await browser('remember', '', host, token)).status, 401);
+  const login = await browser('remember', '', host, key);
+  assert.equal(login.status, 204);
+  const setCookie = login.headers.get('Set-Cookie')!;
+  assert.match(setCookie, /Secure; HttpOnly; SameSite=Strict; Max-Age=2592000/);
+  assert.ok(!setCookie.includes(key) && !setCookie.includes(hash));
+  const cookie = setCookie.split(';')[0];
+  const session = await onRequest({request: new Request(host + route, {method: 'HEAD', headers: {cookie}}), env});
+  assert.equal(session.headers.get('X-JamHub-Session'), 'active');
+  assert.equal((await browser('', cookie)).status, 200);
+  assert.equal((await browser('', cookie, 'https://other.example')).status, 401);
+  assert.equal((await browser('', cookie.replace(/=\d+\./, '=1000000000.'))).status, 401);
+  assert.equal((await browser('', cookie + '0')).status, 401);
+  assert.match((await browser('forget', cookie)).headers.get('Set-Cookie')!, /Max-Age=0/);
   for (const field of ['title', 'artist']) {
     const body = {origin: 'independent', by: 'title-artist', title: 'Faixa', artist: 'Grupo', [field]: 'Texto ' + key};
     assert.equal((await onRequest({request: request(body, key), env})).status, 400);
   }
   assert.equal((await lookup(hash)).status, 401);
   env.MUSICBRAINZ_USER_HASHES = '';
+  assert.equal((await browser('', cookie)).status, 401);
   assert.equal((await capability()).headers.get('X-JamHub-Personal-Lookup'), 'disabled');
   assert.equal((await lookup(key)).status, 401);
 });

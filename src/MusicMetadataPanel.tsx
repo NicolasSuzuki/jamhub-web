@@ -16,7 +16,8 @@ function trackDuration(ms: number) {
 
 type SongProps = {song: Song; onSave: (metadata: StoredMusicMetadata) => boolean};
 
-function RecordingSearch({song, onSave}: SongProps) {
+function RecordingSearch({song, onSave, initialSession}: SongProps & {initialSession: boolean}) {
+  const [remembered, setRemembered] = useState(initialSession);
   const form = useRef<HTMLFormElement>(null);
   const accessKey = useRef<HTMLInputElement>(null);
   const pending = useRef<AbortController | null>(null);
@@ -39,8 +40,31 @@ function RecordingSearch({song, onSave}: SongProps) {
     setMessage('');
   }
 
+  async function changeSession() {
+    if (busy || (!remembered && !accessKey.current?.reportValidity())) return;
+    setBusy(true);
+    const controller = new AbortController();
+    pending.current = controller;
+    try {
+      const headers = new Headers({'X-JamHub-Session': remembered ? 'forget' : 'remember'});
+      if (!remembered) headers.set('Authorization', 'Bearer ' + accessKey.current!.value);
+      const response = await fetch('/api/musicbrainz', {method: 'POST', headers, redirect: 'error', signal: controller.signal});
+      if (controller.signal.aborted) return;
+      if (response.status !== 204) {
+        setMessage(response.status === 401 ? 'Chave inválida.' : 'Não foi possível alterar o acesso. Tente novamente.');
+        return;
+      }
+      setRemembered(!remembered);
+      setMessage(remembered ? 'Acesso removido deste navegador.' : 'Acesso ativado por 30 dias neste navegador.');
+    } catch {
+      if (!controller.signal.aborted) setMessage('Falha de conexão. Tente novamente.');
+    } finally {
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  }
+
   async function search(mbid?: string) {
-    if (busy || !form.current?.reportValidity() || !accessKey.current) return;
+    if (busy || !form.current?.reportValidity() || (!remembered && !accessKey.current)) return;
     if (!mbid) setChoices([]);
     const fields = new FormData(form.current);
     const title = String(fields.get('track')).trim();
@@ -55,14 +79,20 @@ function RecordingSearch({song, onSave}: SongProps) {
     setMessage('Consultando o MusicBrainz…');
     const lookup = mbid ? {by: 'mbid', mbid} : {by: 'title-artist', title, artist};
     try {
+      const headers = new Headers({'Content-Type': 'application/json'});
+      if (accessKey.current) headers.set('Authorization', 'Bearer ' + accessKey.current.value);
       const response = await fetch('/api/musicbrainz', {
-        method: 'POST', signal: controller.signal, redirect: 'error', credentials: 'omit',
-        headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + accessKey.current.value},
+        method: 'POST', signal: controller.signal, redirect: 'error', headers,
         body: JSON.stringify({origin: 'independent', ...lookup}),
       });
       if (controller.signal.aborted) return;
       if (!response.ok) {
-        if (response.status === 401) accessKey.current.value = '';
+        if (response.status === 401 && remembered) {
+          setRemembered(false);
+          setMessage('Acesso expirado ou revogado. Informe a chave novamente.');
+          return;
+        }
+        if (response.status === 401 && accessKey.current) accessKey.current.value = '';
         const wait = Number(response.headers.get('Retry-After'));
         setMessage(response.status === 401 ? 'Chave inválida ou acesso desativado.' :
           wait > 0 ? 'Tente novamente em ' + wait + ' s.' : 'Consulta indisponível. Tente novamente mais tarde.');
@@ -81,7 +111,7 @@ function RecordingSearch({song, onSave}: SongProps) {
       } else {
         try {
           setPreview(reviewRecording(song, result, mbid));
-          accessKey.current.value = '';
+          if (accessKey.current) accessKey.current.value = '';
           setMessage('Confira a gravação antes de salvar.');
         } catch {
           setMessage('Dados inválidos ou incompatíveis com a ficha. Nada foi salvo.');
@@ -100,8 +130,11 @@ function RecordingSearch({song, onSave}: SongProps) {
       <p>Informe título e artista de uma fonte independente do Spotify para enviar ao MusicBrainz.</p>
       <label>Título<input name="track" required maxLength={200} readOnly={busy} /></label>
       <label>Artista<input name="artist" required maxLength={200} readOnly={busy} /></label>
-      <label>Chave pessoal do JamHub<input ref={accessKey} type="password" autoComplete="off"
-        required pattern="jh_[a-f0-9]{64}" title="Chave pessoal iniciada por jh_" readOnly={busy} /></label>
+      {!remembered && <label>Chave pessoal do JamHub<input ref={accessKey} type="password" autoComplete="off"
+        autoCapitalize="none" spellCheck={false} required pattern="jh_[a-f0-9]{64}" title="Chave pessoal iniciada por jh_" readOnly={busy} /></label>}
+      <button type="button" disabled={busy} onClick={changeSession}>
+        {remembered ? 'Esquecer acesso neste dispositivo' : 'Lembrar neste dispositivo por 30 dias'}
+      </button>
     </div>
     {!preview && <button disabled={busy}>Consultar MusicBrainz</button>}
     <span role="status" ref={feedback} tabIndex={-1}>{message}</span>
@@ -136,13 +169,15 @@ export function AboutSong(props: SongProps) {
   const metadata = props.song.musicMetadata;
   const [open, setOpen] = useState(false);
   const [available, setAvailable] = useState(false);
+  const [session, setSession] = useState(false);
   useEffect(() => {
     if (!open) return;
     const controller = new AbortController();
     fetch('/api/musicbrainz', {
-      method: 'HEAD', credentials: 'omit', redirect: 'error', cache: 'no-store', signal: controller.signal,
+      method: 'HEAD', redirect: 'error', cache: 'no-store', signal: controller.signal,
     }).then(response => {
       if (!controller.signal.aborted) {
+        setSession(response.headers.get('X-JamHub-Session') === 'active');
         setAvailable(response.ok && response.headers.get('X-JamHub-Personal-Lookup') === 'enabled');
       }
     }).catch(() => {
@@ -172,7 +207,7 @@ export function AboutSong(props: SongProps) {
         Ver gravação no MusicBrainz <span aria-hidden="true">↗</span>
       </a>
     </div> : <p className="muted">Sem metadados importados para esta faixa.</p>}
-    {open && available && <RecordingSearch {...props} />}
+    {open && available && <RecordingSearch {...props} initialSession={session} />}
   </details>;
 }
 
