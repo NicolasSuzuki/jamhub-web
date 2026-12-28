@@ -105,7 +105,9 @@ function originalAlbum(rows: Recording[]) {
   const first = albums[0];
   const date = musicReleaseDate(first['first-release-date']);
   if (!date || date.length !== 10 || !first.isrcs?.length) return;
-  return rows.every(row => row === first || (row.isrcs?.length && !officialAudio(row) &&
+  return rows.every(row => row === first || (row.isrcs?.length && row.releases?.length &&
+    !row.releases.some(release => release['release-group']?.['primary-type'] === 'Album' &&
+      !release['release-group']['secondary-types']?.length) &&
     Number(musicReleaseDate(row['first-release-date'])?.slice(0, 4)) > Number(date.slice(0, 4)))) ? first : undefined;
 }
 
@@ -306,8 +308,9 @@ export async function identifyMusicBrainzOnServer(lookup: MusicLookup, options: 
     if (!incomplete && candidates.length > 1 && audio.length === 1 && officialAudio(audio[0])) {
       alternatives = candidates;
     } else if (!incomplete && lookup.by === 'title-artist' && plain && audio.length === 2 &&
-        audio.every(row => row['first-release-date']) &&
-        audio[0]['first-release-date']!.slice(0, 4) !== audio[1]['first-release-date']!.slice(0, 4)) {
+        audio.every(row => row['first-release-date'] || row.releases?.length) &&
+        (!audio.every(row => row['first-release-date']) ||
+          audio[0]['first-release-date']!.slice(0, 4) !== audio[1]['first-release-date']!.slice(0, 4))) {
       const details: Recording[] = [];
       for (const row of audio) {
         const detail = await get('recording/' + row.id, {inc: includes});
