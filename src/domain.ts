@@ -40,11 +40,48 @@ const knownCharts = new Map<string, Readonly<Partial<Record<ChartProvider, strin
     cifra: 'https://www.cifraclub.com.br/paramore/the-only-exception/',
     ultimate: 'https://tabs.ultimate-guitar.com/tab/paramore/the-only-exception-chords-1203741',
   }],
+  [songKey('Página de Amigos', 'Chitãozinho & Xororó'), {
+    cifra: 'https://www.cifraclub.com.br/chitaozinho-e-xororo/pagina-de-amigos/',
+  }],
+  [songKey('Wonderwall', 'Oasis'), {
+    cifra: 'https://www.cifraclub.com.br/oasis/wonderwall/',
+  }],
+  [songKey('Dandelions', 'Ruth B.'), {
+    cifra: 'https://www.cifraclub.com.br/ruth-b/dandelions/',
+  }],
+  [songKey('Endlessly', 'The Cab'), {
+    cifra: 'https://www.cifraclub.com.br/the-cab/endlessly/',
+  }],
+  [songKey('Turning Page', 'Sleeping At Last'), {
+    cifra: 'https://www.cifraclub.com.br/sleeping-at-last/turning-page/',
+  }],
+  [songKey('Vou Deixar', 'Skank'), {
+    cifra: 'https://www.cifraclub.com.br/skank/vou-deixar/',
+  }],
+  [songKey('Me Adora', 'Pitty'), {
+    cifra: 'https://www.cifraclub.com.br/pitty/me-adora/',
+  }],
+  [songKey('Pais e Filhos', 'Legião Urbana'), {
+    cifra: 'https://www.cifraclub.com.br/legiao-urbana/pais-filhos/',
+  }],
+  [songKey('Só os Loucos Sabem', 'Charlie Brown Jr.'), {
+    cifra: 'https://www.cifraclub.com.br/charlie-brown-jr/so-os-loucos-sabem/',
+  }],
+  [songKey('O Sol', 'Vitor Kley'), {
+    cifra: 'https://www.cifraclub.com.br/vitor-kley/o-sol/',
+  }],
+  [songKey('Trem-Bala', 'Ana Vilela'), {
+    cifra: 'https://www.cifraclub.com.br/ana-vilela/trem-bala/',
+  }],
+  [songKey('Evidências', 'Chitãozinho & Xororó'), {
+    cifra: 'https://www.cifraclub.com.br/chitaozinho-e-xororo/evidencias/',
+  }],
 ]);
 
 export function sourceLinks(title: string, artist: string) {
   const searches = links(title, artist);
-  const charts = knownCharts.get(songKey(title, artist));
+  const clean = chartMetadata(title, artist);
+  const charts = knownCharts.get(songKey(title, artist)) ?? knownCharts.get(songKey(clean.title, clean.artist));
   return {
     cifra: {href: charts?.cifra ?? searches.cifra, direct: Boolean(charts?.cifra)},
     ultimate: {href: charts?.ultimate ?? searches.ultimate, direct: Boolean(charts?.ultimate)},
@@ -104,13 +141,27 @@ export function listeningSearchLinks(title: string, artist: string) {
   };
 }
 
+function chartMetadata(title: string, artist: string) {
+  const compact = (value: string) => value.trim().replace(/\s+/g, ' ');
+  const performer = compact(artist).replace(/ [-–—] Topic$/i, '');
+  const track = compact(title);
+  const noise = /(?:\s*[(\[]\s*| [-–—] )(?:official (?:music |lyric )?(?:video|audio)|(?:v[ií]deo|[aá]udio|clipe) oficial|lyrics?|(?:\d{4} )?remaster(?:ed|izad[oa])?(?: \d{4})?)\s*[)\]]?$/iu;
+  let name = track;
+  while (noise.test(name)) name = name.replace(noise, '');
+  const prefix = name.match(/^(.+?) [-–—] (.+)$/);
+  if (prefix && normalize(prefix[1]) === normalize(performer)) name = prefix[2];
+  return {title: name || track, artist: performer};
+}
+
 export function links(title: string, artist: string): Record<Provider, string> {
-  const terms = songSearchTerms(title, artist);
+  const clean = chartMetadata(title, artist);
+  const terms = songSearchTerms(clean.title, clean.artist);
+  const listeningTerms = songSearchTerms(title, artist);
   return {
     cifra: 'https://www.google.com/search?q=' + encodeURIComponent(`site:cifraclub.com.br ${terms}`),
     ultimate: 'https://www.google.com/search?q=' + encodeURIComponent(`site:ultimate-guitar.com ${terms}`),
-    youtube: youtubeSearchUrl(`${terms} violão karaoke`),
-    spotify: spotifySearchUrl(terms),
+    youtube: youtubeSearchUrl(`${listeningTerms} violão karaoke`),
+    spotify: spotifySearchUrl(listeningTerms),
   };
 }
 export function safeFavorite(raw:string):string|undefined {try{const url=new URL(raw.trim());const host=url.hostname.toLowerCase();if(url.protocol==='https:'&&!url.username&&!url.password&&!url.port&&['cifraclub.com.br','ultimate-guitar.com'].some(domain=>host===domain||host.endsWith('.'+domain)))return url.href;}catch{}return undefined;}

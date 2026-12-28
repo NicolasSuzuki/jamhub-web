@@ -34,6 +34,28 @@ test('a busca continua disponível por fonte e para outras versões ou artistas'
   assert.equal(sourceLinks('Cedo ou Tarde - Ao Vivo', 'NX Zero').ultimate.direct, false);
 });
 
+test('LIM-001 recupera ambas as cifras de Doomed sem mudar identidade ou escuta', () => {
+  const artist = 'Bring Me The Horizon';
+  const song = newSong(artist + ' – Doomed (Official Audio) [Lyrics]', artist + ' - Topic', 'P');
+  const sources = sourceLinks(song.title, song.artist);
+  const expected = sourceLinks('Doomed', artist);
+  assert.deepEqual(sources.cifra, expected.cifra);
+  assert.deepEqual(sources.ultimate, expected.ultimate);
+  assert.notEqual(song.id, newSong('Doomed', artist, 'P').id);
+  assert.equal(sources.spotify.href, listeningSearchLinks(song.title, song.artist).spotify);
+});
+
+test('buscas de cifras retiram ruído e mantêm a versão solicitada', () => {
+  for (const version of ['Ao Vivo', 'Acoustic', 'Remix', 'feat. Maria']) {
+    const title = 'Doomed (' + version + ')';
+    const sources = sourceLinks(title + ' - Remastered 2024 (Vídeo Oficial)', 'Bring Me The Horizon');
+    for (const [key, domain] of [['cifra','cifraclub.com.br'], ['ultimate','ultimate-guitar.com']] as const) {
+      assert.equal(sources[key].direct, false);
+      assert.equal(new URL(sources[key].href).searchParams.get('q'), `site:${domain} ${title} Bring Me The Horizon`);
+    }
+  }
+});
+
 test('Doomed abre os links confirmados no Cifra Club e Ultimate Guitar', () => {
   const sources = sourceLinks('Doomed', 'Bring Me The Horizon');
   assert.deepEqual(sources.cifra, {direct: true, href: 'https://www.cifraclub.com.br/bring-me-the-horizon/doomed/'});
