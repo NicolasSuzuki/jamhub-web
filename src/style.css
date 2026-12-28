@@ -215,6 +215,9 @@ input[aria-invalid=true]{border-color:#ffb4b4}
 .end-roda{background:transparent;border:0;color:var(--muted);padding-inline:0;text-decoration:underline;text-underline-offset:4px}
 .end-roda:hover{background:transparent;color:#f4f4f4}
 .track-extras .groups{margin:12px}
+.related-tracks{display:grid;gap:8px;min-width:0;grid-column:1/-1;margin-top:12px}
+.related-tracks button{display:grid;gap:4px;min-height:48px;justify-items:start;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.related-tracks small{font-weight:400}
 .onboarding-actions a{display:inline-flex;align-items:center;min-height:44px;padding:10px 14px;border:1px solid #56836a;border-radius:9px;text-decoration:none;font-weight:700}
 .onboarding-actions a:hover{background:#24392c}
 .onboarding-actions button:not(.primary){font-weight:600}

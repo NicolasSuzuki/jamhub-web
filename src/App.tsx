@@ -3,7 +3,7 @@ import {STATUSES, favoriteForSave, filterSongs, isReviewEligible, links, listeni
 import {loadLibrary, recoverLibrary, saveLibrary, type Library, type LibraryRead} from './storage';
 import {createRodaToken, discardRodaView, emptyRodaRevision, loadRoda, reconcileRoda, sameRodaRevision, saveRoda, type Roda, type RodaState} from './roda';
 import {localDay, type PracticeEvent} from './practice';
-import {orderRoda, rodaCandidates, type RodaOrder} from './roda-queue';
+import {orderRoda, recommendSongs, rodaCandidates, rodaDuration, type RodaOrder} from './roda-queue';
 import {analyzeGroupCsv, prepareGroupCsvImport, type GroupCsvAnalysis} from './csv-group-import';
 import {GroupBadge, GroupManagement, GroupPicker, SongGroupEditor} from './GroupControls';
 import {applyGroupAssociation, groupUsage, orderGroups, removeGroup, visibleSelection, type CustomGroup} from './groups';
@@ -169,6 +169,8 @@ export default function App({showImport = false, initialLibrary = false, initial
   const decades = localLibraryView ? [...new Set(songs.map(decadeOf).filter(Boolean))].sort((a, b) => Number(b) - Number(a)) : [];
   const decade = decades.includes(libraryDecade) ? libraryDecade : '';
   const visible = useMemo(() => filterSongs(songs, filters).filter(song => !decade || decadeOf(song) === decade), [songs, filters, decade]);
+  const related = useMemo(() => active && !roda ? recommendSongs(active, visible) : [], [active, roda, visible]);
+  const duration = useMemo(() => rodaDuration(rodaPool), [rodaPool]);
   const resultScope = JSON.stringify([tab, filters, decade]);
   const totalResultPages = Math.max(1, Math.ceil(visible.length / repertoirePageSize));
   const selectedResultIndex = tab !== 'home' && selected ? visible.findIndex(song => song.id === selected) : -1;
@@ -897,10 +899,18 @@ export default function App({showImport = false, initialLibrary = false, initial
         </div>
         <SongGroupEditor key={active.id} groups={orderedGroups} selected={active.groups} onCreate={saveGroup}
           onSave={ids => update({groups: ids})} />
+        <AboutSong key={active.id} song={active} onSave={musicMetadata =>
+          latestSongs.current.find(song => song.id === active.id)?.musicMetadata === active.musicMetadata &&
+          update({musicMetadata})} />
       </details>
-      <AboutSong key={active.id} song={active} onSave={musicMetadata =>
-        latestSongs.current.find(song => song.id === active.id)?.musicMetadata === active.musicMetadata &&
-        update({musicMetadata})} />
+      {related.length > 0 && <div className="related-tracks">
+        <strong>Para tocar depois</strong>
+        {related.map(({song, reason}) => <button type="button" key={song.id}
+          onClick={() => choose(song, {openMobileTrack: true})}>
+          <strong>{song.title} · {song.artist}</strong>
+          <small>{reason}{song.favoriteUrl && ' · Cifra salva'}</small>
+        </button>)}
+      </div>}
     </div>
     {currentRoda && !lastInRoda && <button className="end-roda" onClick={() => finishRoda('Roda encerrada.')}>Encerrar roda</button>}
   </>;
@@ -1312,8 +1322,11 @@ export default function App({showImport = false, initialLibrary = false, initial
           <label>Domínio<select value={rodaConfig.filters.status} onChange={event => changeRodaFilters({status: event.target.value as Status | 'Todos'})}><option>Todos</option>{STATUSES.map(value => <option key={value}>{value}</option>)}</select></label>
           <label className="roda-config-checkbox"><input type="checkbox" checked={rodaConfig.filters.onlySavedCharts} onChange={event => changeRodaFilters({onlySavedCharts: event.target.checked})}/>Só com cifra salva</label>
           <label>Ordem<select value={rodaConfig.order} onChange={event => setRodaConfig({...rodaConfig, order: event.target.value as RodaOrder})}>
+            <option value="smart">Inteligente</option>
             <option value="original">Ordem original</option><option value="varied">Variada</option><option value="least-recent">Menos recentemente praticadas</option>
           </select></label>
+          {rodaConfig.order === 'smart' && <small>Alterna artistas e prioriza músicas que você domina ou tem cifra salva. No empate, prefere as que você não toca há mais tempo.</small>}
+          {duration && <small role="status">{duration}</small>}
         </div>
         {rodaError && <p className="form-feedback error" role="alert">{rodaError}</p>}
         <div className="roda-config-footer"><p role="status">{rodaPool.length ? songCount(rodaPool.length) + ' na roda' : 'Nenhuma música com esses filtros.'}</p>

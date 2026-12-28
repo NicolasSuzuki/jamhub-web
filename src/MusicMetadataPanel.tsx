@@ -18,6 +18,8 @@ type SongProps = {song: Song; onSave: (metadata: StoredMusicMetadata) => boolean
 
 function RecordingSearch({song, onSave, initialSession}: SongProps & {initialSession: boolean}) {
   const [remembered, setRemembered] = useState(initialSession);
+  const [manual, setManual] = useState(false);
+  const savedId = song.musicMetadata?.identifiers.recordingMbid;
   const form = useRef<HTMLFormElement>(null);
   const accessKey = useRef<HTMLInputElement>(null);
   const pending = useRef<AbortController | null>(null);
@@ -34,6 +36,7 @@ function RecordingSearch({song, onSave, initialSession}: SongProps & {initialSes
   function reset() {
     pending.current?.abort();
     form.current?.reset();
+    setManual(false);
     setBusy(false);
     setChoices([]);
     setPreview(undefined);
@@ -67,9 +70,9 @@ function RecordingSearch({song, onSave, initialSession}: SongProps & {initialSes
     if (busy || !form.current?.reportValidity() || (!remembered && !accessKey.current)) return;
     if (!mbid) setChoices([]);
     const fields = new FormData(form.current);
-    const title = String(fields.get('track')).trim();
-    const artist = String(fields.get('artist')).trim();
-    if (songKey(title, artist) !== song.id) {
+    const title = manual ? String(fields.get('track')).trim() : song.title;
+    const artist = manual ? String(fields.get('artist')).trim() : song.artist;
+    if (!mbid && songKey(title, artist) !== song.id) {
       setMessage('O título e o artista precisam corresponder à ficha.');
       return;
     }
@@ -125,18 +128,31 @@ function RecordingSearch({song, onSave, initialSession}: SongProps & {initialSes
   }
 
   return <form className="music-facts music-lookup" ref={form} autoComplete="off" method="post"
-    onSubmit={event => {event.preventDefault(); if (!preview) void search();}}>
+    onSubmit={event => {event.preventDefault(); if (!preview) void search(savedId);}}>
     <div hidden={!!preview}>
-      <p>Informe título e artista de uma fonte independente do Spotify para enviar ao MusicBrainz.</p>
-      <label>Título<input name="track" required maxLength={200} readOnly={busy} /></label>
-      <label>Artista<input name="artist" required maxLength={200} readOnly={busy} /></label>
+      {!savedId && <>
+        <p>Busque álbum, ano e duração da gravação.</p>
+        {manual ? <>
+          <label>Título<input name="track" required maxLength={200} readOnly={busy} /></label>
+          <label>Artista<input name="artist" required maxLength={200} readOnly={busy} /></label>
+        </> : <strong>{song.title} — {song.artist}</strong>}
+        <p>{manual ? 'Digite os dados de uma fonte independente do Spotify.' :
+          'Ao buscar, você confirma que os dados da ficha vieram de uma fonte independente do Spotify.'}</p>
+        <button type="button" disabled={busy} onClick={() => {
+          setManual(!manual);
+          setChoices([]);
+          setMessage('');
+        }}>{manual ? 'Usar dados da ficha' : 'Informar outra fonte manualmente'}</button>
+      </>}
       {!remembered && <label>Chave pessoal do JamHub<input ref={accessKey} type="password" autoComplete="off"
         autoCapitalize="none" spellCheck={false} required pattern="jh_[a-f0-9]{64}" title="Chave pessoal iniciada por jh_" readOnly={busy} /></label>}
       <button type="button" disabled={busy} onClick={changeSession}>
         {remembered ? 'Esquecer acesso neste dispositivo' : 'Lembrar neste dispositivo por 30 dias'}
       </button>
     </div>
-    {!preview && <button disabled={busy}>Consultar MusicBrainz</button>}
+    {!preview && <button className="primary" disabled={busy}>
+      {savedId ? 'Atualizar dados da gravação' : manual ? 'Consultar MusicBrainz' : 'Confirmar e buscar com os dados da ficha'}
+    </button>}
     <span role="status" ref={feedback} tabIndex={-1}>{message}</span>
     {!preview && choices.map(item => <button type="button" key={item.mbid} disabled={busy}
       onClick={() => void search(item.mbid)}>
@@ -189,7 +205,7 @@ export function AboutSong(props: SongProps) {
     setOpen(event.currentTarget.open);
     if (!event.currentTarget.open) setAvailable(false);
   }}>
-    <summary>Sobre a música</summary>
+    <summary>Álbum, ano e duração</summary>
     {metadata ? <div className="music-facts">
       <dl>
         {metadata.album && <div><dt>Álbum</dt><dd>{metadata.album.title}</dd></div>}
