@@ -1112,7 +1112,11 @@ export default function App({showImport = false, initialLibrary = false, initial
         </div>
       </section>)}
       {tab === 'home' && libraryReady && songs.length > 0 && !roda &&
-        <Discovery songs={songs} open={(song, trigger) => {
+        <Discovery songs={songs} save={(target, musicMetadata) => {
+          const current = latestSongs.current.find(song => song.id === target.id);
+          if (!current || current.musicMetadata || current.title !== target.title || current.artist !== target.artist) return false;
+          return commit(latestSongs.current.map(song => song === current ? {...song, musicMetadata} : song));
+        }} open={(song, trigger) => {
           if (mobile) suggestionTrackTrigger.current = trigger;
           else setDockOpen(true);
           choose(song, {openMobileTrack: true});

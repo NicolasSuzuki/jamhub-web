@@ -1,8 +1,10 @@
 import {useEffect, useMemo, useState} from 'react';
 import {listeningSearchLinks, type Song} from './domain';
 import {discover, discoverySeeds, outsideLibrary, type PickTrack} from './listenbrainz';
+import {IdentifyBatch} from './IdentifyBatch';
+import type {SaveRecording} from './identify-batch';
 
-export function Discovery({songs, open}: {songs: Song[]; open: (song: Song, trigger: HTMLButtonElement) => void}) {
+export function Discovery({songs, open, save}: {songs: Song[]; open: (song: Song, trigger: HTMLButtonElement) => void; save: SaveRecording}) {
   const [expanded, setExpanded] = useState(false);
   const seeds = useMemo(() => discoverySeeds(songs), [songs]);
   const [choice, setChoice] = useState('');
@@ -35,6 +37,7 @@ export function Discovery({songs, open}: {songs: Song[]; open: (song: Song, trig
 
   return <details className="disclosure discovery" onToggle={event => setExpanded(event.currentTarget.open)}>
     <summary>Descobrir novos sons</summary>
+    <IdentifyBatch songs={songs} save={save} open={open} />
     {expanded && <div className="discovery-body">
       <label>{seeds.length ? 'Recomendar a partir de' : 'Escolha uma música para identificar'}
         <select disabled={!!pending} value={selected?.id ?? ''} onChange={event => {
@@ -45,7 +48,7 @@ export function Discovery({songs, open}: {songs: Song[]; open: (song: Song, trig
         </select>
       </label>
       {!seeds.length ? <>
-        <p>Para começar, abra a ficha e salve uma gravação em Detalhes da faixa → Álbum, ano e duração.</p>
+        <p>Use a identificação em lote acima ou abra a ficha em Detalhes da faixa → Álbum, ano e duração para ativar o acesso ou escolher uma gravação.</p>
         <button disabled={!selected} onClick={event => selected && open(selected, event.currentTarget)}>Abrir ficha</button>
       </> : <>
         <p>Com base em {base.map(song => song.musicMetadata!.artist).join(', ')}. Ao buscar, só os identificadores das gravações escolhidas vão do seu repertório para o ListenBrainz.</p>
