@@ -285,6 +285,7 @@ export function MusicMetadataImport({songs, onApply}: {
   return <details className="disclosure data-tools">
     <summary>Importar metadados</summary>
     <div className="data-tools-content metadata-import">
+      <p className="muted metadata-coverage" role="status">Com metadados · {songs.filter(song => song.musicMetadata).length} de {songs.length} {songs.length === 1 ? 'música' : 'músicas'}</p>
       <p className="muted" id="metadata-import-help">Escolha o JSON de metadados do JamHub. Os dados ficam neste dispositivo.</p>
       <label className="file-action">
         Escolher JSON
@@ -310,7 +311,8 @@ export function MusicMetadataImport({songs, onApply}: {
           <ReviewGroup title="Conflitantes" items={review.plan.conflicts} />
         </div>
         {review.source !== songs ? <p role="alert">O repertório mudou. Escolha o arquivo novamente.</p> :
-          <p>{review.plan.updated} {review.plan.updated === 1 ? 'faixa será atualizada' : 'faixas serão atualizadas'}.</p>}
+          <p>{review.plan.updated === 0 ? 'Nenhuma música será atualizada.' :
+            review.plan.updated === 1 ? '1 música será atualizada.' : `${review.plan.updated} músicas serão atualizadas.`}</p>}
         <div className="controls">
           <button type="button" className="primary" onClick={confirm}
             disabled={!review.plan.updated || review.source !== songs}>Confirmar importação</button>

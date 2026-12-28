@@ -47,7 +47,8 @@ function songCount(count: number) {
 
 function importSummary(unique: number, skipped: number) {
   const ignored = skipped === 1 ? '1 linha ignorada' : `${skipped} linhas ignoradas`;
-  return `${songCount(unique)} ${unique === 1 ? 'única' : 'únicas'} no arquivo · ${ignored} por falta de título ou artista.`;
+  const summary = `${songCount(unique)} ${unique === 1 ? 'única' : 'únicas'} no arquivo.`;
+  return skipped ? `${summary} ${ignored} por falta de título ou artista.` : summary;
 }
 
 const practiceDate = new Intl.DateTimeFormat('pt-BR', {dateStyle: 'medium'});
@@ -857,7 +858,7 @@ export default function App({showImport = false, initialLibrary = false, initial
           : <><h3>Buscar cifra</h3><p>Confira a versão nos resultados da busca.</p></>}
     </div>}
     <div className="sources chart-actions track-chart-actions" role="group" aria-label={highlightSearch ? 'Fontes para buscar no Google' : 'Cifras'}>
-      {active.favoriteUrl && <a className="saved-chart" href={active.favoriteUrl} target="_blank" rel="noopener noreferrer">Minha cifra{!homeFicha && ` · ${savedProvider}`} <span aria-hidden="true">↗</span></a>}
+      {active.favoriteUrl && <a className="saved-chart" href={active.favoriteUrl} target="_blank" rel="noopener noreferrer">{currentRoda ? 'Minha cifra' : 'Abrir minha cifra'}{!homeFicha && ` · ${savedProvider}`} <span aria-hidden="true">↗</span></a>}
       {chartButtons}
     </div>
     {alternateCharts}
@@ -865,6 +866,15 @@ export default function App({showImport = false, initialLibrary = false, initial
     {trackWriteError && <p className="form-feedback error" role="alert">{trackWriteError}</p>}
     {mobile && canSuggestAnother && currentSuggestionNotice?.origin === 'track' && <p className="form-feedback" role="status">{currentSuggestionNotice.text}</p>}
     {!currentRoda && !(hasHomeTrack && playedToday) && practiceHistory}
+    {related.length > 0 && <div className="related-tracks" role="group" aria-label="Próxima música">
+      <strong>Próxima música</strong>
+      {related.map(({song, reason}) => <button type="button" key={song.id}
+        onClick={() => choose(song, {openMobileTrack: true})}>
+        <strong>{song.title} · {song.artist}</strong>
+        <small>{reason}{song.favoriteUrl && ' · Cifra salva'}</small>
+      </button>)}
+    </div>}
+    {!currentRoda && <h3 className="track-secondary-title">Ouvir, cantar e editar</h3>}
     {trackListening && <div className="track-listening">
       <div role="group" aria-labelledby="track-listen-title">
         <p id="track-listen-title">Ouvir a música</p>
@@ -876,7 +886,7 @@ export default function App({showImport = false, initialLibrary = false, initial
         </div>
       </div>
       <div role="group" aria-labelledby="track-karaoke-title">
-        <p id="track-karaoke-title">Tocar junto</p>
+        <p id="track-karaoke-title">{currentRoda ? 'Tocar junto' : 'Karaokê'}</p>
         <div className="sources">
           <a href={trackListening.karaoke} target="_blank" rel="noopener noreferrer"
             aria-label={currentRoda ? 'Buscar karaokê no YouTube' : undefined}>
@@ -891,7 +901,7 @@ export default function App({showImport = false, initialLibrary = false, initial
     <div className="track-tools">
       {!hasHomeTrack && !currentRoda && favoriteEditor}
       <details className="disclosure track-extras" key={`details-${active.id}`} ref={hasHomeTrack ? homeTrackDetails : undefined}>
-        <summary>{hasHomeTrack || currentRoda ? 'Detalhes da faixa' : 'Domínio e grupos'}</summary>
+        <summary>{currentRoda ? 'Detalhes da faixa' : hasHomeTrack ? 'Editar cifra e detalhes da faixa' : 'Domínio e grupos'}</summary>
         {currentRoda && practiceHistory}
         {(hasHomeTrack || currentRoda) && favoriteEditor}
         {(hasHomeTrack || currentRoda) && active.playlists.length > 0 && <p className="muted track-details-playlists">Playlists · {active.playlists.join(' · ')}</p>}
@@ -904,14 +914,6 @@ export default function App({showImport = false, initialLibrary = false, initial
           latestSongs.current.find(song => song.id === active.id)?.musicMetadata === active.musicMetadata &&
           update({musicMetadata})} />
       </details>
-      {related.length > 0 && <div className="related-tracks">
-        <strong>Para tocar depois</strong>
-        {related.map(({song, reason}) => <button type="button" key={song.id}
-          onClick={() => choose(song, {openMobileTrack: true})}>
-          <strong>{song.title} · {song.artist}</strong>
-          <small>{reason}{song.favoriteUrl && ' · Cifra salva'}</small>
-        </button>)}
-      </div>}
     </div>
     {currentRoda && !lastInRoda && <button className="end-roda" onClick={() => finishRoda('Roda encerrada.')}>Encerrar roda</button>}
   </>;
@@ -959,7 +961,9 @@ export default function App({showImport = false, initialLibrary = false, initial
           <small>{s.artist}</small>
           {showPractice && practicedToday.has(s.id) && <small className="home-track-practice">Tocada hoje</small>}
           {s.groups.length > 0 && <span className="group-labels">{orderedGroups.filter(group => s.groups.includes(group.id)).map(group => <GroupBadge key={group.id} group={group} />)}</span>}
-          {tab !== 'home' && s.playlists.length > 0 && <small className="track-playlists">{s.playlists.join(' · ')}</small>}
+          {tab !== 'home' && s.playlists.length > 0 && <small className="track-playlists" title={s.playlists.join(' · ')}>
+            {s.playlists.length === 1 ? s.playlists[0] : `${s.playlists.length} playlists`}
+          </small>}
         </span>
         {tab !== 'home' && <span className="tag">{s.status}</span>}
       </button>
@@ -1024,7 +1028,7 @@ export default function App({showImport = false, initialLibrary = false, initial
           <span className="nav-label">{label}</span>
         </button>)}
         {songs.length > 0 && <button className="nav" onClick={startRoda} aria-label={roda ? 'Retomar roda na navegação' : 'Abrir roda'}>
-          <span className="nav-icon nav-icon-roda" aria-hidden="true" /><span className="nav-label">Roda</span>
+          <span className="nav-icon nav-icon-roda" aria-hidden="true" /><span className="nav-label">{roda && !mobile ? 'Retomar roda' : 'Roda'}</span>
         </button>}
       </nav>
       {tab === 'home' && libraryReady && <div className="home-sidebar-tools">
@@ -1041,10 +1045,12 @@ export default function App({showImport = false, initialLibrary = false, initial
     </aside>
     <main inert={desktopRodaMode}>
       {tab === 'home' && <div className="home-mobile-brand">{brand}</div>}
-      <header>
+      <header className="page-header">
         <div><h1 id="page-title" tabIndex={-1}>{tab === 'home' ? 'O que vamos tocar hoje?' : tab === 'search' ? 'Buscar música' : tab === 'evolution' ? 'Sua evolução' : 'Meu repertório'}</h1>
         </div>
-        {hasLibraryView && <div className="ac-library-actions">{songTotal > 0 && <span className="pill">{songCount(songTotal)}</span>}{localLibraryView && <button type="button" className="library-tools-toggle" aria-expanded={libraryToolsOpen} aria-controls="library-tools" onClick={() => setLibraryToolsOpen(open => !open)}>Ferramentas</button>}</div>}
+        {localLibraryView
+          ? <button type="button" className="library-tools-toggle" aria-expanded={libraryToolsOpen} aria-controls="library-tools" onClick={() => setLibraryToolsOpen(open => !open)}>Ferramentas</button>
+          : hasLibraryView && songTotal > 0 && <span className="pill">{songCount(songTotal)}</span>}
       </header>
       {localLibraryView && libraryReady && songs.length > 0 && <section className="ac-library-cover" aria-label="Resumo do repertório"><img src={artFor('repertorio')} alt="" /><div><h2>Todas as músicas</h2><p>{songCount(songs.length)} · {groups.length} {groups.length === 1 ? 'grupo' : 'grupos'}</p></div></section>}
       {message && <div role="status" className="message">{message}<button className="message-dismiss" aria-label="Fechar aviso" onClick={() => setMessage('')}>×</button></div>}
@@ -1185,7 +1191,6 @@ export default function App({showImport = false, initialLibrary = false, initial
         </div>}
       </section>}
       {tab === 'library' && !currentSession && <section id="library-tools" className="ac-library-tools" hidden={!libraryToolsOpen} aria-label="Ferramentas do repertório">
-        {libraryReady && <p className="muted metadata-coverage" role="status">{songs.filter(song => song.musicMetadata).length} de {songCount(songs.length)} com metadados</p>}
         {libraryReady && <GroupManagement groups={orderedGroups} counts={groupCounts} onSave={saveGroup} onDelete={deleteGroup} />}
         {libraryReady && <details className="disclosure data-tools" open={importOpen} onToggle={event => setImportOpen(event.currentTarget.open)}>
         <summary>Importar playlist</summary>

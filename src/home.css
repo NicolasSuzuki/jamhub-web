@@ -101,7 +101,7 @@
 }
 
 .home-action:hover, .home-suggestion-next:hover { background: var(--surface-hover); }
-.home-modes .home-action { min-width: min(140px, 100%); background: var(--surface); font-size: 13px; }
+.home-modes .home-action { min-width: min(140px, 100%); border-color: transparent; background: var(--surface); font-size: 13px; }
 .home-modes .home-action:hover { background: var(--surface-hover); }
 .home-modes small { display: block; margin-top: 2px; color: var(--text-secondary); font-size: var(--font-meta); }
 .home-action img, .home-suggestion-next img { flex: none; width: 17px; height: 17px; }
