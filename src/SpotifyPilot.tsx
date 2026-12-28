@@ -1,10 +1,9 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import App from './App';
-import {newSong, normalize} from './domain';
-import {mergeImportedSongs} from './csv-group-import';
+import {normalize} from './domain';
 import {groupUsage, orderGroups} from './groups';
 import {GroupBadge} from './GroupControls';
-import {spotifyPlaylistId, startSpotify, type SpotifyLibrarySession, type SpotifyPlaylist, type SpotifyReader} from './spotify';
+import {compareSpotifyTracks, mergeSpotifyTracks, spotifyPlaylistId, startSpotify, type SpotifyLibrarySession, type SpotifyPlaylist, type SpotifyReader} from './spotify';
 import {loadLibrary, saveLibrary, type LibraryRead} from './storage';
 
 type PlaylistResult = {
@@ -59,6 +58,7 @@ export default function SpotifyPilot({clientId, connection}: {
     setQuery('');
     setPage(0);
     setPlaylistLink('');
+    setLocalPlaylistName('');
     setResult(undefined);
     setImportReview(undefined);
     setSelectedGroups([]);
@@ -162,7 +162,7 @@ export default function SpotifyPilot({clientId, connection}: {
       let number = 1;
       while (names.has(`Importação Spotify ${number}`)) number++;
       setLocalPlaylistName(`Importação Spotify ${number}`);
-      setImportReview(loadLibrary());
+      setImportReview(library);
       setSelectedGroups([]);
       setResult({id, name, read});
       setNotice('');
@@ -194,6 +194,8 @@ export default function SpotifyPilot({clientId, connection}: {
       JSON.stringify(library.events) !== JSON.stringify(importReview.events) ||
       JSON.stringify(library.groups) !== JSON.stringify(importReview.groups)) {
       setImportReview(library);
+      const comparison = compareSpotifyTracks(new Set(sessionTracks.map(track => track.key)), new Set(library.songs.map(song => song.id)));
+      setResult(previous => previous && {...previous, read: {...previous.read, comparison}});
       setSelectedGroups([]);
       setError('O repertório mudou desde a prévia. Revise os grupos e confirme novamente.');
       return;
@@ -201,11 +203,7 @@ export default function SpotifyPilot({clientId, connection}: {
     try {
       const availableGroups = new Set(library.groups.map(group => group.id));
       const associations = selectedGroups.filter(id => availableGroups.has(id));
-      const imported = sessionTracks.map(({title, artist}) => ({
-        ...newSong(title, artist, localPlaylistName.trim() || 'Importação Spotify'),
-        groups: associations,
-      }));
-      const next = mergeImportedSongs(library.songs, imported);
+      const next = mergeSpotifyTracks(library.songs, sessionTracks, localPlaylistName, associations);
       saveLibrary({...library, songs: next});
       setImportMessage(`Importação concluída. Músicas novas: ${next.length - library.songs.length}.`);
       setSession(undefined);

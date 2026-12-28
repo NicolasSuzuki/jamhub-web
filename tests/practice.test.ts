@@ -38,6 +38,11 @@ test('mesclagem deduplica uma prática por faixa e data e mantém a primeira hor
   const other = practice('2026-01-01', second.id);
   const merged = mergeEvents([evening], [noon, other]);
   assert.deepEqual(merged, [noon, other]);
+  assert.deepEqual(mergeEvents([noon, evening], []), [noon]);
+  const summary = practiceSummary([noon, evening, other], '2026-01-01', 'month');
+  assert.equal(summary.total, 2);
+  assert.equal(summary.counts.get('2026-01-01'), 2);
+  assert.equal(summary.ranking.get(first.id), 1);
   assert.deepEqual(mergeEvents(merged, [evening, noon, other]), merged);
   assert.equal(practiceSummary([evening], '2026-01-01', 'week').current, 1);
 });
@@ -53,6 +58,7 @@ test('backup v2 preserva atividade e v1 mantém progresso com histórico vazio',
   assert.equal(legacy.songs[0].lastPlayed, practiced.lastPlayed);
   assert.equal(practiceSummary(events, '2026-01-01', 'month').total, 1);
   assert.deepEqual(mergeEvents(events, events), events);
+  assert.throws(() => mergeEvents(events, [{...status, songId: second.id}]), /mudanças de status diferentes/);
 });
 
 test('validação rejeita data impossível, ID estranho e registros repetidos', () => {

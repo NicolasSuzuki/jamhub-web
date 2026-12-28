@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {SpotifyReader, spotifyPageUrl, spotifyPlaylistId, spotifyRedirect, validateSpotifyReturn} from '../src/spotify.ts';
+import {mergeSpotifyTracks, SpotifyReader, spotifyPageUrl, spotifyPlaylistId, spotifyRedirect, validateSpotifyReturn} from '../src/spotify.ts';
+import {newSong} from '../src/domain.ts';
 
 const redirect = 'http://127.0.0.1:5173/callback';
 const now = Date.now();
@@ -97,6 +98,29 @@ test('Spotify preview compares normalized tracks across pages without returning 
     {key: songKey('Canção', 'Artista'), title: 'Canção', artist: 'Artista', url: 'https://open.spotify.com/track/id1'},
     {key: songKey('Outra', 'Artista'), title: 'Outra', artist: 'Artista', url: 'https://open.spotify.com/track/id3'},
   ]);
+});
+
+test('Spotify permanent import isolates session data and preserves progress on repeated import', () => {
+  const local = {...newSong('Canção', 'Artista', 'Original'), groups: ['a'], status: 'Dominada' as const,
+    lastPlayed: '2025-03-01', favoriteUrl: 'https://www.cifraclub.com.br/artista/cancao/'};
+  const before = structuredClone(local);
+  const tracks = [' cancao ', 'Outra', 'OUTRA'].map((title, index) => ({
+    title, artist: 'Artista', key: newSong(title, 'Artista', '').id, url: `https://open.spotify.com/track/id${index}`,
+  }));
+  const saved = mergeSpotifyTracks([local], tracks, ' Ensaio ', ['b']);
+  assert.deepEqual(local, before);
+  assert.deepEqual(saved, [
+    {...before, playlists: ['Original', 'Ensaio'], groups: ['a', 'b']},
+    {...newSong('Outra', 'Artista', 'Ensaio'), groups: ['b']},
+  ]);
+  assert.deepEqual(mergeSpotifyTracks(saved, tracks, 'Ensaio', ['b']), saved);
+});
+
+test('Spotify disconnect during final progress discards the temporary playlist', async t => {
+  t.mock.method(globalThis, 'fetch', async () => Response.json({items: [], next: null}));
+  const reader = new SpotifyReader('client', {accessToken: 'initial', refreshToken: 'refresh', expiresAt: now + 300_000});
+  await assert.rejects(reader.playlistPreview('test', new AbortController().signal, () => reader.disconnect(), undefined, true), /encerrada/);
+  assert.equal(reader.connected, false);
 });
 
 test('Spotify disconnect cancels an in-flight token refresh before another API call', async t => {

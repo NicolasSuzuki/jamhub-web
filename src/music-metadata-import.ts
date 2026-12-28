@@ -53,6 +53,27 @@ export function isStoredMusicMetadata(value: unknown, songId: string): value is 
     (confirmation.by === 'mbid' || confirmation.by === 'isrc' || confirmation.by === 'title-artist');
 }
 
+export function validRecordingList(value: unknown): value is Extract<RecordingIdentification, {status: 'ambiguous'}> {
+  if (!objectWithKeys(value, ['status', 'candidates', 'incomplete']) || value.status !== 'ambiguous' ||
+      typeof value.incomplete !== 'boolean' || !Array.isArray(value.candidates)) return false;
+  return value.candidates.every(item =>
+    objectWithKeys(item, ['mbid', 'title', 'artist', 'version', 'durationMs']) &&
+    typeof item.mbid === 'string' && mbid.test(item.mbid) && text(item.title) &&
+    (item.artist === null || text(item.artist)) && (item.version === null || text(item.version)) &&
+    (item.durationMs === null || (typeof item.durationMs === 'number' &&
+      Number.isSafeInteger(item.durationMs) && item.durationMs >= 0)));
+}
+
+export function reviewRecording(song: Song, result: RecordingIdentification, selectedMbid?: string) {
+  if (result.status !== 'confirmed') throw new Error('Selecione uma gravação.');
+  const {metadata} = metadataEntry(song, result, result.confirmation.recording.provenance.queriedAt);
+  if ((selectedMbid && metadata.identifiers.recordingMbid !== selectedMbid) ||
+      (song.musicMetadata && metadata.identifiers.recordingMbid !== song.musicMetadata.identifiers.recordingMbid)) {
+    throw new Error('A gravação diverge da selecionada ou da que já está salva.');
+  }
+  return metadata;
+}
+
 export function metadataEntry(target: {title: string; artist: string}, result: RecordingIdentification,
   updatedAt = new Date().toISOString()): Entry {
   if (result.status !== 'confirmed') throw new Error('A gravação precisa estar confirmada.');

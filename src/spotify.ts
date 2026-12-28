@@ -1,4 +1,5 @@
-import {songKey} from './domain.ts';
+import {newSong, songKey, type Song} from './domain.ts';
+import {mergeImportedSongs} from './csv-group-import.ts';
 
 const accounts = 'https://accounts.spotify.com';
 const api = 'https://api.spotify.com';
@@ -14,6 +15,18 @@ type Track = {type: string; name: string; artists?: {name: string}[]; external_u
 export type SpotifyPlaylist = {id: string; name: string};
 export type SpotifySessionTrack = {key: string; title: string; artist: string; url: string};
 export type SpotifyLibrarySession = {name: string; url: string; tracks: SpotifySessionTrack[]};
+
+export function compareSpotifyTracks(trackKeys: ReadonlySet<string>, libraryIds: ReadonlySet<string>) {
+  const matchedIds = [...trackKeys].filter(key => libraryIds.has(key));
+  return {matchedIds, alreadyInLibrary: matchedIds.length, newTracks: trackKeys.size - matchedIds.length};
+}
+
+export function mergeSpotifyTracks(songs: readonly Song[], tracks: readonly SpotifySessionTrack[], name: string, groups: string[]) {
+  const playlist = name.trim() || 'Importação Spotify';
+  return mergeImportedSongs(songs, tracks.map(({title, artist}) => ({
+    ...newSong(title, artist, playlist), groups,
+  })));
+}
 
 export function spotifyRedirect(origin: string) {
   const url = new URL(origin);
@@ -170,6 +183,7 @@ export class SpotifyReader {
         throw new Error('O Spotify retornou uma lista inválida.');
       }
       collect(page.items);
+      signal.throwIfAborted();
       next = page.next;
     }
   }
@@ -210,10 +224,9 @@ export class SpotifyReader {
       }
       onProgress(processed);
     }, signal);
-    const matchedIds = libraryIds ? [...trackKeys].filter(key => libraryIds.has(key)) : undefined;
     return {
       processed, valid, skipped: processed - valid, duplicates: valid - trackKeys.size,
-      comparison: matchedIds ? {matchedIds, alreadyInLibrary: matchedIds.length, newTracks: trackKeys.size - matchedIds.length} : undefined,
+      comparison: libraryIds ? compareSpotifyTracks(trackKeys, libraryIds) : undefined,
       ...(includeSessionTracks ? {sessionTracks} : {}),
     };
   }

@@ -22,6 +22,33 @@ const request = (body: unknown, auth: string | null = token, path = route) => ne
   body: JSON.stringify(body),
 });
 
+test('Pages aceita chave pessoal cadastrada e rejeita após revogação', async () => {
+  const key = 'jh_' + 'c'.repeat(64);
+  const hash = Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key))).toString('hex');
+  const env = {MUSICBRAINZ_TOKEN: token, MUSICBRAINZ_USER_HASHES: token + ',' + hash,
+    MUSICBRAINZ_GATE: {getByName(name: string) {
+      return name === gateName ? {async fetch(req: Request) {
+        assert.equal(req.headers.has('Authorization'), false);
+        return Response.json({status: 'not-found'});
+      }} : new MusicBrainzGate(gateState());
+    }}};
+  const lookup = (value: string) => onRequest({request: request(input, value), env});
+  const capability = () => onRequest({request: new Request(host + route, {method: 'HEAD'}), env});
+  const enabled = await capability();
+  assert.equal(enabled.status, 204);
+  assert.equal(enabled.headers.get('X-JamHub-Personal-Lookup'), 'enabled');
+  assert.equal(enabled.headers.get('Cache-Control'), 'no-store');
+  assert.equal((await lookup(key)).status, 200);
+  for (const field of ['title', 'artist']) {
+    const body = {origin: 'independent', by: 'title-artist', title: 'Faixa', artist: 'Grupo', [field]: 'Texto ' + key};
+    assert.equal((await onRequest({request: request(body, key), env})).status, 400);
+  }
+  assert.equal((await lookup(hash)).status, 401);
+  env.MUSICBRAINZ_USER_HASHES = '';
+  assert.equal((await capability()).headers.get('X-JamHub-Personal-Lookup'), 'disabled');
+  assert.equal((await lookup(key)).status, 401);
+});
+
 test('Pages fecha a rota sem configuração e só aceita consultas independentes autorizadas', async () => {
   let delegated = 0;
   const env = {MUSICBRAINZ_TOKEN: token, MUSICBRAINZ_GATE: {

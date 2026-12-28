@@ -1,6 +1,6 @@
 import {normalize, STATUSES, type Song} from './domain.ts';
 import {isStoredSong, type Library} from './storage.ts';
-import {validateEvents, type PracticeEvent} from './practice.ts';
+import {mergeEvents, validateEvents, type PracticeEvent} from './practice.ts';
 import {mergeMusicMetadata} from './music-metadata-import.ts';
 
 import {isGroupCatalog, legacyGroups, migrateLegacySongs, validAssociations, type CustomGroup} from './groups.ts';
@@ -49,10 +49,9 @@ export function prepareBackupMerge(current: readonly Song[], incoming: readonly 
   return {songs: [...merged.values()], conflicts, added: merged.size - current.length};
 }
 
-export function prepareLibraryBackupMerge(
-  current: Pick<Library, 'songs' | 'groups'>,
-  incoming: Pick<Library, 'songs' | 'groups'>,
-) {
+type MergeLibrary = Pick<Library, 'songs' | 'groups'> & {events?: readonly PracticeEvent[]};
+
+export function prepareLibraryBackupMerge(current: MergeLibrary, incoming: MergeLibrary) {
   const groups = [...current.groups];
   const byId = new Map(current.groups.map(group => [group.id, group]));
   const byName = new Map(current.groups.map(group => [normalize(group.name), group]));
@@ -81,7 +80,8 @@ export function prepareLibraryBackupMerge(
       return mapped;
     }))],
   }));
-  return {...prepareBackupMerge(current.songs, songs), groups, remap};
+  const events = mergeEvents(current.events ?? [], incoming.events ?? []);
+  return {...prepareBackupMerge(current.songs, songs), events, groups, remap};
 }
 function backupSong({id, title, artist, playlists, groups, status, lastPlayed, favoriteUrl, musicMetadata}: Song): Song {
   return {id, title, artist, playlists, groups, status, lastPlayed, favoriteUrl, ...(musicMetadata ? {musicMetadata} : {})};

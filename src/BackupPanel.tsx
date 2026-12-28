@@ -1,6 +1,5 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {maxBackupBytes, parseLibraryBackup, prepareLibraryBackupMerge, serializeBackup} from './backup';
-import {mergeEvents} from './practice';
 import {listRecoveryCopies, loadLibrary, readRecoveryCopy, type Library, type LibraryRead} from './storage';
 
 type Props = {
@@ -120,7 +119,7 @@ export default function BackupPanel({library, onRestore}: Props) {
     if (mode === 'merge' && (!merge || merge.conflicts.some(conflict => !favorites[conflict.id]))) return;
     const next = merge ? merge.songs.map(song =>
       favorites[song.id] ? {...song, favoriteUrl: favorites[song.id]} : song) : pending.backup.songs;
-    const history = merge ? mergeEvents(pending.reviewed.events, pending.backup.events) : pending.backup.events;
+    const history = merge?.events ?? pending.backup.events;
     const groups = merge?.groups ?? pending.backup.groups;
     const error = onRestore({songs: next, events: history, groups}, pending.reviewed);
     if (pending.reviewed.status === 'corrupt') setCopies(listRecoveryCopies());

@@ -50,10 +50,15 @@ export function validateEvents(value: unknown, songs: readonly Song[]): Practice
 }
 
 export function mergeEvents(current: readonly PracticeEvent[], incoming: readonly PracticeEvent[]) {
-  const merged = new Map(current.map(event => [eventKey(event), event]));
-  for (const event of incoming) {
+  const merged = new Map<string, PracticeEvent>();
+  for (const event of [...current, ...incoming]) {
     const key = eventKey(event);
     const existing = merged.get(key);
+    if (existing?.kind === 'status' && event.kind === 'status' &&
+      (existing.songId !== event.songId || existing.localDate !== event.localDate ||
+       existing.recordedAt !== event.recordedAt || existing.from !== event.from || existing.to !== event.to)) {
+      throw new Error('O mesmo identificador aparece em mudanças de status diferentes.');
+    }
     if (!existing || (event.kind === 'practice' && event.recordedAt < existing.recordedAt)) merged.set(key, event);
   }
   return [...merged.values()];
@@ -78,7 +83,11 @@ export function practiceSummary(events: readonly PracticeEvent[], today: string,
   }
   for (let day = daySet.has(today) ? today : shiftDay(today, -1); daySet.has(day); day = shiftDay(day, -1)) current++;
   let total = 0;
+  const counted = new Set<string>();
   for (const event of practices) {
+    const key = eventKey(event);
+    if (counted.has(key)) continue;
+    counted.add(key);
     counts.set(event.localDate, (counts.get(event.localDate) ?? 0) + 1);
     if (event.localDate >= start) {
       total++;

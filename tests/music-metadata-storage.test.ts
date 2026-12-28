@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {test, type TestContext} from 'node:test';
 import {parseLibraryBackup, prepareBackupMerge, prepareLibraryBackupMerge, removableDemoSongs, serializeBackup} from '../src/backup.ts';
 import {newSong} from '../src/domain.ts';
-import {metadataEntry, prepareMetadataImport, reviewMetadataImport, serializeMetadataImport} from '../src/music-metadata-import.ts';
+import {metadataEntry, prepareMetadataImport, reviewMetadataImport, reviewRecording, serializeMetadataImport, validRecordingList} from '../src/music-metadata-import.ts';
 import type {RecordingMetadata} from '../src/music-metadata.ts';
 import {importMusicMetadata, loadLibrary, saveLibrary} from '../src/storage.ts';
 
@@ -29,6 +29,26 @@ const recording: RecordingMetadata = {
 const identified = {status: 'confirmed', confirmation: {by: 'title-artist', recording}} as const;
 const entry = metadataEntry(song, identified, queriedAt);
 const file = serializeMetadataImport([entry]);
+
+test('lista online rejeita candidatos inválidos antes da renderização', () => {
+  const item = {mbid, title: 'Faixa', artist: null, version: null, durationMs: null};
+  const list = {status: 'ambiguous', incomplete: true, candidates: [item]};
+  assert.ok(validRecordingList(list));
+  for (const invalid of [null, {...item, mbid: 42}, {...item, artist: {}}, {...item, durationMs: -1}]) {
+    assert.equal(validRecordingList({...list, candidates: [item, invalid]}), false);
+  }
+});
+
+test('prévia exige gravação compatível e não altera a ficha', () => {
+  assert.throws(() => reviewRecording(other, identified));
+  assert.throws(() => reviewRecording(song, identified, anotherMbid));
+  assert.throws(() => reviewRecording(song, {status: 'not-found'}));
+  assert.throws(() => reviewRecording({...song, musicMetadata: entry.metadata},
+    {status: 'confirmed', confirmation: {by: 'mbid', recording: {...recording,
+      identifiers: {...recording.identifiers, recordingMbid: anotherMbid}}}}));
+  assert.equal(reviewRecording(song, identified, mbid).identifiers.recordingMbid, mbid);
+  assert.equal(song.musicMetadata, undefined);
+});
 
 function memoryStorage(t: TestContext) {
   const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');

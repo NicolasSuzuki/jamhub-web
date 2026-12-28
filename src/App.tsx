@@ -44,6 +44,11 @@ function songCount(count: number) {
   return `${count} ${count === 1 ? 'música' : 'músicas'}`;
 }
 
+function importSummary(unique: number, skipped: number) {
+  const ignored = skipped === 1 ? '1 linha ignorada' : `${skipped} linhas ignoradas`;
+  return `${songCount(unique)} ${unique === 1 ? 'única' : 'únicas'} no arquivo · ${ignored} por falta de título ou artista.`;
+}
+
 const practiceDate = new Intl.DateTimeFormat('pt-BR', {dateStyle: 'medium'});
 const demoSongs = parseBackup(demoBackup);
 const homePreviewSize = 5;
@@ -455,7 +460,9 @@ export default function App({showImport = false, initialLibrary = false, initial
         return;
       }
       clearCsvReview();
-      setMessage(`${result.songs.length - reviewed.songs.length} novas músicas; ${analysis.skipped} linhas sem título/artista ignoradas. ${new Set(analysis.tracks.map(track => track.song.id)).size} músicas únicas no arquivo.`);
+      const added = result.songs.length - reviewed.songs.length;
+      const unique = new Set(analysis.tracks.map(track => track.song.id)).size;
+      setMessage(`${songCount(added)} ${added === 1 ? 'adicionada' : 'adicionadas'}. ${importSummary(unique, analysis.skipped)}`);
       file.current?.focus();
     } catch (error) {
       setCsvError(error instanceof Error ? error.message : 'Não foi possível preparar a importação.');
@@ -811,7 +818,7 @@ export default function App({showImport = false, initialLibrary = false, initial
       {favoriteFeedback && <p id="favorite-feedback" role={favoriteError ? 'alert' : 'status'} className={'form-feedback' + (favoriteError ? ' error' : '')}>{favoriteFeedback}</p>}
     </form>
   </details>;
-  const practiceButton = <button className={playedToday ? 'practice-done' : currentRoda || homeFicha ? undefined : 'primary'}
+  const practiceButton = <button className={playedToday ? 'practice-done' : undefined}
     aria-disabled={playedToday || undefined} onClick={recordPractice}>
     {playedToday ? <>Tocada hoje <span aria-hidden="true">✓</span></> : 'Toquei hoje'}
   </button>;
@@ -847,11 +854,14 @@ export default function App({showImport = false, initialLibrary = false, initial
           : <><h3>Buscar cifra</h3><p>Confira a versão nos resultados da busca.</p></>}
     </div>}
     <div className="sources chart-actions track-chart-actions" role="group" aria-label={highlightSearch ? 'Fontes para buscar no Google' : 'Cifras'}>
-      {active.favoriteUrl && <a className="saved-chart" href={active.favoriteUrl} target="_blank" rel="noopener noreferrer">Minha cifra <span aria-hidden="true">↗</span></a>}
+      {active.favoriteUrl && <a className="saved-chart" href={active.favoriteUrl} target="_blank" rel="noopener noreferrer">Minha cifra{!homeFicha && ` · ${savedProvider}`} <span aria-hidden="true">↗</span></a>}
       {chartButtons}
     </div>
     {alternateCharts}
-    {homeFicha && performanceActions}
+    {performanceActions}
+    {trackWriteError && <p className="form-feedback error" role="alert">{trackWriteError}</p>}
+    {mobile && canSuggestAnother && currentSuggestionNotice?.origin === 'track' && <p className="form-feedback" role="status">{currentSuggestionNotice.text}</p>}
+    {!currentRoda && !(hasHomeTrack && playedToday) && practiceHistory}
     {trackListening && <div className="track-listening">
       <div role="group" aria-labelledby="track-listen-title">
         <p id="track-listen-title">Ouvir a música</p>
@@ -872,10 +882,6 @@ export default function App({showImport = false, initialLibrary = false, initial
         </div>
       </div>
     </div>}
-    {!homeFicha && performanceActions}
-    {trackWriteError && <p className="form-feedback error" role="alert">{trackWriteError}</p>}
-    {mobile && canSuggestAnother && currentSuggestionNotice?.origin === 'track' && <p className="form-feedback" role="status">{currentSuggestionNotice.text}</p>}
-    {!currentRoda && !(hasHomeTrack && playedToday) && practiceHistory}
     {rodaNotice && <p className="form-feedback" role="status">{rodaNotice}</p>}
     {import.meta.env.DEV && import.meta.env.MODE === 'chart-pilot' && location.hostname === '127.0.0.1' && !currentRoda && chartSearchDemo.has(active.id) &&
       <ChartSearchPilot key={active.id} song={active} onSave={saveFavorite} />}
@@ -892,7 +898,9 @@ export default function App({showImport = false, initialLibrary = false, initial
         <SongGroupEditor key={active.id} groups={orderedGroups} selected={active.groups} onCreate={saveGroup}
           onSave={ids => update({groups: ids})} />
       </details>
-      <AboutSong key={active.id} metadata={active.musicMetadata} />
+      <AboutSong key={active.id} song={active} onSave={musicMetadata =>
+        latestSongs.current.find(song => song.id === active.id)?.musicMetadata === active.musicMetadata &&
+        update({musicMetadata})} />
     </div>
     {currentRoda && !lastInRoda && <button className="end-roda" onClick={() => finishRoda('Roda encerrada.')}>Encerrar roda</button>}
   </>;
@@ -1181,7 +1189,7 @@ export default function App({showImport = false, initialLibrary = false, initial
               {csvReading && <div className="controls"><p role="status">Lendo CSV…</p><button type="button" onClick={cancelCsvReview}>Cancelar importação</button></div>}
               {csvReview && <div className="csv-review" aria-labelledby="csv-review-title">
                 <h3 id="csv-review-title" ref={csvReviewHeading} tabIndex={-1}>Revise a importação</h3>
-                <p>{csvReview.filename} · {new Set(csvReview.analysis.tracks.map(track => track.song.id)).size} música(s) válidas · {csvReview.analysis.skipped} linha(s) ignoradas.</p>
+                <p>{csvReview.filename} · {importSummary(new Set(csvReview.analysis.tracks.map(track => track.song.id)).size, csvReview.analysis.skipped)}</p>
                 <div className="csv-known-groups"><h4>Grupos reconhecidos</h4>
                   {csvReview.analysis.known.length ? <div className="group-labels">{csvReview.analysis.known.map(group => <GroupBadge key={group.id} group={group} />)}</div> : <p className="muted">Nenhum grupo reconhecido.</p>}
                 </div>
@@ -1227,7 +1235,7 @@ export default function App({showImport = false, initialLibrary = false, initial
             <button type="button" onClick={() => setBulkSelected(new Set())}>Limpar seleção</button>
             <button type="button" onClick={() => {bulkModeFocusRequested.current = true; setBulkMode(false); setBulkSelected(new Set()); setBulkReview(undefined);}}>Sair da seleção</button>
           </div>
-          <p role="status">{bulkSelected.size} selecionadas · {selectedVisible.length} visíveis. Somente as músicas nos filtros atuais serão alteradas, incluindo todas as páginas.</p>
+          <p role="status">{songCount(bulkSelected.size)} {bulkSelected.size === 1 ? 'selecionada' : 'selecionadas'} · {selectedVisible.length} nos filtros atuais. A alteração inclui todas as páginas filtradas.</p>
           {groups.length === 0 ? <p className="muted">Crie um grupo para realizar operações em massa.</p> :
             <div className="controls bulk-group-actions">
               <label>Grupo da operação<select value={bulkGroup} onChange={event => {setBulkGroup(event.target.value); setBulkReview(undefined);}}>
@@ -1237,11 +1245,11 @@ export default function App({showImport = false, initialLibrary = false, initial
               <button type="button" disabled={!selectedVisible.length || !bulkTargetName} onClick={event => {bulkActionButton.current = event.currentTarget; setBulkReview('remove');}}>Remover grupo</button>
             </div>}
           {bulkReview && <div className="bulk-confirm" role="group" aria-label="Confirmar operação em massa">
-            <p>{bulkReview === 'add' ? 'Adicionar' : 'Remover'} {bulkTargetName} em {selectedVisible.length} música(s) visíveis?</p>
+            <p>{bulkReview === 'add' ? 'Adicionar' : 'Remover'} {bulkTargetName} em {songCount(selectedVisible.length)} nos filtros atuais?</p>
             <div className="controls"><button ref={bulkReviewButton} type="button" className="primary" disabled={!selectedVisible.length || !bulkTargetName} onClick={() => {
               const ids = new Set(selectedVisible);
               if (commit(applyGroupAssociation(latestSongs.current, ids, bulkGroup, bulkReview))) {
-                setBulkFeedback(`Associações atualizadas em ${ids.size} música(s).`);
+                setBulkFeedback(`Associações atualizadas em ${songCount(ids.size)}.`);
                 setBulkSelected(previous => new Set([...previous].filter(id => !ids.has(id))));
               } else setBulkFeedback('Não foi possível concluir a operação. Nenhuma associação foi modificada.');
               setBulkReview(undefined);

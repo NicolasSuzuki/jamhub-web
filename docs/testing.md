@@ -1,6 +1,8 @@
-# Testes da Sprint 0
+# Testes do JamHub
 
-## Execução em 30/11/2026
+Para o estado atual, consulte o [roadmap](roadmap.md) e o [checklist físico](#aceite-no-chrome-android-e-no-pwa-instalado). As execuções abaixo registram versões específicas do app.
+
+## Sprint 0 — execução em 30/11/2026
 
 Windows, Node 22.17.0, npm 10.9.2, Vite 7.3.8, React 19.3.1 e TypeScript 5.9.3. Interface validada no navegador próprio do Codex em `http://127.0.0.1:5173`. Primeira rodada com CSV demo e cadastro manual de Wonderwall / Oasis; rodada complementar com playlist pessoal fornecida pelo usuário e controles sintéticos em origem isolada. Os detalhes pessoais não foram incluídos nesta documentação.
 
@@ -214,7 +216,7 @@ No navegador do Codex, dois previews do build em `127.0.0.1:5191` e `127.0.0.1:5
 
 Deploy confirmado no painel do Cloudflare Pages e acesso verificado no navegador do Codex em [jamhub-web.pages.dev](https://jamhub-web.pages.dev/). A origem publicada abriu com biblioteca vazia. O mesmo backup sintético foi restaurado e a faixa apareceu com status Dominada. Após recarga, o grupo Emo e Rock continuou marcado e Minha cifra manteve o endereço original. Os dados dessa verificação ficaram no navegador de teste. O ZIP publicado continha apenas o HTML e os dois assets do build.
 
-Pendente: migrar o repertório real no Android e confirmar os dados após reabrir o site.
+O usuário confirmou exportação e importação reais. Falta comparar totais, favoritos, domínio e última prática após reabrir no Android.
 
 ## Tocar agora e cifras — Sprint 6
 
@@ -249,12 +251,34 @@ O Chrome de desktop recebe arquivos por automação. O bloqueio e a quota são s
 Repita os passos no Chrome Android e no PWA instalado com a mesma versão do app, em uma origem de teste com dados descartáveis. Registre a versão do JamHub, do Chrome e do Android e qual ambiente está sendo testado.
 
 1. Pelo seletor nativo de arquivos, escolha um CSV sintético com duas faixas e dê um nome à playlist. Marque domínio, favorita e prática em uma faixa. Reimporte um segundo CSV de um item com o mesmo nome de playlist, reabra o app e confira as duas faixas e o progresso.
-2. Exporte um backup v3 pelo navegador e confira o JSON na pasta de downloads. Inicie a seleção de outro arquivo e cancele. Selecione JSONs sintéticos de mesmo total e nomes diferentes, confirme que a prévia mostra o nome escolhido e tente um JSON inválido. Para recuperação, use um v1 de exemplo (`examples/repertoire-default.json`) e um v3 exportado, cada um em um ensaio com dados descartáveis. Em uma origem de teste, pelo DevTools remoto, grave um texto inválido como `{` na chave `jamhub:v1:songs` e recarregue. Confira o aviso, cancele uma vez com original intacto e então confirme a recuperação pelo seletor nativo. Baixe a cópia original e confira o campo `dadosOriginais`. Verifique que o v1 restaura o repertório com histórico vazio que o v3 mantém o catálogo e histórico exportados, e ensaie também a restauração de um backup v2 legado.
-3. Registre **Toquei hoje** e mude o domínio. Confira o resumo semanal e mensal, reabra o app e confirme a persistência. No **Modo roda**, avance uma faixa, abra uma fonte e retorne ao JamHub na mesma posição.
+2. Exporte um backup v3 pelo navegador e confira o JSON na pasta de downloads. Inicie a seleção de outro arquivo e cancele. Selecione JSONs sintéticos de mesmo total e nomes diferentes, confirme que a prévia mostra o nome escolhido e tente um JSON inválido. Para recuperação, use um v1 de exemplo (`examples/repertoire-default.json`) e um v3 exportado, cada um em um ensaio com dados descartáveis. Em uma origem de teste, pelo DevTools remoto, grave um texto inválido como `{` na chave `jamhub:v1:songs` e recarregue. Confira o aviso, cancele uma vez com original intacto e então confirme a recuperação pelo seletor nativo. Baixe a cópia original e confira o campo `dadosOriginais`. Verifique que o v1 restaura o repertório com histórico vazio e que o v3 mantém o catálogo e histórico exportados, e ensaie também a restauração de um backup v2 legado.
+3. Toque duas vezes em **Toquei hoje** na mesma faixa e mude o domínio uma vez. Em **Sua evolução**, confira uma prática no dia e uma mudança de domínio. Compare calendário e resumos semanal e mensal após reabrir. Mescle o mesmo v2 duas vezes sem duplicar eventos. Ao substituir por v1, confira a última prática preservada e o histórico vazio. No **Modo roda**, avance, abra uma fonte e volte à mesma posição.
 4. Com TalkBack, percorra o aviso de armazenamento, **Escolher backup**, nome e totais da prévia, cancelar e confirmação. Confira o anúncio do título da faixa, os nomes de **Minha cifra**, **Ver ficha** ou **Ver cifras** e a volta do foco ao fechar a ficha.
-5. Faça três passagens independentes por **Tocar agora**, com uma faixa com favorita, uma sem favorita com catálogo e outra só com busca. Registre **toques e tempo até escolher** desde o Início carregado até identificar a faixa sugerida. Registre separadamente **toques e tempo até uma cifra utilizável** a partir da faixa escolhida, incluindo a escolha de resultado externo. Em cada passagem, anote fonte, abertura efetiva e retorno ao JamHub. Confirme se **Minha cifra** abriu em um toque após a seleção. Se a cifra estiver inacessível nessa tentativa, registre o motivo observado e a passagem sem tempo de conclusão.
+5. Repita os [cenários de grupos](#grupos-personalizados) com TalkBack. Confira nomes, estado de seleção, quantidade afetada e retorno do foco após cancelar a exclusão. Registre por ambiente e cenário o resultado, a falha observada ou o motivo de não execução.
 
-O aceite presencial, a abertura ao vivo das fontes, os seletores nativos no Android, o TalkBack e as duas medições seguem pendentes.
+### Cifras — Sprints 1 e 6
+
+Faça três passagens por **Tocar agora**, com favorita, catálogo sem favorita e apenas busca. Desde a decisão de buscar no Início carregado, marque tempo e toques na seleção e continue até a cifra utilizável, incluindo resultados externos. Registre os dois acumulados e a diferença entre eles. Confira **Minha cifra** em um toque após selecionar. Anote fonte, navegador ou app, redigitação, trocas de app e retorno. Se desistir, anote motivo e tempo até parar, sem atribuir tempo de sucesso.
+
+O [piloto Android](sprint-1.md) aprovou 7 de 8 cenários. A busca de Doomed no Cifra Club abriu sem cifra útil (LIM-001). A [conferência convencional](sprint-6.md) encontrou seis destinos diretos e dois pelo primeiro resultado. Para comparar o piloto sob demanda, use os mesmos pares de faixa e fonte, inclusive casos sem catálogo. Conte acertos no primeiro resultado, páginas úteis entre as três primeiras e falsos positivos. Correspondência de URL isolada não comprova utilidade.
+
+### Spotify — Sprint 5
+
+Em produção, a [medição parcial](sprint-5.md#medição-da-importação-em-produção--02122026) contou três ações desde o Início ou duas desde a Biblioteca até a tela de conexão. O piloto local de 101 itens verificou paginação. Falta medir o fluxo completo com conta real em cada ambiente.
+
+1. Use uma playlist de teste com uma faixa inédita e outra com progresso. Confira o retorno do OAuth, seleção por nome ou link, total lido e ignorados. Escolha **Usar só nesta sessão**, confira a faixa na Biblioteca e exporte o primeiro backup. Verifique ausência da faixa no JSON e na Biblioteca após recarga.
+2. Repita com **Salvar no repertório**. Desconecte, reabra e exporte o segundo backup. Confira título, artista, nome local, progresso preservado e ausência de tokens e IDs do Spotify. Guarde os arquivos fora do Git.
+3. Por modalidade, anote estado inicial da conexão e toques por etapa de navegação, autenticação, seleção (incluindo busca e paginação) e confirmação. Cronometre do Início até ver as faixas na Biblioteca. Registre totais apenas para percursos concluídos.
+
+### MusicBrainz — Sprint 8
+
+- [ ] Sem chaves pessoais configuradas, abrir Sobre a música e conferir que os dados locais continuam acessíveis sem formulário de consulta. Com acesso habilitado, consultar uma faixa de origem independente, conferir a prévia e salvar. Reabrir a ficha e confirmar os dados. Nunca usar o token do servidor na interface.
+
+Repita o [roteiro de homologação local](sprint-8.md#s87--homologação-do-enriquecimento-local) pelo seletor Android. Cancele a prévia mista e confira que nada mudou. Confirme apenas entradas válidas, preserve gravações em conflito e confira cobertura, década, lançamento e edição. Compare fichas com e sem metadados. Em paisagem, confira rolagem, link externo, rodapé da roda e retorno do foco com TalkBack. Restaure o v3 e confira metadados, grupos, favorita e histórico após reabrir.
+
+A importação local deve funcionar sem consultar o provedor. No protótipo separado, verificar autenticação da Pages Function, consultas independentes, um único Durable Object privado, intervalo mínimo global de 1,1 s e respeito a `Retry-After` em 429/503. O protótipo não integra a publicação estática.
+
+O aceite físico desses roteiros permanece pendente. A [revisão de UX](ux-review.md) registra QA local da Biblioteca com Spotify simulado.
 
 ## Linha, painel e barra do Início
 

@@ -46,6 +46,20 @@ test('backups v1 e v2 ainda restauram e mesclam favoritas antigas com link da ra
   }
 });
 
+test('mesclar v1 e v2 repetidamente conserva histórico local e progresso mais recente', () => {
+  const today = {kind: 'practice', songId: practiced.id, localDate: '2026-11-30', recordedAt: practiced.lastPlayed!} as const;
+  const yesterday = {...today, localDate: '2026-11-29', recordedAt: '2026-11-29T12:00:00.000Z'};
+  const local = {songs: [practiced], groups: legacyGroups(), events: [today]};
+  const older = {...practiced, status: 'Aprendendo' as const, lastPlayed: yesterday.recordedAt};
+  for (const history of [undefined, [yesterday]]) {
+    const restored = parseLibraryBackup(serializeBackup([older], history));
+    const merged = prepareLibraryBackupMerge(local, restored);
+    assert.deepEqual(merged.songs, local.songs);
+    assert.deepEqual(merged.events, [today, ...history ?? []]);
+    assert.deepEqual(prepareLibraryBackupMerge(merged, restored).events, merged.events);
+  }
+});
+
 test('distingue JSON inválido, formato externo e versão desconhecida', () => {
   assert.throws(() => parseBackup('{'), /Arquivo inválido/);
   assert.throws(() => parseBackup(JSON.stringify([practiced])), /não é um backup/);
