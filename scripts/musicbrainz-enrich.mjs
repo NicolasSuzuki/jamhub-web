@@ -1,12 +1,33 @@
 import {songKey} from '../src/domain.ts';
 import {metadataEntry, serializeMetadataImport} from '../src/music-metadata-import.ts';
-import {identifyMusicBrainz} from '../src/musicbrainz.ts';
+import {pathToFileURL} from 'node:url';
+import {route} from '../cloudflare/musicbrainz-request.ts';
 
 const usage = [
+  'Defina JAMHUB_ORIGIN (origem HTTPS do JamHub) e MUSICBRAINZ_TOKEN no ambiente do operador.',
   'node --experimental-strip-types scripts/musicbrainz-enrich.mjs "título" "artista" ["título" "artista" ...]',
   'node --experimental-strip-types scripts/musicbrainz-enrich.mjs --mbid MBID "título" "artista"',
   'Informe somente faixas selecionadas manualmente, de origem independente. Use --mbid após conferir a gravação.',
 ].join('\n');
+
+export async function identifyMusicBrainz(lookup, env = process.env) {
+  const {JAMHUB_ORIGIN: origin, MUSICBRAINZ_TOKEN: token} = env;
+  const url = URL.parse(origin);
+  if (!url || url.protocol !== 'https:' || url.username || url.password ||
+      url.href !== url.origin + '/' || !/^[a-f0-9]{64}$/.test(token ?? '')) {
+    throw new Error(usage);
+  }
+  const response = await fetch(new URL(route, url), {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(30000),
+    headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + token},
+    body: JSON.stringify(lookup),
+  });
+  if (!response.ok) {
+    const retry = response.headers.get('Retry-After');
+    throw new Error(`JamHub HTTP ${response.status}` + (/^\d+$/.test(retry ?? '') ? `. Aguarde ${retry} s.` : ''));
+  }
+  return response.json();
+}
 
 async function main(args) {
   if (args.length === 1 && args[0] === '--help') {
@@ -54,9 +75,11 @@ async function main(args) {
   console.log(serializeMetadataImport(entries));
 }
 
-try {
-  await main(process.argv.slice(2));
-} catch (error) {
-  console.error(error instanceof Error ? error.message : String(error));
-  process.exitCode = 1;
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    await main(process.argv.slice(2));
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
+  }
 }

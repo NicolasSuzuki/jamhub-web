@@ -43,7 +43,7 @@ test('correspondência exata mantém participações, múltiplos ISRCs, anos e l
   assert.equal(recording.communityGenres?.provenance.license, 'CC-BY-NC-SA-3.0');
   assert.ok(Number.isFinite(Date.parse(recording.provenance.queriedAt)));
   assert.match(api.calls[0].headers.get('user-agent') ?? '', /JamHub.*github/);
-  assert.ok(api.calls[1].time - api.calls[0].time >= 1000);
+  assert.ok(api.calls[1].time - api.calls[0].time >= 1100);
 });
 
 test('duas gravações exatas ou busca incompleta não fazem lookup automático', async () => {
@@ -56,7 +56,7 @@ test('duas gravações exatas ou busca incompleta não fazem lookup automático'
   assert.equal(incomplete.status, 'ambiguous');
   assert.equal(incomplete.incomplete, true);
   assert.equal(api.calls.length, 2);
-  assert.ok(api.calls[1].time - api.calls[0].time >= 1000);
+  assert.ok(api.calls[1].time - api.calls[0].time >= 1100);
 });
 
 test('versão ao vivo e participação ausente não substituem a gravação solicitada', async () => {
@@ -96,6 +96,27 @@ test('falhas de HTTP, JSON e rede não viram resultado ausente; 404 no MBID vira
   await assert.rejects(identifyMusicBrainz(direct, api), {code: 'http', status: 500});
   await assert.rejects(identifyMusicBrainz(direct, {fetch: async () => { throw new TypeError('offline'); }}),
     {code: 'network'});
+});
+
+test('aceita até 1 MiB e cancela excessos declarados ou recebidos em blocos', async () => {
+  const limit = 1024 * 1024;
+  const encoded = new TextEncoder().encode(JSON.stringify(row));
+  const body = new Uint8Array(limit).fill(32);
+  body.set(encoded);
+  let cancelled = 0;
+  const oversized = (length?: string) => new Response(new ReadableStream({
+    start(controller) {
+      controller.enqueue(body);
+      controller.enqueue(new Uint8Array([32]));
+    },
+    cancel() { cancelled++; },
+  }), {headers: length ? {'Content-Length': length} : {}});
+  const api = mock(new Response(body), oversized(String(limit + 1)), oversized(), oversized('10'));
+  assert.equal((await identifyMusicBrainz(direct, api)).status, 'confirmed');
+  for (let i = 1; i <= 3; i++) {
+    await assert.rejects(identifyMusicBrainz(direct, api), {code: 'invalid-response'});
+    assert.equal(cancelled, i);
+  }
 });
 
 test('recusa Spotify sem autorização e cancela antes do envio', async () => {

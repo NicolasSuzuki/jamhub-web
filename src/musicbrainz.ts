@@ -37,6 +37,7 @@ const normalizeIsrc = (value: string) => value.replace(/[\s-]/g, '').toUpperCase
 const includes = 'artist-credits+isrcs+releases+release-groups+genres';
 const pageSize = 25;
 let queue: Promise<unknown> = Promise.resolve();
+export const musicBrainzIntervalMs = 1100;
 let nextStart = 0;
 
 export const normalizeMusicText = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '')
@@ -140,6 +141,30 @@ function delay(ms: number, signal: AbortSignal) {
   });
 }
 
+async function readResponse(response: Response): Promise<unknown> {
+  const limit = 1024 * 1024;
+  const reader = response.body?.getReader();
+  if (!reader) throw new MusicBrainzError('invalid-response');
+  try {
+    const decoder = new TextDecoder('utf-8', {fatal: true});
+    let remaining = limit;
+    let text = '';
+    if (Number(response.headers.get('Content-Length')) <= limit) {
+      while (true) {
+        const chunk = await reader.read();
+        if (chunk.done) return JSON.parse(text + decoder.decode());
+        remaining -= chunk.value.byteLength;
+        if (remaining < 0) break;
+        text += decoder.decode(chunk.value, {stream: true});
+      }
+    }
+    void reader.cancel().catch(() => {});
+    throw new MusicBrainzError('invalid-response');
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 async function request(path: string, params: Record<string, string>, client: typeof fetch,
   timeoutMs: number, parent?: AbortSignal): Promise<unknown> {
   const timeout = AbortSignal.timeout(timeoutMs);
@@ -148,12 +173,19 @@ async function request(path: string, params: Record<string, string>, client: typ
   url.search = new URLSearchParams({...params, fmt: 'json'}).toString();
   const pending = queue.then(async () => {
     signal.throwIfAborted();
-    await delay(Math.max(0, nextStart - performance.now()), signal);
-    signal.throwIfAborted();
-    nextStart = performance.now() + 1100;
-    const response = await client(url, {
-      headers: {Accept: 'application/json', 'User-Agent': userAgent}, signal, redirect: 'manual', cache: 'no-store',
-    });
+    while (performance.now() < nextStart) {
+      await delay(Math.ceil(nextStart - performance.now()), signal);
+      signal.throwIfAborted();
+    }
+    let response: Response;
+    try {
+      response = await client(url, {
+        headers: {Accept: 'application/json', 'User-Agent': userAgent}, signal, redirect: 'manual', cache: 'no-store',
+      });
+    } finally {
+      // Storage and network dispatch can delay the actual send.
+      nextStart = performance.now() + musicBrainzIntervalMs;
+    }
     let retryAfterSeconds: number | undefined;
     if (response.status === 429 || response.status === 503) {
       const retryAfter = response.headers.get('Retry-After');
@@ -168,7 +200,7 @@ async function request(path: string, params: Record<string, string>, client: typ
       throw new MusicBrainzError('http', response.status, retryAfterSeconds);
     }
     try {
-      const data: unknown = await response.json();
+      const data = await readResponse(response);
       if (data === null) throw new MusicBrainzError('invalid-response');
       return data;
     } catch (error) {

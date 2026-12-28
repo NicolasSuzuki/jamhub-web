@@ -1,0 +1,8 @@
+name = "jamhub-web"
+pages_build_output_dir = "./dist"
+compatibility_date = "2026-11-30"
+
+[[durable_objects.bindings]]
+name = "MUSICBRAINZ_GATE"
+class_name = "MusicBrainzGate"
+script_name = "jamhub-musicbrainz-gate"
