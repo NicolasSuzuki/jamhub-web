@@ -8,7 +8,7 @@ type Release = {id: string; title: string; date?: string; status?: string; 'rele
   title?: string; 'primary-type'?: string; 'secondary-types'?: string[];
 }};
 type Recording = {
-  id: string; title: string; disambiguation?: string; length?: number | null;
+  id: string; title: string; disambiguation?: string; length?: number | null; video?: boolean;
   'artist-credit'?: Credit[]; 'first-release-date'?: string; isrcs?: string[];
   releases?: Release[]; genres?: {name?: string}[];
 };
@@ -35,7 +35,7 @@ const mbidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const isrcPattern = /^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$/;
 const normalizeIsrc = (value: string) => value.replace(/[\s-]/g, '').toUpperCase();
 const includes = 'artist-credits+isrcs+releases+release-groups+genres';
-const pageSize = 25;
+const pageSize = 50;
 let queue: Promise<unknown> = Promise.resolve();
 export const musicBrainzIntervalMs = 1100;
 let nextStart = 0;
@@ -81,6 +81,20 @@ const duration = (record: Recording) => typeof record.length === 'number' && rec
 const year = (date: string | null) => date ? Number(date.slice(0, 4)) : null;
 
 const phrase = (value: string) => `"${value.replace(/[\\"]/g, '\\$&')}"`;
+
+// Only discard an alternative when there is positive evidence of a different version.
+function alternate(record: Recording) {
+  if (record.video || /\b(video|videoclipe|visualizer)\b/.test(normalizeMusicText(record.disambiguation ?? ''))) return true;
+  return !!record.releases?.length && record.releases.every(release =>
+    release['release-group']?.['secondary-types']?.some(type =>
+      ['Live', 'Remix', 'Demo', 'DJ-mix'].includes(type)));
+}
+
+function officialAudio(record: Recording) {
+  return !record.disambiguation && !alternate(record) && record.releases?.some(release =>
+    release.status === 'Official' && ['Album', 'Single', 'EP'].includes(release['release-group']?.['primary-type'] ?? '') &&
+    !release['release-group']?.['secondary-types']?.length);
+}
 
 function candidate(record: Recording): RecordingCandidate {
   return {mbid: record.id, title: record.title, artist: creditText(record),
@@ -243,6 +257,7 @@ export async function identifyMusicBrainzOnServer(lookup: MusicLookup, options: 
     request(path, params, options.fetch ?? fetch, options.timeoutMs ?? 12000, options.signal);
 
   let summary: Recording | undefined;
+  let alternatives: Recording[] | undefined;
   let mbid: string;
   let isrc: string | undefined;
   if (lookup.by === 'mbid') {
@@ -272,16 +287,25 @@ export async function identifyMusicBrainzOnServer(lookup: MusicLookup, options: 
     const incomplete = textLookup ? count === undefined || count > data.recordings.length : false;
     const exact = textLookup ? data.recordings.filter(row => exactMatch(row, textLookup.title, textLookup.artist)) : data.recordings;
     const candidates = [...new Map(exact.map(row => [row.id, row])).values()];
-    if (incomplete || candidates.length > 1) {
+    const plain = textLookup && !normalizeMusicText(textLookup.title).match(versionPattern) &&
+      !/\b(video|videoclipe)\b/.test(normalizeMusicText(textLookup.title));
+    const audio = plain ? candidates.filter(row => !alternate(row)) : candidates;
+    if (!incomplete && candidates.length > 1 && audio.length === 1 && officialAudio(audio[0])) {
+      alternatives = candidates;
+    } else if (incomplete || candidates.length > 1 || (candidates.length && !audio.length)) {
       return {status: 'ambiguous', candidates: candidates.map(candidate), incomplete};
     }
     if (!candidates.length) return {status: 'not-found'};
-    [summary] = candidates;
+    [summary] = audio;
     mbid = summary.id;
   }
 
   const detail = await get('recording/' + mbid, {inc: includes});
   if (detail === null) return {status: 'not-found'};
   if (!isRecording(detail) || detail.id !== mbid) throw new MusicBrainzError('invalid-response');
+  if (alternatives && lookup.by === 'title-artist' &&
+      (!exactMatch(detail, lookup.title, lookup.artist) || !officialAudio(detail))) {
+    return {status: 'ambiguous', candidates: alternatives.map(candidate), incomplete: false};
+  }
   return {status: 'confirmed', confirmation: {by: lookup.by, recording: metadata(detail, summary ?? detail, isrc)}};
 }

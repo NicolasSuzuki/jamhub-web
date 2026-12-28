@@ -59,6 +59,29 @@ test('duas gravações exatas ou busca incompleta não fazem lookup automático'
   assert.ok(api.calls[1].time - api.calls[0].time >= 1100);
 });
 
+test('seleciona o único áudio oficial entre vídeo e edição ao vivo e confirma os detalhes', async () => {
+  const album = {id: other, title: 'Disco', status: 'Official', 'release-group': {'primary-type': 'Album'}};
+  const audio = {...row, releases: [album]};
+  const video = {...row, id: other, video: true};
+  const live = {...row, id: '31fd00c6-e42a-4ada-8e68-2dc838160327',
+    releases: [{...album, 'release-group': {'secondary-types': ['Live']}}]};
+  const list = {count: 3, recordings: [video, live, audio]};
+  const api = mock(list, audio, list, {...audio, video: true});
+  const result = await identifyMusicBrainz(textLookup, api);
+  assert.equal(result.status, 'confirmed');
+  assert.equal(result.confirmation.recording.identifiers.recordingMbid, mbid);
+  assert.equal((await identifyMusicBrainz(textLookup, api)).status, 'ambiguous');
+});
+
+test('não descarta áudio desconhecido nem decide com resultados parciais ou apenas vídeo', async () => {
+  const album = {...row, releases: [{id: other, title: 'Disco', status: 'Official', 'release-group': {'primary-type': 'Album'}}]};
+  const video = {...row, id: other, disambiguation: 'official music video'};
+  const api = mock({count: 2, recordings: [album, {...row, id: other}]},
+    {count: 60, recordings: [album, video]}, {count: 1, recordings: [video]});
+  for (let i = 0; i < 3; i++) assert.equal((await identifyMusicBrainz(textLookup, api)).status, 'ambiguous');
+  assert.equal(api.calls.length, 3);
+});
+
 test('versão ao vivo e participação ausente não substituem a gravação solicitada', async () => {
   const api = mock({count: 3, recordings: [
     {...row, title: 'Malandragem - Ao Vivo'},
