@@ -52,6 +52,13 @@ jobs:
       group: jamhub-pages-production
       cancel-in-progress: false
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            cloudflare
+            functions
+            src
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
@@ -61,11 +68,13 @@ jobs:
           path: dist
       - name: Preparar Wrangler
         run: npx --yes wrangler@4.168.0 --version
-      - name: Enviar o build ao projeto Pages existente
+      - name: Publicar Worker, Durable Object e Pages com a Function
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          MUSICBRAINZ_TOKEN: ${{ secrets.MUSICBRAINZ_TOKEN }}
         run: |
+          [[ "$MUSICBRAINZ_TOKEN" =~ ^[a-f0-9]{64}$ ]] || { echo "Configure MUSICBRAINZ_TOKEN em production"; exit 1; }
           : "${CLOUDFLARE_ACCOUNT_ID:?Cadastre CLOUDFLARE_ACCOUNT_ID no ambiente production como variável ou secret}"
           : "${CLOUDFLARE_API_TOKEN:?Cadastre o secret CLOUDFLARE_API_TOKEN no ambiente production}"
           [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[a-fA-F0-9]{32}$ ]] || { echo "Identificador de conta inválido"; exit 1; }
@@ -73,6 +82,8 @@ jobs:
             --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/jamhub-web")
           branch=$(jq -er 'select(.success == true) | .result.production_branch | strings | select(length > 0)' <<< "$project")
+          npx --offline --yes wrangler@4.168.0 deploy --config cloudflare/wrangler.musicbrainz.toml
+          printf '%s' "$MUSICBRAINZ_TOKEN" | npx --offline --yes wrangler@4.168.0 pages secret put MUSICBRAINZ_TOKEN --project-name=jamhub-web
           npx --offline --yes wrangler@4.168.0 pages deploy dist \
             --project-name=jamhub-web --branch="$branch" --commit-hash="$GITHUB_SHA"
       - name: Conferir a versão no endereço público
@@ -97,4 +108,19 @@ jobs:
             sleep 6
           done
           echo "O endereço público ainda não serviu o build esperado. Verifique o deploy no Cloudflare Pages."
+          exit 1
+      - name: Conferir autenticação e acesso ao Durable Object
+        env:
+          MUSICBRAINZ_TOKEN: ${{ secrets.MUSICBRAINZ_TOKEN }}
+        run: |
+          url=https://jamhub-web.pages.dev/api/musicbrainz
+          for attempt in {1..10}; do
+            if [[ $(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' -d '{}' "$url") == 401 ]] \
+              && [[ $(printf 'Authorization: Bearer %s\n' "$MUSICBRAINZ_TOKEN" | curl -sS --max-time 10 -H @- \
+                -H 'Content-Type: application/json' -d '{}' -o /dev/null -w '%{http_code}' "$url") == 400 ]]; then
+              exit 0
+            fi
+            sleep 6
+          done
+          echo "A API do MusicBrainz não confirmou a autenticação esperada."
           exit 1
