@@ -5,6 +5,7 @@ type CsvTrack = {song: Song; groupKeys: string[]};
 export type GroupCsvAnalysis = {
   tracks: CsvTrack[];
   skipped: number;
+  diagnostics: {line: number; reason: string}[];
   known: CustomGroup[];
   unknown: {key: string; name: string}[];
   invalid: string[];
@@ -28,7 +29,7 @@ function splitGroups(value: string) {
 }
 
 export function analyzeGroupCsv(text: string, playlist: string, groups: readonly CustomGroup[]): GroupCsvAnalysis {
-  const {tracks, cols, skipped} = csvTrackRows(text, playlist);
+  const {tracks, cols, skipped, diagnostics} = csvTrackRows(text, playlist);
   const column = cols.findIndex(name => name === 'groups' || name === 'grupos');
   const existing = new Map(groups.map(group => [normalize(group.name), group]));
   const known = new Map<string, CustomGroup>();
@@ -50,7 +51,7 @@ export function analyzeGroupCsv(text: string, playlist: string, groups: readonly
     }
     return {song, groupKeys: [...keys]};
   });
-  return {tracks: prepared, skipped, known: [...known.values()], unknown: [...unknown].map(([key, name]) => ({key, name})), invalid: [...invalid]};
+  return {tracks: prepared, skipped, diagnostics, known: [...known.values()], unknown: [...unknown].map(([key, name]) => ({key, name})), invalid: [...invalid]};
 }
 
 export function mergeImportedSongs(existing: readonly Song[], incoming: readonly Song[]): Song[] {

@@ -1,0 +1,15 @@
+.csv-review .csv-diagnostics {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.csv-diagnostics ul {
+  max-height: min(14rem, 35vh);
+  overflow: auto;
+  margin: 6px 0 0;
+  padding-inline-start: 1.4rem;
+  line-height: 1.6;
+}
+.csv-diagnostics ul:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}

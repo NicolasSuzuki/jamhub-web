@@ -5,7 +5,7 @@ import {isGroupCatalog, legacyGroups, migrateLegacySongs, validAssociations, typ
 const KEY='jamhub:v1:songs';
 const recoveryPrefix = 'jamhub:recovery:';
 const unavailableError = 'O armazenamento do JamHub está inacessível. Permita que o navegador salve dados deste site e recarregue.';
-const changedError = 'Os dados locais mudaram desde a prévia. Recarregue o JamHub e selecione o backup novamente.';
+const changedError = 'Os dados locais mudaram desde a prévia. Recarregue o JamHub antes de tentar novamente.';
 export function isStoredSong(x:unknown):x is Song {if(!x||typeof x!=='object')return false;const s=x as Song;return typeof s.title==='string'&&typeof s.artist==='string'&&s.id===songKey(s.title,s.artist)&&Array.isArray(s.playlists)&&s.playlists.every(v=>typeof v==='string')&&Array.isArray(s.groups)&&s.groups.every(g=>typeof g==='string' && !!g)&&STATUSES.includes(s.status)&&(s.lastPlayed===null||typeof s.lastPlayed==='string')&&(s.favoriteUrl===undefined||!!safeFavorite(s.favoriteUrl))&&
   (s.musicMetadata === undefined || isStoredMusicMetadata(s.musicMetadata, s.id));}
 export type Library = {songs: Song[]; events: PracticeEvent[]; groups: CustomGroup[]};
@@ -15,6 +15,11 @@ export type LibraryRead = Library & (
   | {status: 'corrupt'; error: string; original: string}
   | {status: 'unavailable'; error: string}
 );
+
+function validSongs(value: unknown): value is Song[] {
+  return Array.isArray(value) && value.every(isStoredSong) &&
+    new Set(value.map(song => song.id)).size === value.length;
+}
 
 export function loadLibrary(): LibraryRead {
   let raw: string | null;
@@ -26,13 +31,13 @@ export function loadLibrary(): LibraryRead {
   if (raw === null) return {status: 'ready', songs: [], events: [], groups: legacyGroups(), error: ''};
   try {
     const data: unknown = JSON.parse(raw);
-    if (Array.isArray(data) && data.every(isStoredSong)) {
+    if (validSongs(data)) {
       const songs = migrateLegacySongs(data);
       const groups = legacyGroups();
       if (validAssociations(songs, groups)) return {status: 'ready', songs, events: [], groups, error: ''};
     }
     if (data && typeof data === 'object' && 'version' in data && (data.version === 2 || data.version === 3) &&
-      'songs' in data && Array.isArray(data.songs) && data.songs.every(isStoredSong) && 'events' in data) {
+      'songs' in data && validSongs(data.songs) && 'events' in data) {
       const groups = data.version === 2 ? legacyGroups() : 'groups' in data ? data.groups : undefined;
       const songs = data.version === 2 ? migrateLegacySongs(data.songs) : data.songs;
       if (!isGroupCatalog(groups) || !validAssociations(songs, groups)) throw new Error('Grupos inválidos');
@@ -46,11 +51,11 @@ export function loadLibrary(): LibraryRead {
     // Preserve the exact stored string even if parsing or validation failed.
   }
   return {status: 'corrupt', songs: [], events: [], groups: legacyGroups(), original: raw,
-    error: 'A biblioteca local está corrompida. Escolha um backup do JamHub para substituir o repertório e preservar uma cópia dos dados originais.'};
+    error: 'A biblioteca local está corrompida. Confira as opções de recuperação. O JamHub guardará uma cópia do original antes de substituir o repertório.'};
 }
 
 function serializeLibrary({songs, events, groups = legacyGroups(), rodaScope}: LocalLibrary) {
-  if (!isGroupCatalog(groups) || !songs.every(isStoredSong) || !validAssociations(songs, groups)) {
+  if (!isGroupCatalog(groups) || !validSongs(songs) || !validAssociations(songs, groups)) {
     throw new Error('A biblioteca contém grupos ou músicas inválidos.');
   }
   if (songs.some(song => song.musicMetadata !== undefined &&
@@ -124,13 +129,13 @@ export function recoverLibrary(reviewed: Extract<LibraryRead, {status: 'corrupt'
       if (localStorage.getItem(key) !== original) throw new Error();
     }
   } catch {
-    throw new Error('Não foi possível guardar e conferir uma cópia dos dados originais. Verifique o espaço e as permissões do navegador e selecione o backup novamente.');
+    throw new Error('Não foi possível guardar e conferir uma cópia dos dados originais. Verifique o espaço e as permissões do navegador.');
   }
 
   checkOriginal();
   try {
     localStorage.setItem(KEY, restored);
   } catch {
-    throw new Error('Não foi possível gravar o backup. A cópia dos dados originais foi guardada. Verifique o armazenamento e selecione o backup novamente.');
+    throw new Error('Não foi possível gravar a biblioteca. A cópia dos dados originais foi guardada. Verifique o armazenamento e tente novamente.');
   }
 }

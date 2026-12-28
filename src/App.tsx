@@ -1,14 +1,18 @@
 import {Fragment, useMemo, useEffect, useRef, useState} from 'react';
+import {SmartCollectionsPanel} from './SmartCollectionsPanel';
 import {STATUSES, favoriteForSave, filterSongs, isReviewEligible, links, listeningSearchLinks, mergeSongs, newSong, sourceLinks, suggest, type Song, type Status, type SuggestionMode} from './domain';
+import {PartialRecovery} from './PartialRecovery';
 import {loadLibrary, recoverLibrary, saveLibrary, type Library, type LibraryRead} from './storage';
 import {createRodaToken, discardRodaView, emptyRodaRevision, loadRoda, reconcileRoda, sameRodaRevision, saveRoda, type Roda, type RodaState} from './roda';
 import {dueReviews, localDay, shiftDay, type PracticeEvent, type ReviewDays} from './practice';
 import './review-rating.css';
 import {RodaPlanner} from './RodaPlanner';
+import {RodaPedal} from './RodaPedal';
 import {orderRoda, recommendSongs, rodaCandidates, rodaDuration, type RodaOrder} from './roda-queue';
 import {RodaSetlist} from './RodaSetlist';
 import {resolveSetlist} from './roda-setlist';
 import {analyzeGroupCsv, prepareGroupCsvImport, type GroupCsvAnalysis} from './csv-group-import';
+import './csv-diagnostics.css';
 import {GroupBadge, GroupManagement, GroupPicker, SongGroupEditor} from './GroupControls';
 import {applyGroupAssociation, groupUsage, orderGroups, removeGroup, visibleSelection, type CustomGroup} from './groups';
 import Evolution from './Evolution';
@@ -131,6 +135,7 @@ export default function App({showImport = false, initialLibrary = false, initial
   const [libraryToolsOpen, setLibraryToolsOpen] = useState(showImport || !libraryReady);
   const [importOpen, setImportOpen] = useState(showImport);
   const [dataToolsOpen, setDataToolsOpen] = useState(!libraryReady);
+  const [partialRecovered, setPartialRecovered] = useState(false);
   const [reviewDemoRemoval, setReviewDemoRemoval] = useState(false);
   const [addTrackOpen, setAddTrackOpen] = useState(false);
   const file = useRef<HTMLInputElement>(null);
@@ -148,6 +153,8 @@ export default function App({showImport = false, initialLibrary = false, initial
   const suggestionRounds = useRef(new Map<SuggestionMode, {scope: string; shown: Set<string>}>());
   const [{roda, revision: rodaRevision, error: rodaError}, setRodaState] = useState<RodaState>(() => libraryReady ? loadRoda(songs, rodaScope) : {});
   const [rodaNotice, setRodaNotice] = useState('');
+  const [pedalEnabled, setPedalEnabled] = useState(false);
+  useEffect(() => {if (!roda) setPedalEnabled(false);}, [roda]);
   const [rodaConfig, setRodaConfig] = useState<{filters: typeof emptyFilters; order: RodaOrder; ids?: string[]}>();
   const rodaConfigDialog = useRef<HTMLDialogElement>(null);
   const rodaConfigTrigger = useRef<HTMLElement | null>(null);
@@ -177,7 +184,8 @@ export default function App({showImport = false, initialLibrary = false, initial
   const {query, groupIds, includeUngrouped, status, playlist: playlistFilter, onlySavedCharts} = filters;
   const localLibraryView = tab === 'library' && !(showSpotify && spotifySession);
   const decades = localLibraryView ? [...new Set(songs.map(decadeOf).filter(Boolean))].sort((a, b) => Number(b) - Number(a)) : [];
-  const decade = decades.includes(libraryDecade) ? libraryDecade : '';
+  const decade = localLibraryView ? libraryDecade : '';
+  if (decade && !decades.includes(decade)) decades.push(decade);
   const visible = useMemo(() => filterSongs(songs, filters).filter(song => !decade || decadeOf(song) === decade), [songs, filters, decade]);
   const related = useMemo(() => active && !roda ? recommendSongs(active, visible) : [], [active, roda, visible]);
   const duration = useMemo(() => rodaDuration(rodaPool), [rodaPool]);
@@ -651,12 +659,12 @@ export default function App({showImport = false, initialLibrary = false, initial
     choose(rodaPool[0], {keepRoda: true, openMobileTrack: mobile, rodaAdvance: true});
   }
 
-  function advanceRoda() {
+  function advanceRoda(allowFinish = true) {
     if (!roda) return;
     const index = roda.index + 1;
     const next = latestSongs.current.find(song => song.id === roda.ids[index]);
     if (!next) {
-      finishRoda('Roda concluída.');
+      if (allowFinish) finishRoda('Roda concluída.');
       return;
     }
     if (!storeRoda({...roda, index})) {
@@ -762,6 +770,7 @@ export default function App({showImport = false, initialLibrary = false, initial
     setRodaNotice('');
     setHomeFilters(emptyFilters);
     setLibraryFilters(emptyFilters);
+    setLibraryDecade('');
     setSearchFilters(emptyFilters);
     setResultPage(undefined);
     setAddGroups([]);
@@ -864,6 +873,7 @@ export default function App({showImport = false, initialLibrary = false, initial
       </div>
       <progress value={currentRoda.index + 1} max={currentRoda.ids.length} aria-label="Posição na roda" />
     </div> : null}
+    {currentRoda && nextRodaSong && <RodaPedal enabled={pedalEnabled} onChange={setPedalEnabled} onAdvance={() => advanceRoda(false)} />}
     {rodaError && showRodaErrorInTrack && <p className="form-feedback error" role="status">{rodaError}</p>}
     <div className="selected-meta"><img className="ac-track-cover" src={artFor(active.id)} alt="" />
       <h2 id="selected-track-title" ref={selectedHeading} tabIndex={-1}>{active.title}</h2>
@@ -947,7 +957,7 @@ export default function App({showImport = false, initialLibrary = false, initial
     {currentRoda ? <div className="roda-scroll" ref={rodaScroll}>{trackBody}</div> : trackBody}
     {currentRoda && <div className="roda-footer">
       {practiceButton}
-      <button className="primary" onClick={advanceRoda}>
+      <button className="primary" onClick={() => advanceRoda()}>
         <span>{lastInRoda ? 'Concluir roda' : 'Próxima música'}</span>
         {!lastInRoda && <span aria-hidden="true">→</span>}
       </button>
@@ -1086,7 +1096,7 @@ export default function App({showImport = false, initialLibrary = false, initial
         <h2>Biblioteca local indisponível</h2>
         <p>{library.error}</p>
         {library.status === 'corrupt' && <div className="backup-controls">
-          <button onClick={() => {setShowSpotify(false); navigate('library', 'repertoire-backup');}}>Abrir restauração de backup</button>
+          <button onClick={() => {setShowSpotify(false); navigate('library', 'partial-recovery');}}>Abrir recuperação e backup</button>
         </div>}
       </section>}
       {libraryReady && tab === 'home' && (isEmptyHome ? <section className="hero">
@@ -1192,8 +1202,11 @@ export default function App({showImport = false, initialLibrary = false, initial
           <div className="controls filters">
             <label>Playlist <select value={playlistFilter} onChange={e => setFilters({...filters, playlist: e.target.value})}>
               <option value="">Todas as playlists</option>{playlists.map(p => <option key={p} value={p}>{p}</option>)}
+              {localLibraryView && playlistFilter && !playlists.includes(playlistFilter) && <option>{playlistFilter}</option>}
             </select></label>
             <fieldset className="group-filter"><legend>Grupos</legend>
+              {localLibraryView && groupIds.filter(id => !groups.some(group => group.id === id)).map(id =>
+                <label key={id}><input type="checkbox" checked onChange={() => setLibraryFilters({...filters, groupIds: groupIds.filter(value => value !== id)})} />Grupo indisponível</label>)}
               {orderedGroups.map(({id, name}) => <label key={id}><input type="checkbox" checked={groupIds.includes(id)}
                 onChange={event => setFilters(previous => ({...previous, groupIds: event.target.checked
                   ? [...previous.groupIds, id] : previous.groupIds.filter(value => value !== id)}))} />{name}</label>)}
@@ -1211,6 +1224,10 @@ export default function App({showImport = false, initialLibrary = false, initial
         </details>}
         {tab === 'home' && canSuggestAnother && <button id="play-now" className="home-action home-action-restart"
           aria-describedby={hasFilters ? 'suggestion-scope' : undefined} onClick={() => recommend('any', 'play-now')}>Tocar agora</button>}
+        {localLibraryView && <SmartCollectionsPanel filters={{...libraryFilters, decade}} apply={({decade, ...criteria}) => {
+          setLibraryFilters(criteria);
+          setLibraryDecade(decade);
+        }} />}
         {!currentSession && (hasFilters || tab === 'home') && <div className="filter-result">
           <p className="muted filter-count" aria-live="polite">{visible.length} de {songCount(songs.length)} nos filtros{tab === 'home' ? ' · As sugestões usam estes filtros.' : '.'}</p>
           {hasFilters && <button className="clear-filters" onClick={clearFilters}>Limpar filtros</button>}
@@ -1242,6 +1259,13 @@ export default function App({showImport = false, initialLibrary = false, initial
               {csvReview && <div className="csv-review" aria-labelledby="csv-review-title">
                 <h3 id="csv-review-title" ref={csvReviewHeading} tabIndex={-1}>Revise a importação</h3>
                 <p>{csvReview.filename} · {importSummary(new Set(csvReview.analysis.tracks.map(track => track.song.id)).size, csvReview.analysis.skipped)}</p>
+                {csvReview.analysis.skipped > 0 && <div className="csv-diagnostics">
+                  <h4 id="csv-skipped-heading">Linhas ignoradas</h4>
+                  <ul tabIndex={0} aria-labelledby="csv-skipped-heading">
+                    {csvReview.analysis.diagnostics.map(({line, reason}) =>
+                      <li key={line}><strong>Linha {line}</strong> — {reason}</li>)}
+                  </ul>
+                </div>}
                 <div className="csv-known-groups"><h4>Grupos reconhecidos</h4>
                   {csvReview.analysis.known.length ? <div className="group-labels">{csvReview.analysis.known.map(group => <GroupBadge key={group.id} group={group} />)}</div> : <p className="muted">Nenhum grupo reconhecido.</p>}
                 </div>
@@ -1269,7 +1293,15 @@ export default function App({showImport = false, initialLibrary = false, initial
         <details className="disclosure data-tools" open={dataToolsOpen} onToggle={event => setDataToolsOpen(event.currentTarget.open)}>
         <summary>Backup e repertório de exemplo</summary>
         <div className="data-tools-content">
-          <BackupPanel library={library} onRestore={restoreBackup} />
+          {library.status === 'corrupt' && <PartialRecovery original={library.original} onConfirm={replacement => {
+            const failure = restoreBackup(replacement, library);
+            if (!failure) {
+              setPartialRecovered(true);
+              setMessage('Biblioteca recuperada parcialmente. A cópia original foi guardada neste navegador.');
+            }
+            return failure;
+          }} />}
+          <BackupPanel key={String(partialRecovered)} library={library} onRestore={restoreBackup} />
           {Boolean(demoRemovals?.size) && <section className="panel demo-management">
             <h2>Repertório de exemplo</h2>
             {reviewDemoRemoval ? <>

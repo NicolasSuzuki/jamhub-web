@@ -7,6 +7,24 @@ import {type CustomGroup} from '../src/groups.ts';
 const catalog: CustomGroup[] = [{id:'a', name:'Acústico', color:'verde'}];
 const prior = {...newSong('Música','Artista','Anterior'), groups:['a'], status:'Dominada' as const, lastPlayed:'2025-01-01', favoriteUrl:'https://www.cifraclub.com.br/abc/def'};
 
+test('diagnóstico usa a linha física inicial e não cria registro após a quebra final', () => {
+  const csv = '\r\nTítulo;Artista;Grupos\r\n"Música\r\nextra";Artista;\r\n\r\n;"A\nB";\nSó título\r;;Ignorado\nMúsica;Artista;\n';
+  const analysis = analyzeGroupCsv(csv, 'Nova', catalog);
+  assert.deepEqual(analysis.diagnostics, [
+    {line:1, reason:'Linha vazia'},
+    {line:5, reason:'Linha vazia'},
+    {line:6, reason:'Título ausente'},
+    {line:8, reason:'Artista ausente'},
+    {line:9, reason:'Título e artista ausentes'},
+  ]);
+  assert.equal(analysis.skipped, 5);
+  assert.deepEqual(analysis.unknown, []);
+  const first = prepareGroupCsvImport(analysis, [prior], catalog, new Set());
+  assert.equal(first.songs.length, 2);
+  assert.deepEqual(first.songs[0], {...prior, playlists:['Anterior','Nova']});
+  assert.deepEqual(prepareGroupCsvImport(analysis, first.songs, catalog, new Set()), first);
+});
+
 test('analisa conhecidos, desconhecidos equivalentes, inválidos e linhas descartadas', () => {
   const csv = 'title,artist,groups\nMúsica,Artista,ACUSTICO|Novo|novo|Sem grupo|'+ 'x'.repeat(31) +'\nOutra,Artista,Novo\nSem artista,,Ignorado';
   const analysis = analyzeGroupCsv(csv, 'Importada', catalog);

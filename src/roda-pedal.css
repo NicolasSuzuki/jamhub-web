@@ -1,0 +1,16 @@
+.with-roda-footer button.roda-pedal {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem;
+  width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: .875rem;
+  margin-block: .5rem;
+}
+
+.with-roda-footer .roda-pedal[aria-pressed="true"] {
+  border-color: currentColor;
+}

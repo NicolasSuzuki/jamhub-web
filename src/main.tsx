@@ -8,6 +8,11 @@ import './style.css';
 
 const callback = location.pathname === '/callback';
 const pilot = callback || location.pathname === '/spotify';
+if (import.meta.env.PROD && !pilot && location.pathname === '/' && 'serviceWorker' in navigator) {
+  void navigator.serviceWorker.register('/sw.js', {updateViaCache: 'none'}).catch(() => {
+    console.warn('Não foi possível preparar o JamHub para uso offline.');
+  });
+}
 const clientId = import.meta.env.VITE_SPOTIFY_CLIENT_ID?.trim() ?? '';
 const params = new URLSearchParams(location.search);
 if (callback) history.replaceState(null, '', '/spotify');

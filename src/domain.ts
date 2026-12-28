@@ -91,25 +91,64 @@ export function sourceLinks(title: string, artist: string) {
 }
 export const newSong = (title: string, artist: string, playlist: string): Song => ({ id:songKey(title,artist), title:title.trim(), artist:artist.trim(), playlists:[playlist], groups:[], status:'Quero tocar', lastPlayed:null });
 // RFC 4180-style CSV, also accepts semicolon delimiter and BOM. Quoted newlines are preserved.
-export function parseCsv(text: string): string[][] {
+function csvRecords(text: string) {
   text = text.replace(/^\uFEFF/, '');
+  const start = Math.max(0, text.search(/\S/));
   let first = '', quoted = false;
-  for (let i=0;i<text.length;i++) { const c=text[i]; if(c==='"') { if(quoted && text[i+1]==='"') {i++;continue;} quoted=!quoted; } else if(!quoted && (c==='\n'||c==='\r')) break; else if(!quoted) first+=c; }
+  for (let i=start;i<text.length;i++) { const c=text[i]; if(c==='"') { if(quoted && text[i+1]==='"') {i++;continue;} quoted=!quoted; } else if(!quoted && (c==='\n'||c==='\r')) break; else if(!quoted) first+=c; }
   const sep = (first.match(/;/g)?.length??0) > (first.match(/,/g)?.length??0) ? ';' : ',';
-  const rows:string[][]=[]; let row:string[]=[], field='', inQuotes=false;
-  for(let i=0;i<text.length;i++) {const c=text[i]; if(c==='"') {if(inQuotes && text[i+1]==='"'){field+='"';i++;} else if(inQuotes || field==='') inQuotes=!inQuotes; else field+=c;} else if(!inQuotes && c===sep){row.push(field);field='';} else if(!inQuotes && (c==='\n'||c==='\r')){if(c==='\r'&&text[i+1]==='\n')i++;row.push(field);if(row.some(x=>x.trim()))rows.push(row);row=[];field='';} else field+=c;}
+  const rows: {line:number; row:string[]}[] = [];
+  let row:string[]=[], field='', inQuotes=false, line=1, firstLine=1;
+  function finishRow() {
+    row.push(field);
+    rows.push({line:firstLine, row});
+    row=[]; field=''; firstLine=line;
+  }
+  for(let i=0;i<text.length;i++) {
+    const c=text[i];
+    if(c==='"') {
+      if(inQuotes && text[i+1]==='"'){field+='"';i++;}
+      else if(inQuotes || field==='') inQuotes=!inQuotes;
+      else field+=c;
+    } else if(!inQuotes && c===sep){row.push(field);field='';}
+    else if(c==='\n'||c==='\r'){
+      const newline = c==='\r' && text[i+1]==='\n' ? c+text[++i] : c;
+      line++;
+      if(inQuotes) field+=newline;
+      else finishRow();
+    } else field+=c;
+  }
   if(inQuotes) throw new Error('CSV inválido: aspas não fechadas.');
-  row.push(field); if(row.some(x=>x.trim()))rows.push(row);return rows;
+  if(text && !/[\r\n]$/.test(text)) finishRow();
+  return rows;
+}
+export function parseCsv(text: string): string[][] {
+  return csvRecords(text).map(record=>record.row).filter(row=>row.some(x=>x.trim()));
 }
 export function csvTrackRows(text:string, playlist:string) {
-  const [header,...rows]=parseCsv(text); if(!header)throw new Error('Arquivo vazio.');
+  const rows=csvRecords(text);
+  const heading=rows.find(record=>record.row.some(x=>x.trim()));
+  if(!heading)throw new Error('Arquivo vazio.');
+  const header=heading.row;
   const cols=header.map(normalize); const find=(names:string[])=>cols.findIndex(c=>names.includes(c));
   const ti=find(['track name','track','song','song name','title','name','musica','titulo','nome da faixa','track_name']);
   const ai=find(['artist name(s)','artist name','artists','artist','artista','artistas','nome do artista','artist_name']);
   if(ti<0||ai<0)throw new Error('CSV precisa de colunas de música e artista (ex.: Track Name e Artist Name(s)).');
-  let skipped=0;const tracks:{song:Song; row:string[]}[]=[];
-  for(const row of rows){const title=row[ti]?.trim(),artist=row[ai]?.trim();if(!title||!artist){skipped++;continue;} tracks.push({song:newSong(title,artist,playlist),row});}
-  return {tracks,cols,skipped};
+  const diagnostics:{line:number; reason:string}[]=[];
+  const tracks:{song:Song; row:string[]}[]=[];
+  for(const record of rows){
+    if(record===heading) continue;
+    const {row,line}=record;
+    const title=row[ti]?.trim(),artist=row[ai]?.trim();
+    if(!title||!artist){
+      const reason = !row.some(x=>x.trim()) ? 'Linha vazia' :
+        !title && !artist ? 'Título e artista ausentes' : !title ? 'Título ausente' : 'Artista ausente';
+      diagnostics.push({line,reason});
+      continue;
+    }
+    tracks.push({song:newSong(title,artist,playlist),row});
+  }
+  return {tracks,cols,skipped:diagnostics.length,diagnostics};
 }
 export function importCsv(text:string, playlist:string): {songs:Song[]; skipped:number} {
   const {tracks,skipped}=csvTrackRows(text,playlist);

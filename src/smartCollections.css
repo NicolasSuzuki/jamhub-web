@@ -1,0 +1,15 @@
+.smart-collections form, .smart-collections .collection-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  margin-top: 10px;
+}
+.smart-collections label, .smart-collections .collection-row button:first-child {
+  flex: 1 1 14rem;
+  min-width: 0;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.smart-collections input { display: block; width: 100%; }
