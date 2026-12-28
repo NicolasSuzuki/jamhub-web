@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState} from 'react';
 import type {Song} from './domain';
+import {loadGoal, parseGoal, saveGoal} from './weeklyGoal';
 import {eventKey, practiceSummary, shiftDay, type PracticeEvent} from './practice';
 import trackIcon from './assets/ui/track.svg';
 import './evolution.css';
@@ -11,6 +12,41 @@ const pageSize = 10;
 
 function calendarDate(day: string) {
   return new Date(`${day}T00:00:00.000Z`);
+}
+
+function WeeklyGoal({count}: {count: number}) {
+  const [{goal, error}, setState] = useState(() => loadGoal());
+  const [draft, setDraft] = useState(String(goal ?? ''));
+
+  function update(next: number | null) {
+    if (!saveGoal(next)) {
+      setState({goal, error: 'Não foi possível salvar a alteração neste navegador.'});
+      return;
+    }
+    setState({goal: next, error: ''});
+    setDraft(String(next ?? ''));
+  }
+
+  return <section className="evolution-panel evolution-goal" aria-labelledby="weekly-goal">
+    <h2 id="weekly-goal">Meta semanal</h2>
+    <span>Músicas distintas praticadas de segunda a domingo</span>
+    <strong role="status">{goal === null ? 'Sem meta definida' :
+      `${count} de ${goal} · ${count >= goal ? 'Meta atingida!' : 'Em andamento'}`}</strong>
+    {goal !== null && <progress aria-label="Progresso da meta semanal" value={Math.min(count, goal)} max={goal} />}
+    <form onSubmit={event => {
+      event.preventDefault();
+      const next = parseGoal(draft);
+      if (next === null) setState({goal, error: 'Informe um número inteiro positivo.'});
+      else update(next);
+    }}>
+      <label htmlFor="weekly-target">Músicas por semana</label>
+      <input id="weekly-target" type="text" inputMode="numeric" required value={draft}
+        onChange={event => setDraft(event.target.value)} />
+      <button type="submit">{goal === null ? 'Definir meta' : 'Salvar meta'}</button>
+      {goal !== null && <button type="button" onClick={() => update(null)}>Desativar</button>}
+    </form>
+    {error && <span role="alert">{error}</span>}
+  </section>;
 }
 
 export default function Evolution({songs, events, today}: {songs: Song[]; events: PracticeEvent[]; today: string}) {
@@ -54,6 +90,7 @@ export default function Evolution({songs, events, today}: {songs: Song[]; events
       </dl>
       {history.length === 0 && <p className="evolution-empty">Marque <strong>Toquei hoje</strong> em uma música para começar seu histórico.</p>}
     </section>
+    <WeeklyGoal count={(period === 'week' ? summary : practiceSummary(events, today, 'week')).ranking.size} />
     <section className="evolution-panel evolution-calendar" aria-labelledby="evolution-calendar">
       <div className="evolution-calendar-heading">
         <h2 id="evolution-calendar">Calendário de prática</h2>

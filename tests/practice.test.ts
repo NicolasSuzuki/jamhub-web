@@ -1,12 +1,39 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {parseLibraryBackup, serializeBackup} from '../src/backup.ts';
-import {newSong} from '../src/domain.ts';
+import {mergeSongs, newSong, suggest} from '../src/domain.ts';
+import {dueReviews} from '../src/practice.ts';
 import {localDay, mergeEvents, practiceSummary, shiftDay, validateEvents, type PracticeEvent} from '../src/practice.ts';
 
 const first = newSong('Faixa A', 'Artista', 'Playlist');
 const second = newSong('Faixa B', 'Artista', 'Playlist');
 const songs = [first, second];
+
+test('avaliação vence no dia local e uma prática nova encerra o prazo anterior', () => {
+  for (const reviewDays of [1, 3, 7] as const) {
+    const day = '2026-12-31';
+    const rated = {...practice(day), reviewDays};
+    const due = shiftDay(day, reviewDays);
+    assert.equal(dueReviews([rated], shiftDay(due, -1)).size, 0);
+    assert.equal(dueReviews([rated], due).get(first.id), due);
+    assert.equal(dueReviews([practice(due), rated], '2027-02-01').size, 0);
+  }
+});
+
+test('reimportação e backup preservam a prioridade de revisão sem duplicar práticas', () => {
+  const day = '2026-12-31';
+  const rated = {...practice(day), reviewDays: 1 as const};
+  const library = mergeSongs(mergeSongs(songs, songs), songs);
+  const restored = parseLibraryBackup(serializeBackup(library, [rated]));
+  const merged = mergeEvents([practice(day)], restored.events);
+  assert.deepEqual(merged, [rated]);
+  const pool = restored.songs.map(song => ({...song, status: 'Dominada' as const,
+    lastPlayed: song.id === first.id ? rated.recordedAt : null}));
+  const due = dueReviews(merged, '2027-01-02');
+  assert.equal(suggest(pool, 'Todos', 'review', undefined, undefined, undefined, due)?.id, first.id);
+  assert.equal(suggest(pool, 'Todos', 'review', undefined, undefined, new Set([first.id]), due)?.id, second.id);
+  assert.deepEqual(validateEvents([{...rated, reviewDays: 5}], library), [practice(day)]);
+});
 
 function practice(day: string, songId = first.id, recordedAt = `${day}T12:00:00.000Z`): PracticeEvent {
   return {kind: 'practice', songId, localDate: day, recordedAt};

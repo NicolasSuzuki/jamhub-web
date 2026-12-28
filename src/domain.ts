@@ -188,6 +188,7 @@ function practiceOrder(song: Song) {
 export function suggest(
   songs: Song[], group: Group | 'Todos', mode: SuggestionMode,
   current?: string, random = Math.random, shown?: ReadonlySet<string>,
+  due?: ReadonlyMap<string, string>,
 ): Song | undefined {
   let pool = songs.filter(song => (group === 'Todos' || song.groups.includes(group))
     && (mode === 'any' || (mode === 'discover' ? song.status !== 'Dominada' : isReviewEligible(song))));
@@ -199,6 +200,9 @@ export function suggest(
 
   // Review the oldest practice first within the remaining round.
   const oldestFirst = (a: Song, b: Song) => {
+    const aDue = due?.get(a.id);
+    const bDue = due?.get(b.id);
+    if (aDue !== bDue) return !aDue ? 1 : !bDue || aDue < bDue ? -1 : 1;
     const first = practiceOrder(a);
     const second = practiceOrder(b);
     return first === second ? 0 : first - second;

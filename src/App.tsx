@@ -2,12 +2,17 @@ import {Fragment, useMemo, useEffect, useRef, useState} from 'react';
 import {STATUSES, favoriteForSave, filterSongs, isReviewEligible, links, listeningSearchLinks, mergeSongs, newSong, sourceLinks, suggest, type Song, type Status, type SuggestionMode} from './domain';
 import {loadLibrary, recoverLibrary, saveLibrary, type Library, type LibraryRead} from './storage';
 import {createRodaToken, discardRodaView, emptyRodaRevision, loadRoda, reconcileRoda, sameRodaRevision, saveRoda, type Roda, type RodaState} from './roda';
-import {localDay, type PracticeEvent} from './practice';
+import {dueReviews, localDay, shiftDay, type PracticeEvent, type ReviewDays} from './practice';
+import './review-rating.css';
+import {RodaPlanner} from './RodaPlanner';
 import {orderRoda, recommendSongs, rodaCandidates, rodaDuration, type RodaOrder} from './roda-queue';
+import {RodaSetlist} from './RodaSetlist';
+import {resolveSetlist} from './roda-setlist';
 import {analyzeGroupCsv, prepareGroupCsvImport, type GroupCsvAnalysis} from './csv-group-import';
 import {GroupBadge, GroupManagement, GroupPicker, SongGroupEditor} from './GroupControls';
 import {applyGroupAssociation, groupUsage, orderGroups, removeGroup, visibleSelection, type CustomGroup} from './groups';
 import Evolution from './Evolution';
+import RodaWakeLock from './RodaWakeLock';
 import BackupPanel from './BackupPanel';
 import {AboutSong, MusicMetadataImport} from './MusicMetadataPanel';
 import {Discovery} from './Discovery';
@@ -143,7 +148,7 @@ export default function App({showImport = false, initialLibrary = false, initial
   const suggestionRounds = useRef(new Map<SuggestionMode, {scope: string; shown: Set<string>}>());
   const [{roda, revision: rodaRevision, error: rodaError}, setRodaState] = useState<RodaState>(() => libraryReady ? loadRoda(songs, rodaScope) : {});
   const [rodaNotice, setRodaNotice] = useState('');
-  const [rodaConfig, setRodaConfig] = useState<{filters: typeof emptyFilters; order: RodaOrder}>();
+  const [rodaConfig, setRodaConfig] = useState<{filters: typeof emptyFilters; order: RodaOrder; ids?: string[]}>();
   const rodaConfigDialog = useRef<HTMLDialogElement>(null);
   const rodaConfigTrigger = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -164,7 +169,10 @@ export default function App({showImport = false, initialLibrary = false, initial
   const active = songs.find(s => s.id === selected);
   const playlists = [...new Set(songs.flatMap(s => s.playlists))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const filters = tab === 'home' ? homeFilters : tab === 'library' ? libraryFilters : searchFilters;
-  const rodaPool = useMemo(() => rodaConfig ? rodaCandidates(songs, rodaConfig.filters) : [], [songs, rodaConfig]);
+  const {filters: rodaFilters, order: rodaOrder, ids: editedIds} = rodaConfig ?? {};
+  const orderedPool = useMemo(() => rodaFilters && rodaOrder
+    ? orderRoda(rodaCandidates(songs, rodaFilters), rodaOrder) : [], [songs, rodaFilters, rodaOrder]);
+  const rodaPool = useMemo(() => resolveSetlist(orderedPool, editedIds), [orderedPool, editedIds]);
   const setFilters = tab === 'home' ? setHomeFilters : tab === 'library' ? setLibraryFilters : setSearchFilters;
   const {query, groupIds, includeUngrouped, status, playlist: playlistFilter, onlySavedCharts} = filters;
   const localLibraryView = tab === 'library' && !(showSpotify && spotifySession);
@@ -187,6 +195,15 @@ export default function App({showImport = false, initialLibrary = false, initial
   const lastPractice = active?.lastPlayed ? Date.parse(active.lastPlayed) : NaN;
   const practicedToday = new Set(events.flatMap(event => event.kind === 'practice' && event.localDate === today ? [event.songId] : []));
   const playedToday = Boolean(active && practicedToday.has(active.id));
+  const todayPractice = playedToday && events.find(event =>
+    event.kind === 'practice' && event.songId === active?.id && event.localDate === today);
+  const rating = todayPractice && todayPractice.kind === 'practice' ? todayPractice.reviewDays : undefined;
+
+  function ratePractice(reviewDays: ReviewDays) {
+    if (!todayPractice) return;
+    const next = latestEvents.current.map(event => event === todayPractice ? {...event, reviewDays} : event);
+    setTrackWriteError(commit(latestSongs.current, next) ? '' : 'Não foi possível salvar a avaliação. Tente novamente.');
+  }
   const advancedFilterCount = Number(Boolean(playlistFilter)) + Number(groupIds.length > 0 || includeUngrouped)
     + Number(status !== 'Todos') + Number(onlySavedCharts) + Number(Boolean(decade));
   const hasFilters = Boolean(query.trim() || advancedFilterCount);
@@ -541,7 +558,8 @@ export default function App({showImport = false, initialLibrary = false, initial
     const previous = suggestionRounds.current.get(mode);
     const shown = previous?.scope === scope ? previous.shown : new Set<string>();
     suggestionRounds.current.set(mode, {scope, shown});
-    const song = suggest(visible, 'Todos', mode, selected, undefined, shown);
+    const song = suggest(visible, 'Todos', mode, selected, undefined, shown,
+      mode === 'review' ? dueReviews(events, localDay(new Date())) : undefined);
     const fromSuggestion = from === 'track' || from === 'card';
     if (fromSuggestion && song?.id === selected) {
       setSuggestionNotice({origin: from, scope, text: 'Esta é a única faixa elegível. Ajuste os filtros para ver outras opções.'});
@@ -616,14 +634,13 @@ export default function App({showImport = false, initialLibrary = false, initial
   }
 
   function changeRodaFilters(patch: Partial<typeof emptyFilters>) {
-    setRodaConfig(previous => previous && {...previous, filters: {...previous.filters, ...patch}});
+    setRodaConfig(previous => previous && {order: previous.order, filters: {...previous.filters, ...patch}});
   }
 
   function beginConfiguredRoda() {
     if (roda || !rodaConfig || !rodaPool.length) return;
-    const candidates = orderRoda(rodaPool, rodaConfig.order);
     const groupNames = [...rodaConfig.filters.groupIds.map(groupNameById), ...(rodaConfig.filters.includeUngrouped ? ['Sem grupo'] : [])];
-    if (!storeRoda({ids: candidates.map(song => song.id), index: 0,
+    if (!storeRoda({ids: rodaPool.map(song => song.id), index: 0,
       label: groupNames.join(', ') || rodaConfig.filters.playlist || 'Repertório', sessionId: createRodaToken()})) return;
     rodaConfigTrigger.current = null;
     rodaConfigDialog.current?.close();
@@ -631,7 +648,7 @@ export default function App({showImport = false, initialLibrary = false, initial
     setMessage('');
     setTab('home');
     if (!mobile) setDockOpen(true);
-    choose(candidates[0], {keepRoda: true, openMobileTrack: mobile, rodaAdvance: true});
+    choose(rodaPool[0], {keepRoda: true, openMobileTrack: mobile, rodaAdvance: true});
   }
 
   function advanceRoda() {
@@ -842,6 +859,7 @@ export default function App({showImport = false, initialLibrary = false, initial
           <span className="roda-context"><strong>Modo roda</strong><span>{currentRoda.label}</span></span>
           <strong>{currentRoda.index + 1} de {currentRoda.ids.length}</strong>
         </p>
+        <RodaWakeLock />
         <button className="roda-close" onClick={closeRodaTrack}>Fechar<span className="sr-only"> ficha</span></button>
       </div>
       <progress value={currentRoda.index + 1} max={currentRoda.ids.length} aria-label="Posição na roda" />
@@ -863,6 +881,14 @@ export default function App({showImport = false, initialLibrary = false, initial
     </div>
     {alternateCharts}
     {performanceActions}
+    {!currentRoda && todayPractice && <div className="review-rating" role="group" aria-label="Avaliação opcional da prática">
+      <span>Como foi tocar hoje? (opcional)</span>
+      {([1, 3, 7] as const).map(days => <button key={days} type="button" aria-pressed={rating === days}
+        onClick={() => ratePractice(days)}>
+        {days === 1 ? 'Difícil' : days === 3 ? 'Boa' : 'Fácil'} · {days === 1 ? '1 dia' : days + ' dias'}
+      </button>)}
+      <span role="status">{rating && 'Revisar em ' + practiceDate.format(new Date(shiftDay(today, rating) + 'T12:00:00'))}</span>
+    </div>}
     {trackWriteError && <p className="form-feedback error" role="alert">{trackWriteError}</p>}
     {mobile && canSuggestAnother && currentSuggestionNotice?.origin === 'track' && <p className="form-feedback" role="status">{currentSuggestionNotice.text}</p>}
     {!currentRoda && !(hasHomeTrack && playedToday) && practiceHistory}
@@ -1337,15 +1363,18 @@ export default function App({showImport = false, initialLibrary = false, initial
           <label>Playlist<select value={rodaConfig.filters.playlist} onChange={event => changeRodaFilters({playlist: event.target.value})}><option value="">Todas as playlists</option>{playlists.map(name => <option key={name}>{name}</option>)}</select></label>
           <label>Domínio<select value={rodaConfig.filters.status} onChange={event => changeRodaFilters({status: event.target.value as Status | 'Todos'})}><option>Todos</option>{STATUSES.map(value => <option key={value}>{value}</option>)}</select></label>
           <label className="roda-config-checkbox"><input type="checkbox" checked={rodaConfig.filters.onlySavedCharts} onChange={event => changeRodaFilters({onlySavedCharts: event.target.checked})}/>Só com cifra salva</label>
-          <label>Ordem<select value={rodaConfig.order} onChange={event => setRodaConfig({...rodaConfig, order: event.target.value as RodaOrder})}>
+          <label>Ordem<select value={rodaConfig.order} onChange={event => setRodaConfig({filters: rodaConfig.filters, order: event.target.value as RodaOrder})}>
             <option value="smart">Inteligente</option>
             <option value="original">Ordem original</option><option value="varied">Variada</option><option value="least-recent">Menos recentemente praticadas</option>
           </select></label>
           {rodaConfig.order === 'smart' && <small>Alterna artistas e prioriza músicas que você domina ou tem cifra salva. No empate, prefere as que você não toca há mais tempo.</small>}
+          {orderedPool.length > 0 && <RodaSetlist songs={rodaPool} edited={Boolean(editedIds)}
+            onChange={ids => setRodaConfig({...rodaConfig, ids})} />}
           {duration && <small role="status">{duration}</small>}
+          <RodaPlanner songs={rodaPool} />
         </div>
         {rodaError && <p className="form-feedback error" role="alert">{rodaError}</p>}
-        <div className="roda-config-footer"><p role="status">{rodaPool.length ? songCount(rodaPool.length) + ' na roda' : 'Nenhuma música com esses filtros.'}</p>
+        <div className="roda-config-footer"><p role="status">{rodaPool.length ? songCount(rodaPool.length) + ' na roda' : editedIds ? 'Setlist vazio.' : 'Nenhuma música com esses filtros.'}</p>
           <button className="primary" disabled={Boolean(roda) || !rodaPool.length} onClick={beginConfiguredRoda}>Começar roda</button></div>
       </>}
     </dialog>

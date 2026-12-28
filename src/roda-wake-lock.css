@@ -1,0 +1,11 @@
+.roda-header-row:has(.roda-wake-lock) { flex-wrap: wrap; }
+.roda-header-row:has(.roda-wake-lock) > p { flex-basis: 10rem; }
+.roda-header-row .roda-wake-lock {
+  min-height: var(--touch-target);
+  padding: 4px var(--space-8);
+  display: grid;
+  justify-items: center;
+  white-space: normal;
+}
+.roda-wake-lock[aria-pressed="true"] { border-color: currentColor; color: var(--category-purple-text); }
+.roda-wake-lock:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

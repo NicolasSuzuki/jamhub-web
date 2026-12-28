@@ -1,7 +1,8 @@
 import {STATUSES, type Song, type Status} from './domain.ts';
 
+export type ReviewDays = 1 | 3 | 7;
 export type PracticeEvent =
-  | {kind: 'practice'; songId: string; localDate: string; recordedAt: string}
+  | {kind: 'practice'; songId: string; localDate: string; recordedAt: string; reviewDays?: ReviewDays}
   | {kind: 'status'; id: string; songId: string; localDate: string; recordedAt: string; from: Status; to: Status};
 
 export function localDay(date: Date) {
@@ -13,6 +14,22 @@ export function shiftDay(day: string, days: number) {
   const date = new Date(`${day}T00:00:00.000Z`);
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
+}
+
+export function dueReviews(events: readonly PracticeEvent[], today: string) {
+  const latest = new Map<string, Extract<PracticeEvent, {kind: 'practice'}>>();
+  for (const event of events) {
+    if (event.kind === 'practice' && event.localDate > (latest.get(event.songId)?.localDate ?? '')) {
+      latest.set(event.songId, event);
+    }
+  }
+  const due = new Map<string, string>();
+  for (const [id, event] of latest) {
+    if (!event.reviewDays) continue;
+    const date = shiftDay(event.localDate, event.reviewDays);
+    if (date <= today) due.set(id, date);
+  }
+  return due;
 }
 
 function isDay(value: unknown): value is string {
@@ -37,8 +54,11 @@ export function validateEvents(value: unknown, songs: readonly Song[]): Practice
       new Date(recordedAt).toISOString() !== recordedAt) throw new Error('Histórico de prática inválido.');
     const base = {songId, localDate, recordedAt};
     let event: PracticeEvent;
-    if (row.kind === 'practice') event = {kind: 'practice', ...base};
-    else if (row.kind === 'status' && typeof row.id === 'string' && /^[\da-f]{32}$/.test(row.id) &&
+    if (row.kind === 'practice') {
+      event = {kind: 'practice', ...base};
+      const days = row.reviewDays;
+      if (days === 1 || days === 3 || days === 7) event.reviewDays = days;
+    } else if (row.kind === 'status' && typeof row.id === 'string' && /^[\da-f]{32}$/.test(row.id) &&
       row.from && row.to && row.from !== row.to && STATUSES.includes(row.from) && STATUSES.includes(row.to)) {
       event = {kind: 'status', id: row.id, ...base, from: row.from, to: row.to};
     } else throw new Error('Histórico de prática inválido.');
@@ -59,7 +79,12 @@ export function mergeEvents(current: readonly PracticeEvent[], incoming: readonl
        existing.recordedAt !== event.recordedAt || existing.from !== event.from || existing.to !== event.to)) {
       throw new Error('O mesmo identificador aparece em mudanças de status diferentes.');
     }
-    if (!existing || (event.kind === 'practice' && event.recordedAt < existing.recordedAt)) merged.set(key, event);
+    if (!existing) merged.set(key, event);
+    else if (existing.kind === 'practice' && event.kind === 'practice') {
+      const first = event.recordedAt < existing.recordedAt ? event : existing;
+      const reviewDays = existing.reviewDays ?? event.reviewDays;
+      merged.set(key, reviewDays ? {...first, reviewDays} : first);
+    }
   }
   return [...merged.values()];
 }
