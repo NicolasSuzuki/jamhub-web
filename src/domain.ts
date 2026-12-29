@@ -1,10 +1,12 @@
 import type {StoredMusicMetadata} from './music-metadata.ts';
+import type {Preparation} from './preparation.ts';
 
 export const GROUPS = ['Clássicos e MPB', 'Emo e Rock', 'Internacional'] as const;
 export const STATUSES = ['Quero tocar', 'Aprendendo', 'Dominada'] as const;
 export type Group = string;
 export type Status = typeof STATUSES[number];
 export type Song = { id: string; title: string; artist: string; playlists: string[]; groups: Group[]; status: Status;
+  preparation?: Preparation;
   lastPlayed: string | null; favoriteUrl?: string; musicMetadata?: StoredMusicMetadata };
 export type SongFilters = { query: string; status: Status | 'Todos'; playlist: string; onlySavedCharts: boolean } &
   ({groupIds: readonly string[]; includeUngrouped: boolean; group?: never} |

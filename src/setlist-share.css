@@ -1,0 +1,5 @@
+.setlist-share { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.setlist-share button { flex: 1 1 170px; padding: 6px 10px; }
+.setlist-share :is(small, ul) { flex-basis: 100%; min-width: 0; }
+.setlist-share ul { margin: 0; padding-left: 22px; max-height: 22dvh; overflow: auto; }
+.setlist-share :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

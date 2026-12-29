@@ -16,7 +16,7 @@ export function removableDemoSongs(current: readonly Song[], demo: readonly Song
     return example && song.playlists.length === 1 && song.playlists[0] === example.playlists[0] &&
       song.title === example.title && song.artist === example.artist && song.status === example.status &&
       song.groups.length === 0 && song.lastPlayed === example.lastPlayed && song.favoriteUrl === example.favoriteUrl &&
-      song.musicMetadata === undefined;
+      song.musicMetadata === undefined && !song.preparation;
   }).map(song => song.id));
 }
 
@@ -43,6 +43,7 @@ export function prepareBackupMerge(current: readonly Song[], incoming: readonly 
       lastPlayed: Number.isFinite(backupPractice) && (!Number.isFinite(localPractice) || backupPractice > localPractice)
         ? song.lastPlayed : local.lastPlayed,
       favoriteUrl: local.favoriteUrl ?? song.favoriteUrl,
+      ...(!local.preparation && song.preparation ? {preparation: song.preparation} : {}),
       ...(musicMetadata ? {musicMetadata} : {}),
     });
   }
@@ -83,8 +84,9 @@ export function prepareLibraryBackupMerge(current: MergeLibrary, incoming: Merge
   const events = mergeEvents(current.events ?? [], incoming.events ?? []);
   return {...prepareBackupMerge(current.songs, songs), events, groups, remap};
 }
-function backupSong({id, title, artist, playlists, groups, status, lastPlayed, favoriteUrl, musicMetadata}: Song): Song {
-  return {id, title, artist, playlists, groups, status, lastPlayed, favoriteUrl, ...(musicMetadata ? {musicMetadata} : {})};
+function backupSong({id, title, artist, playlists, groups, status, lastPlayed, favoriteUrl, musicMetadata, preparation}: Song): Song {
+  return {id, title, artist, playlists, groups, status, lastPlayed, favoriteUrl,
+    ...(musicMetadata ? {musicMetadata} : {}), ...(preparation ? {preparation} : {})};
 }
 
 function validateLibrary(value: unknown): Song[] {
@@ -101,7 +103,8 @@ export function serializeBackup(songs: readonly Song[], events?: readonly Practi
   const library = validateLibrary(songs);
   if (groups !== undefined) {
     if (!isGroupCatalog(groups) || !validAssociations(library, groups)) throw new Error('O backup contém grupos inválidos.');
-    return JSON.stringify({format, version: 3, groups, songs: library, events: validateEvents(events ?? [], library)});
+    const catalog = groups.map(({id, name, color}) => ({id, name, color}));
+    return JSON.stringify({format, version: 3, groups: catalog, songs: library, events: validateEvents(events ?? [], library)});
   }
   if (!validAssociations(library, legacyGroups())) throw new Error('O backup contém dados de repertório inválidos.');
   return JSON.stringify(events === undefined

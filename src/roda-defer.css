@@ -1,0 +1,9 @@
+.roda-footer button.roda-defer {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  min-width: 0;
+}
+
+.track-dialog .roda-footer:has(.ac-next-roda) button.roda-defer {
+  grid-row: 3;
+}

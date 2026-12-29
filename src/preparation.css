@@ -1,0 +1,16 @@
+.jh-preparation { min-width: 0; overflow-wrap: anywhere; }
+.jh-preparation form, .jh-preparation label, section.jh-preparation {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.jh-preparation form, section.jh-preparation { padding-block: 12px; }
+.jh-preparation :is(input, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+}
+.jh-preparation textarea { resize: vertical; }
+section.jh-preparation > div { white-space: pre-wrap; }
+section.jh-preparation [role="status"] { border-inline-start: 3px solid currentColor; padding-inline-start: 10px; }

@@ -2,6 +2,7 @@ import {useEffect, useMemo, useState} from 'react';
 import {listeningSearchLinks, type Song} from './domain';
 import {discover, discoverySeeds, outsideLibrary, type PickTrack} from './listenbrainz';
 import {IdentifyBatch} from './IdentifyBatch';
+import {nextArtists, readRotation, recordArtists} from './artist-rotation';
 import type {SaveRecording} from './identify-batch';
 
 export function Discovery({songs, open, save}: {songs: Song[]; open: (song: Song, trigger: HTMLButtonElement) => void; save: SaveRecording}) {
@@ -14,12 +15,14 @@ export function Discovery({songs, open, save}: {songs: Song[]; open: (song: Song
   useEffect(() => () => pending?.abort(), [pending]);
   const options = seeds.length ? seeds : songs;
   const selected = options.find(song => song.id === choice);
-  const base = selected ? [selected] : seeds.slice(0, 3);
+  const [rotation, setRotation] = useState(() => readRotation());
+  const base = selected ? [selected] : nextArtists(seeds, rotation);
   const picks = tracks && outsideLibrary(tracks, songs);
 
   async function search() {
     const controller = new AbortController();
     setPending(controller);
+    if (!selected) setRotation(recordArtists(rotation, base));
     setError('');
     setTracks(undefined);
     const timer = setTimeout(() => controller.abort(), 30000);
@@ -51,7 +54,7 @@ export function Discovery({songs, open, save}: {songs: Song[]; open: (song: Song
         <p>Use a identificação em lote acima ou abra a ficha em Detalhes da faixa → Álbum, ano e duração para ativar o acesso ou escolher uma gravação.</p>
         <button disabled={!selected} onClick={event => selected && open(selected, event.currentTarget)}>Abrir ficha</button>
       </> : <>
-        <p>Com base em {base.map(song => song.musicMetadata!.artist).join(', ')}. Ao buscar, só os identificadores das gravações escolhidas vão do seu repertório para o ListenBrainz.</p>
+        <p><span aria-live="polite">Próxima busca com {base.map(song => song.musicMetadata!.artist).join(', ')}.</span> Ao buscar, só os identificadores das gravações escolhidas vão do seu repertório para o ListenBrainz.</p>
         <button className="primary" disabled={!!pending} onClick={search}>{pending ? 'Buscando…' : 'Buscar sugestões'}</button>
         <small role="status">{error || (picks && (picks.length ? 'Fora do seu repertório · ListenBrainz' : 'Nenhuma novidade encontrada. Tente outro artista.'))}</small>
         {picks?.map(track => {

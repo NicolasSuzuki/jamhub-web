@@ -5,6 +5,17 @@ import {legacyGroups, type CustomGroup} from '../src/groups.ts';
 import type {PracticeEvent} from '../src/practice.ts';
 import {newSong, type Song} from '../src/domain.ts';
 
+test('preparo sobrevive ao backup e protege a demo sem substituir anotações locais', () => {
+  const song = newSong('Teste', 'Artista', 'Demo');
+  const annotated = {...song, preparation: {note: 'Revisar entrada', capo: '2'}};
+  const restored = parseLibraryBackup(serializeBackup([annotated], [], [])).songs;
+  assert.deepEqual(restored[0].preparation, annotated.preparation);
+  assert.deepEqual(prepareBackupMerge([song], restored).songs[0].preparation, annotated.preparation);
+  const local = {...song, preparation: {note: 'Local'}};
+  assert.deepEqual(prepareBackupMerge([local], restored).songs[0].preparation, local.preparation);
+  assert.equal(removableDemoSongs(restored, [song]).size, 0);
+});
+
 const practiced: Song = {
   ...newSong('Coração', 'João', 'Favoritas'),
   playlists: ['Favoritas', 'Violão'],

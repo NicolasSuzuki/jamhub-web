@@ -1,0 +1,21 @@
+.practice-timer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.practice-timer strong { margin-right: auto; }
+.practice-timer [role="timer"] {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  color: var(--green);
+}
+.practice-timer button { min-height: 44px; padding-inline: 10px; }
+.practice-timer button:focus-visible { outline: 2px solid var(--green); }
+
+@media (max-width: 540px) {
+  .practice-timer strong { flex-basis: 100%; }
+  .practice-timer button { flex: 1 0 auto; }
+}

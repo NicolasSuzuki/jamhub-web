@@ -1,15 +1,20 @@
 import {Fragment, useMemo, useEffect, useRef, useState} from 'react';
 import {SmartCollectionsPanel} from './SmartCollectionsPanel';
+import {PracticeTimer} from './PracticeTimer';
 import {STATUSES, favoriteForSave, filterSongs, isReviewEligible, links, listeningSearchLinks, mergeSongs, newSong, sourceLinks, suggest, type Song, type Status, type SuggestionMode} from './domain';
 import {PartialRecovery} from './PartialRecovery';
 import {loadLibrary, recoverLibrary, saveLibrary, type Library, type LibraryRead} from './storage';
-import {createRodaToken, discardRodaView, emptyRodaRevision, loadRoda, reconcileRoda, sameRodaRevision, saveRoda, type Roda, type RodaState} from './roda';
+import {createRodaToken, deferRodaSong, discardRodaView, emptyRodaRevision, loadRoda, reconcileRoda, sameRodaRevision, saveRoda, type Roda, type RodaState} from './roda';
+import './roda-defer.css';
 import {dueReviews, localDay, shiftDay, type PracticeEvent, type ReviewDays} from './practice';
 import './review-rating.css';
 import {RodaPlanner} from './RodaPlanner';
 import {RodaPedal} from './RodaPedal';
+import {readingSize, readingSizes} from './roda-reading';
+import './roda-reading.css';
 import {orderRoda, recommendSongs, rodaCandidates, rodaDuration, type RodaOrder} from './roda-queue';
 import {RodaSetlist} from './RodaSetlist';
+import {SetlistShare} from './SetlistShare';
 import {resolveSetlist} from './roda-setlist';
 import {analyzeGroupCsv, prepareGroupCsvImport, type GroupCsvAnalysis} from './csv-group-import';
 import './csv-diagnostics.css';
@@ -25,6 +30,8 @@ import SpotifyLibrary from './SpotifyLibrary';
 import type {SpotifyLibrarySession} from './spotify';
 import {chartSearchDemo} from './chart-candidates';
 import demoBackup from '../examples/repertoire-default.json?raw';
+import {finishGuide, guideFinished, isDemoSuggestion} from './first-practice';
+import './first-practice.css';
 import {parseBackup, removableDemoSongs} from './backup';
 import brandIcon from './assets/ui/brand.svg';
 const coverArt = Object.values(import.meta.glob('./assets/art/cover-*.jpg', {eager: true, query: '?url', import: 'default'})) as string[];
@@ -34,6 +41,7 @@ import externalIcon from './assets/ui/external.svg';
 import favoriteIcon from './assets/ui/favorite.svg';
 import reviewIcon from './assets/ui/review.svg';
 import rodaIcon from './assets/ui/roda.svg';
+import {PreparationEditor, RodaPreparation} from './PreparationPanel';
 import shuffleIcon from './assets/ui/shuffle.svg';
 import cifraIcon from './assets/ui/source-cifra.svg';
 import ultimateIcon from './assets/ui/source-ultimate.svg';
@@ -121,6 +129,8 @@ export default function App({showImport = false, initialLibrary = false, initial
   const [spotifyQuery, setSpotifyQuery] = useState('');
   const [selected, setSelected] = useState<string>();
   const [suggestionMode, setSuggestionMode] = useState<SuggestionMode>();
+  const [guideDone, setGuideDone] = useState(() => guideFinished());
+  const practiceTrigger = useRef<HTMLButtonElement>(null);
   const [suggestionNotice, setSuggestionNotice] = useState<SuggestionNotice>();
   const [selectionRequest, setSelectionRequest] = useState<{openMobileTrack: boolean; rodaAdvance: boolean}>();
   const [title, setTitle] = useState('');
@@ -413,6 +423,11 @@ export default function App({showImport = false, initialLibrary = false, initial
     return true;
   }
 
+  function dismissPracticeGuide() {
+    finishGuide();
+    setGuideDone(true);
+  }
+
   function recordPractice() {
     if (!active) return;
     const now = new Date();
@@ -423,7 +438,9 @@ export default function App({showImport = false, initialLibrary = false, initial
     const previous = latestSongs.current.find(song => song.id === active.id);
     const last = Date.parse(previous?.lastPlayed ?? '');
     const patch = last > now.getTime() ? {} : {lastPlayed: recordedAt};
-    update(patch, {kind: 'practice', songId: active.id, localDate, recordedAt});
+    if (update(patch, {kind: 'practice', songId: active.id, localDate, recordedAt}) && !guideDone) {
+      dismissPracticeGuide();
+    }
   }
 
   function changeStatus(to: Status) {
@@ -659,6 +676,11 @@ export default function App({showImport = false, initialLibrary = false, initial
     choose(rodaPool[0], {keepRoda: true, openMobileTrack: mobile, rodaAdvance: true});
   }
 
+  function deferCurrentSong() {
+    if (!currentRoda || !nextRodaSong) return;
+    showRodaSong(deferRodaSong(currentRoda), nextRodaSong);
+  }
+
   function advanceRoda(allowFinish = true) {
     if (!roda) return;
     const index = roda.index + 1;
@@ -667,7 +689,11 @@ export default function App({showImport = false, initialLibrary = false, initial
       if (allowFinish) finishRoda('Roda concluída.');
       return;
     }
-    if (!storeRoda({...roda, index})) {
+    showRodaSong({...roda, index}, next);
+  }
+
+  function showRodaSong(queue: Roda, next: Song) {
+    if (!storeRoda(queue)) {
       setFocusTarget('selected-track-title');
       return;
     }
@@ -828,6 +854,8 @@ export default function App({showImport = false, initialLibrary = false, initial
 
   const spotifyAvailable = Boolean(import.meta.env.VITE_SPOTIFY_CLIENT_ID?.trim());
   const lastInRoda = currentRoda && currentRoda.index + 1 === currentRoda.ids.length;
+  const [reading, setReading] = useState(100);
+  const enlarged = currentRoda && reading > 100;
   const nextRodaSong = currentRoda && !lastInRoda ? songs.find(song => song.id === currentRoda.ids[currentRoda.index + 1]) : undefined;
   const alternateCharts = active && alternateChartProviders.length > 0 && <details className="chart-alternatives" key={`chart-alternatives-${active.id}`}>
     <summary>Buscar outras versões</summary>
@@ -848,7 +876,10 @@ export default function App({showImport = false, initialLibrary = false, initial
       {favoriteFeedback && <p id="favorite-feedback" role={favoriteError ? 'alert' : 'status'} className={'form-feedback' + (favoriteError ? ' error' : '')}>{favoriteFeedback}</p>}
     </form>
   </details>;
-  const practiceButton = <button className={playedToday ? 'practice-done' : undefined}
+  const showGuide = !guideDone && canSuggestAnother && active && isDemoSuggestion(active, demoSongs) &&
+    !events.some(event => event.kind === 'practice');
+  const practiceButton = <button ref={practiceTrigger} aria-describedby={showGuide ? 'first-practice-tip' : undefined}
+    className={playedToday ? 'practice-done' : undefined}
     aria-disabled={playedToday || undefined} onClick={recordPractice}>
     {playedToday ? <>Tocada hoje <span aria-hidden="true">✓</span></> : 'Toquei hoje'}
   </button>;
@@ -875,9 +906,17 @@ export default function App({showImport = false, initialLibrary = false, initial
     </div> : null}
     {currentRoda && nextRodaSong && <RodaPedal enabled={pedalEnabled} onChange={setPedalEnabled} onAdvance={() => advanceRoda(false)} />}
     {rodaError && showRodaErrorInTrack && <p className="form-feedback error" role="status">{rodaError}</p>}
-    <div className="selected-meta"><img className="ac-track-cover" src={artFor(active.id)} alt="" />
-      <h2 id="selected-track-title" ref={selectedHeading} tabIndex={-1}>{active.title}</h2>
-      <p className="selected-artist">{active.artist}</p>
+    {currentRoda && <label className="roda-reading">Leitura ampliada
+      <select value={reading} onChange={event => setReading(readingSize(event.target.value))}>
+        {readingSizes.map(size => <option key={size} value={size}>{size}%</option>)}
+      </select>
+    </label>}
+    <div className={enlarged ? 'selected-meta roda-large' : 'selected-meta'}><img className="ac-track-cover" src={artFor(active.id)} alt="" />
+      <h2 id="selected-track-title" ref={selectedHeading} tabIndex={-1}>{enlarged ? <span style={{fontSize: reading + '%'}}>{active.title}</span> : active.title}</h2>
+      <p className="selected-artist">{enlarged ? <span style={{fontSize: reading + '%'}}>{active.artist}</span> : active.artist}</p>
+      {enlarged && nextRodaSong && <div className="roda-reading-next" style={{fontSize: 16 * reading / 100}}>
+        <small>A seguir</small><strong>{nextRodaSong.title}</strong><span>{nextRodaSong.artist}</span>
+      </div>}
       {!hasHomeTrack && !currentRoda && <span className="tag">{active.status}</span>}
     </div>
     {homeFicha && <div className="home-chart-context">
@@ -891,6 +930,13 @@ export default function App({showImport = false, initialLibrary = false, initial
     </div>
     {alternateCharts}
     {performanceActions}
+    {showGuide && <div className="first-practice">
+      <span id="first-practice-tip">Depois de tocar, selecione “Toquei hoje” para registrar a prática e escolher quando revisar.</span>
+      <button type="button" onClick={() => {
+        dismissPracticeGuide();
+        practiceTrigger.current?.focus();
+      }}>Dispensar dica</button>
+    </div>}
     {!currentRoda && todayPractice && <div className="review-rating" role="group" aria-label="Avaliação opcional da prática">
       <span>Como foi tocar hoje? (opcional)</span>
       {([1, 3, 7] as const).map(days => <button key={days} type="button" aria-pressed={rating === days}
@@ -944,6 +990,7 @@ export default function App({showImport = false, initialLibrary = false, initial
         <div className="controls">
           <label>Domínio <select value={active.status} onChange={e => changeStatus(e.target.value as Status)}>{STATUSES.map(s => <option key={s}>{s}</option>)}</select></label>
         </div>
+        <PreparationEditor key={active.id} value={active.preparation} onSave={preparation => update({preparation})} />
         <SongGroupEditor key={active.id} groups={orderedGroups} selected={active.groups} onCreate={saveGroup}
           onSave={ids => update({groups: ids})} />
         <AboutSong key={active.id} song={active} onSave={musicMetadata =>
@@ -951,6 +998,7 @@ export default function App({showImport = false, initialLibrary = false, initial
           update({musicMetadata})} />
       </details>
     </div>
+    {currentRoda && <RodaPreparation current={active.preparation} next={nextRodaSong?.preparation} />}
     {currentRoda && !lastInRoda && <button className="end-roda" onClick={() => finishRoda('Roda encerrada.')}>Encerrar roda</button>}
   </>;
   const trackPanel = active && <section className={`panel selected${currentRoda ? ' with-roda-footer' : ''}`} aria-labelledby="selected-track-title">
@@ -961,7 +1009,8 @@ export default function App({showImport = false, initialLibrary = false, initial
         <span>{lastInRoda ? 'Concluir roda' : 'Próxima música'}</span>
         {!lastInRoda && <span aria-hidden="true">→</span>}
       </button>
-      {hasDockTrack && nextRodaSong && <div className="ac-next-roda"><img src={artFor(nextRodaSong.id)} alt="" /><span><small>A seguir</small><strong>{nextRodaSong.title}</strong><span>{nextRodaSong.artist}</span></span></div>}
+      <button type="button" className="roda-defer" disabled={!nextRodaSong} onClick={deferCurrentSong}>Deixar para o final</button>
+      {!enlarged && hasDockTrack && nextRodaSong && <div className="ac-next-roda"><img src={artFor(nextRodaSong.id)} alt="" /><span><small>A seguir</small><strong>{nextRodaSong.title}</strong><span>{nextRodaSong.artist}</span></span></div>}
     </div>}
   </section>;
 
@@ -1153,6 +1202,7 @@ export default function App({showImport = false, initialLibrary = false, initial
           </button>
         </div>
       </section>)}
+      <PracticeTimer visible={tab === 'home' && libraryReady} />
       {tab === 'home' && libraryReady && songs.length > 0 && !roda &&
         <Discovery songs={songs} save={(target, musicMetadata) => {
           const current = latestSongs.current.find(song => song.id === target.id);
@@ -1400,6 +1450,8 @@ export default function App({showImport = false, initialLibrary = false, initial
             <option value="original">Ordem original</option><option value="varied">Variada</option><option value="least-recent">Menos recentemente praticadas</option>
           </select></label>
           {rodaConfig.order === 'smart' && <small>Alterna artistas e prioriza músicas que você domina ou tem cifra salva. No empate, prefere as que você não toca há mais tempo.</small>}
+          <SetlistShare songs={rodaPool} getCandidates={() => rodaCandidates(songs, emptyFilters)}
+            onApply={ids => setRodaConfig({filters: emptyFilters, order: 'original', ids})} />
           {orderedPool.length > 0 && <RodaSetlist songs={rodaPool} edited={Boolean(editedIds)}
             onChange={ids => setRodaConfig({...rodaConfig, ids})} />}
           {duration && <small role="status">{duration}</small>}

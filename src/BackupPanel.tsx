@@ -1,4 +1,5 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
+import {shareBackup} from './share-backup';
 import {maxBackupBytes, parseLibraryBackup, prepareLibraryBackupMerge, serializeBackup} from './backup';
 import {listRecoveryCopies, loadLibrary, readRecoveryCopy, type Library, type LibraryRead} from './storage';
 
@@ -54,7 +55,7 @@ export default function BackupPanel({library, onRestore}: Props) {
     if (pending) reviewHeading.current?.focus();
   }, [pending]);
 
-  function downloadBackup() {
+  async function exportBackup(action: 'download' | 'share') {
     const saved = loadLibrary();
     if (saved.status !== 'ready') {
       setFeedback({text: saved.error, error: true});
@@ -63,7 +64,19 @@ export default function BackupPanel({library, onRestore}: Props) {
     try {
       const blob = new Blob([serializeBackup(saved.songs, saved.events, saved.groups)], {type: 'application/json'});
       if (blob.size > maxBackupBytes) throw new Error('O backup excede o limite de 20 MB.');
-      downloadJson(blob, `jamhub-backup-${new Date().toISOString().slice(0, 10)}.json`);
+      const filename = `jamhub-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      if (action === 'share') {
+        const result = await shareBackup(navigator, blob, filename);
+        const messages = {
+          shared: 'Backup entregue ao sistema para compartilhamento.',
+          cancelled: 'Compartilhamento cancelado.',
+          unsupported: 'Este navegador não permite compartilhar o arquivo JSON. Use “Exportar backup” para baixá-lo.',
+          failed: 'Não foi possível compartilhar. Use “Exportar backup” para baixar o arquivo.',
+        };
+        setFeedback({text: messages[result], error: result === 'failed'});
+        return;
+      }
+      downloadJson(blob, filename);
       setFeedback({text: 'Download do backup solicitado ao navegador.'});
     } catch (error) {
       setFeedback({text: error instanceof Error ? error.message : 'Não foi possível exportar o backup.', error: true});
@@ -133,10 +146,13 @@ export default function BackupPanel({library, onRestore}: Props) {
 
   return <section className="panel" id="repertoire-backup" tabIndex={-1} aria-labelledby="backup-heading">
     <h2 id="backup-heading">Backup do repertório</h2>
-    {library.status === 'ready' ? <p>Leve suas músicas, favoritos e progresso para outro navegador ou dispositivo.</p>
+    {library.status === 'ready' ? <p id="backup-privacy">O backup JSON contém dados pessoais, inclusive suas anotações, músicas, playlists, grupos, favoritos, progresso e histórico de prática. Compartilhe apenas com pessoas de confiança. Metas e coleções ficam fora do backup.</p>
       : <p id="backup-storage-state" role="alert">{library.error}</p>}
     <div className="backup-controls">
-      {library.status === 'ready' && <button onClick={downloadBackup}>Exportar backup</button>}
+      {library.status === 'ready' && <>
+        <button onClick={() => exportBackup('download')}>Exportar backup</button>
+        <button aria-describedby="backup-privacy" onClick={() => exportBackup('share')}>Compartilhar backup</button>
+      </>}
       <label className="file-action">Escolher backup
         <input ref={fileInput} aria-label="Arquivo de backup" aria-describedby={library.error ? 'backup-storage-state' : undefined}
           type="file" accept=".json,application/json" disabled={library.status === 'unavailable'} onChange={event => {

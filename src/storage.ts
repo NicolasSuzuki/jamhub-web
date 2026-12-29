@@ -1,4 +1,5 @@
 import { STATUSES, safeFavorite, songKey, type Song } from './domain.ts';
+import {isPreparation} from './preparation.ts';
 import {validateEvents, type PracticeEvent} from './practice.ts';
 import {isStoredMusicMetadata, prepareMetadataImport} from './music-metadata-import.ts';
 import {isGroupCatalog, legacyGroups, migrateLegacySongs, validAssociations, type CustomGroup} from './groups.ts';
@@ -7,6 +8,7 @@ const recoveryPrefix = 'jamhub:recovery:';
 const unavailableError = 'O armazenamento do JamHub está inacessível. Permita que o navegador salve dados deste site e recarregue.';
 const changedError = 'Os dados locais mudaram desde a prévia. Recarregue o JamHub antes de tentar novamente.';
 export function isStoredSong(x:unknown):x is Song {if(!x||typeof x!=='object')return false;const s=x as Song;return typeof s.title==='string'&&typeof s.artist==='string'&&s.id===songKey(s.title,s.artist)&&Array.isArray(s.playlists)&&s.playlists.every(v=>typeof v==='string')&&Array.isArray(s.groups)&&s.groups.every(g=>typeof g==='string' && !!g)&&STATUSES.includes(s.status)&&(s.lastPlayed===null||typeof s.lastPlayed==='string')&&(s.favoriteUrl===undefined||!!safeFavorite(s.favoriteUrl))&&
+  (s.preparation === undefined || isPreparation(s.preparation)) &&
   (s.musicMetadata === undefined || isStoredMusicMetadata(s.musicMetadata, s.id));}
 export type Library = {songs: Song[]; events: PracticeEvent[]; groups: CustomGroup[]};
 type LocalLibrary = Omit<Library, 'groups'> & {groups?: CustomGroup[]; rodaScope?: string};

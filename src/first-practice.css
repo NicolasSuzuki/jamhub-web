@@ -1,0 +1,14 @@
+.first-practice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  padding: .75rem;
+  border-inline-start: 3px solid var(--selected-strong-border);
+  background: #24392c;
+  color: var(--selected-text);
+  border-radius: .5rem;
+}
+
+.first-practice > span { flex: 1 1 14rem; overflow-wrap: anywhere; }
+.first-practice > button { min-height: 44px; }

@@ -19,6 +19,14 @@ const progressPrefix = (sessionId: string) => `${root}:progresso:${sessionId}:`;
 const ordinal = (roda: Roda, index: number) => roda.positions?.[index] ?? index;
 export const emptyRodaRevision: RodaRevision = {sessionId: null, raw: null, position: -1};
 
+export function deferRodaSong(roda: Roda): Roda {
+  const {index, ids} = roda;
+  if (index >= ids.length - 1) return roda;
+  const reordered = [...ids.slice(0, index), ...ids.slice(index + 1), ids[index]];
+  // A new session saves the reordered queue instead of only marking progress.
+  return {...roda, ids: reordered, sessionId: createRodaToken()};
+}
+
 export function createRodaToken() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
 }

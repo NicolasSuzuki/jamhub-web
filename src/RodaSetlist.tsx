@@ -32,7 +32,7 @@ export function RodaSetlist({songs, edited, onChange}: Props) {
           focusIndex.current = index + (action === 'up' ? -1 : action === 'down' ? 1 : 0);
           onChange(editSetlist(songs, index, action));
         }
-        return <li key={song.id}>
+        return <li key={index}>
           <span>{index + 1}. {song.title}<small>{song.artist}</small></span>
           <button disabled={!index} aria-label={'Subir ' + name} onClick={() => edit('up')}>↑</button>
           <button disabled={index === songs.length - 1} aria-label={'Descer ' + name} onClick={() => edit('down')}>↓</button>
