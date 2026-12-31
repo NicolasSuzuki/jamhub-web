@@ -1,4 +1,4 @@
-import {csvTrackRows, normalize, type Song} from './domain.ts';
+import {csvTrackRows, normalize, songKey, type Song} from './domain.ts';
 import {DEFAULT_GROUP_COLOR, groupName, isValidGroupName, isGroupCatalog, type CustomGroup} from './groups.ts';
 
 type CsvTrack = {song: Song; groupKeys: string[]};
@@ -54,11 +54,19 @@ export function analyzeGroupCsv(text: string, playlist: string, groups: readonly
   return {tracks: prepared, skipped, diagnostics, known: [...known.values()], unknown: [...unknown].map(([key, name]) => ({key, name})), invalid: [...invalid]};
 }
 
+export function csvIdentity(song: Song) {
+  return songKey(song.title, song.artist.replace(/\s*[,;]\s*/g, ', '));
+}
+
 export function mergeImportedSongs(existing: readonly Song[], incoming: readonly Song[]): Song[] {
   const songs = new Map(existing.map(song => [song.id, song]));
+  const aliases = new Map(existing.map(song => [csvIdentity(song), song.id]));
   for (const song of incoming) {
-    const local = songs.get(song.id);
-    songs.set(song.id, local
+    const key = csvIdentity(song);
+    const id = songs.has(song.id) ? song.id : aliases.get(key) ?? song.id;
+    aliases.set(key, id);
+    const local = songs.get(id);
+    songs.set(id, local
       ? {...local, groups: [...new Set([...local.groups, ...song.groups])], playlists: [...new Set([...local.playlists, ...song.playlists])]}
       : {...song, groups: [...new Set(song.groups)]});
   }

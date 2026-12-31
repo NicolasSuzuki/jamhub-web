@@ -1,9 +1,18 @@
-.roda-footer button.roda-defer {
+.roda-navigation, .rehearsal-actions {
+  display: flex;
+  gap: var(--space-8);
+}
+.roda-navigation button, .rehearsal-actions button {
+  flex: 1;
+  min-width: 0;
+}
+.roda-setlist select { width: 100%; min-width: 0; }
+.roda-footer .roda-navigation {
   grid-column: 1 / -1;
   grid-row: 2;
   min-width: 0;
 }
 
-.track-dialog .roda-footer:has(.ac-next-roda) button.roda-defer {
+.track-dialog .roda-footer:has(.ac-next-roda) .roda-navigation {
   grid-row: 3;
 }

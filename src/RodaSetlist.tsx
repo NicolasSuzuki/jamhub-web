@@ -3,9 +3,10 @@ import type {Song} from './domain';
 import {editSetlist} from './roda-setlist';
 import './roda-setlist.css';
 
-type Props = {songs: Song[]; edited: boolean; onChange: (ids?: string[]) => void};
+type Props = {songs: Song[]; pool: Song[]; edited: boolean; onChange: (ids?: string[]) => void};
 
-export function RodaSetlist({songs, edited, onChange}: Props) {
+export function RodaSetlist({songs, pool, edited, onChange}: Props) {
+  const selected = new Set(songs.map(song => song.id));
   const list = useRef<HTMLOListElement>(null);
   const restore = useRef<HTMLButtonElement>(null);
   const focusIndex = useRef<number | null>(null);
@@ -25,6 +26,13 @@ export function RodaSetlist({songs, edited, onChange}: Props) {
       <button ref={restore} disabled={!edited} onClick={() => {focusIndex.current = 0; onChange();}}>Restaurar</button>
     </div>
     <small>Alterar filtros ou ordem refaz a lista. Remover afeta só esta roda.</small>
+    {songs.length < pool.length && <label>Adicionar ao final
+      <select value="" onChange={event => onChange([...selected, event.target.value])}>
+        <option disabled value="">Escolha uma música</option>
+        {pool.filter(song => !selected.has(song.id)).map(song =>
+          <option key={song.id} value={song.id}>{song.title} · {song.artist}</option>)}
+      </select>
+    </label>}
     <ol ref={list} aria-label="Ordem das músicas">
       {songs.map((song, index) => {
         const name = song.title + ' · ' + song.artist;

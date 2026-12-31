@@ -5,6 +5,16 @@ import {analyzeGroupCsv, prepareGroupCsvImport, mergeImportedSongs} from '../src
 import {type CustomGroup} from '../src/groups.ts';
 
 const catalog: CustomGroup[] = [{id:'a', name:'Acústico', color:'verde'}];
+
+test('separadores de artistas equivalentes preservam identidade e progresso ao reimportar', () => {
+  const local = {...newSong('Dueto', 'A;B', 'Original'), status: 'Dominada' as const, groups: ['a']};
+  const incoming = {...newSong('Dueto', 'A, B', 'Nova'), groups: ['b']};
+  const merged = mergeImportedSongs([local], [incoming, newSong('Dueto', 'A, C', 'Nova')]);
+  assert.equal(merged.length, 2);
+  assert.deepEqual(merged[0], {...local, playlists: ['Original','Nova'], groups: ['a','b']});
+  assert.deepEqual(mergeImportedSongs(merged, [incoming]), merged);
+  assert.equal(mergeImportedSongs([], [incoming, local]).length, 1);
+});
 const prior = {...newSong('Música','Artista','Anterior'), groups:['a'], status:'Dominada' as const, lastPlayed:'2025-01-01', favoriteUrl:'https://www.cifraclub.com.br/abc/def'};
 
 test('diagnóstico usa a linha física inicial e não cria registro após a quebra final', () => {

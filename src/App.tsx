@@ -15,8 +15,8 @@ import './roda-reading.css';
 import {orderRoda, recommendSongs, rodaCandidates, rodaDuration, type RodaOrder} from './roda-queue';
 import {RodaSetlist} from './RodaSetlist';
 import {SetlistShare} from './SetlistShare';
-import {resolveSetlist} from './roda-setlist';
-import {analyzeGroupCsv, prepareGroupCsvImport, type GroupCsvAnalysis} from './csv-group-import';
+import {dailySetlist, resolveSetlist} from './roda-setlist';
+import {analyzeGroupCsv, csvIdentity, prepareGroupCsvImport, type GroupCsvAnalysis} from './csv-group-import';
 import './csv-diagnostics.css';
 import {GroupBadge, GroupManagement, GroupPicker, SongGroupEditor} from './GroupControls';
 import {applyGroupAssociation, groupUsage, orderGroups, removeGroup, visibleSelection, type CustomGroup} from './groups';
@@ -507,8 +507,10 @@ export default function App({showImport = false, initialLibrary = false, initial
       }
       clearCsvReview();
       const added = result.songs.length - reviewed.songs.length;
-      const unique = new Set(analysis.tracks.map(track => track.song.id)).size;
-      setMessage(`${songCount(added)} ${added === 1 ? 'adicionada' : 'adicionadas'}. ${importSummary(unique, analysis.skipped)}`);
+      const unique = new Set(analysis.tracks.map(track => csvIdentity(track.song))).size;
+      const merged = analysis.tracks.length - added;
+      setMessage(`${songCount(added)} ${added === 1 ? 'adicionada' : 'adicionadas'}. ${importSummary(unique, analysis.skipped)}` +
+        (merged ? ` Registros repetidos mesclados: ${merged}.` : ''));
       file.current?.focus();
     } catch (error) {
       setCsvError(error instanceof Error ? error.message : 'Não foi possível preparar a importação.');
@@ -679,6 +681,14 @@ export default function App({showImport = false, initialLibrary = false, initial
   function deferCurrentSong() {
     if (!currentRoda || !nextRodaSong) return;
     showRodaSong(deferRodaSong(currentRoda), nextRodaSong);
+  }
+
+  function previousRodaSong() {
+    if (!currentRoda || !currentRoda.index) return;
+    const index = currentRoda.index - 1;
+    const previous = songs.find(song => song.id === currentRoda.ids[index]);
+    // Progress markers only advance within a session. Restart at the earlier position.
+    if (previous) showRodaSong({...currentRoda, index, sessionId: createRodaToken()}, previous);
   }
 
   function advanceRoda(allowFinish = true) {
@@ -1009,7 +1019,10 @@ export default function App({showImport = false, initialLibrary = false, initial
         <span>{lastInRoda ? 'Concluir roda' : 'Próxima música'}</span>
         {!lastInRoda && <span aria-hidden="true">→</span>}
       </button>
-      <button type="button" className="roda-defer" disabled={!nextRodaSong} onClick={deferCurrentSong}>Deixar para o final</button>
+      <div className="roda-navigation">
+        {currentRoda.index > 0 && <button type="button" onClick={previousRodaSong}>← Música anterior</button>}
+        {nextRodaSong && <button type="button" className="roda-defer" onClick={deferCurrentSong}>Deixar para o final</button>}
+      </div>
       {!enlarged && hasDockTrack && nextRodaSong && <div className="ac-next-roda"><img src={artFor(nextRodaSong.id)} alt="" /><span><small>A seguir</small><strong>{nextRodaSong.title}</strong><span>{nextRodaSong.artist}</span></span></div>}
     </div>}
   </section>;
@@ -1198,7 +1211,7 @@ export default function App({showImport = false, initialLibrary = false, initial
             <img src={reviewIcon} alt="" />Revisar
           </button>
           <button className="home-action home-action-roda" onClick={startRoda}>
-            <img src={rodaIcon} alt="" /><span>{roda ? 'Retomar roda' : 'Modo roda'}{roda && <small>Faixa {roda.index + 1} de {roda.ids.length}</small>}</span>
+            <img src={rodaIcon} alt="" /><span>{roda ? 'Retomar roda' : 'Modo roda'}{roda ? <small>Faixa {roda.index + 1} de {roda.ids.length}</small> : <small>Ensaio e treino diário</small>}</span>
           </button>
         </div>
       </section>)}
@@ -1308,7 +1321,7 @@ export default function App({showImport = false, initialLibrary = false, initial
               {csvReading && <div className="controls"><p role="status">Lendo CSV…</p><button type="button" onClick={cancelCsvReview}>Cancelar importação</button></div>}
               {csvReview && <div className="csv-review" aria-labelledby="csv-review-title">
                 <h3 id="csv-review-title" ref={csvReviewHeading} tabIndex={-1}>Revise a importação</h3>
-                <p>{csvReview.filename} · {importSummary(new Set(csvReview.analysis.tracks.map(track => track.song.id)).size, csvReview.analysis.skipped)}</p>
+                <p>{csvReview.filename} · {importSummary(new Set(csvReview.analysis.tracks.map(track => csvIdentity(track.song))).size, csvReview.analysis.skipped)}</p>
                 {csvReview.analysis.skipped > 0 && <div className="csv-diagnostics">
                   <h4 id="csv-skipped-heading">Linhas ignoradas</h4>
                   <ul tabIndex={0} aria-labelledby="csv-skipped-heading">
@@ -1452,7 +1465,13 @@ export default function App({showImport = false, initialLibrary = false, initial
           {rodaConfig.order === 'smart' && <small>Alterna artistas e prioriza músicas que você domina ou tem cifra salva. No empate, prefere as que você não toca há mais tempo.</small>}
           <SetlistShare songs={rodaPool} getCandidates={() => rodaCandidates(songs, emptyFilters)}
             onApply={ids => setRodaConfig({filters: emptyFilters, order: 'original', ids})} />
-          {orderedPool.length > 0 && <RodaSetlist songs={rodaPool} edited={Boolean(editedIds)}
+          <div className="rehearsal-actions">
+            <button disabled={!orderedPool.some(song => !practicedToday.has(song.id))}
+              onClick={() => setRodaConfig({...rodaConfig, ids: dailySetlist(orderedPool, practicedToday, today)})}>Treino diário</button>
+            <button disabled={!orderedPool.length} onClick={() => setRodaConfig({...rodaConfig, ids: []})}>Montar do zero</button>
+          </div>
+          <small>O treino seleciona até 6 músicas dos filtros atuais, priorizando as que você está aprendendo e as que faz tempo que não toca. Exclui as já praticadas hoje.</small>
+          {orderedPool.length > 0 && <RodaSetlist songs={rodaPool} pool={orderedPool} edited={Boolean(editedIds)}
             onChange={ids => setRodaConfig({...rodaConfig, ids})} />}
           {duration && <small role="status">{duration}</small>}
           <RodaPlanner songs={rodaPool} />
