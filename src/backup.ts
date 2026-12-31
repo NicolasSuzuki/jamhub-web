@@ -1,4 +1,5 @@
 import {normalize, STATUSES, type Song} from './domain.ts';
+import {validateSetlists, type SavedSetlist} from './roda-setlist.ts';
 import {isStoredSong, type Library} from './storage.ts';
 import {mergeEvents, validateEvents, type PracticeEvent} from './practice.ts';
 import {mergeMusicMetadata} from './music-metadata-import.ts';
@@ -99,12 +100,13 @@ function validateLibrary(value: unknown): Song[] {
   return value.map(backupSong);
 }
 
-export function serializeBackup(songs: readonly Song[], events?: readonly PracticeEvent[], groups?: readonly CustomGroup[]): string {
+export function serializeBackup(songs: readonly Song[], events?: readonly PracticeEvent[], groups?: readonly CustomGroup[], setlists?: SavedSetlist[]): string {
   const library = validateLibrary(songs);
   if (groups !== undefined) {
     if (!isGroupCatalog(groups) || !validAssociations(library, groups)) throw new Error('O backup contém grupos inválidos.');
     const catalog = groups.map(({id, name, color}) => ({id, name, color}));
-    return JSON.stringify({format, version: 3, groups: catalog, songs: library, events: validateEvents(events ?? [], library)});
+    return JSON.stringify({format, version: 3, groups: catalog, songs: library, events: validateEvents(events ?? [], library),
+      setlists: setlists && validateSetlists(setlists)});
   }
   if (!validAssociations(library, legacyGroups())) throw new Error('O backup contém dados de repertório inválidos.');
   return JSON.stringify(events === undefined
@@ -116,7 +118,7 @@ export function parseBackup(text: string): Song[] {
   return parseLibraryBackup(text).songs;
 }
 
-export function parseLibraryBackup(text: string): Library {
+export function parseLibraryBackup(text: string): Library & {setlists?: SavedSetlist[]} {
   let data: unknown;
   try {
     data = JSON.parse(text.replace(/^\uFEFF/, ''));
@@ -134,5 +136,6 @@ export function parseLibraryBackup(text: string): Library {
   const groups = data.version === 3 ? ('groups' in data ? data.groups : undefined) : legacyGroups();
   if (!isGroupCatalog(groups) || !validAssociations(songs, groups)) throw new Error('O backup contém dados de repertório inválidos.');
   const events = data.version !== 1 && 'events' in data ? validateEvents(data.events, songs) : [];
+  if (data.version === 3 && 'setlists' in data) return {songs, events, groups, setlists: validateSetlists(data.setlists)};
   return {songs, events, groups};
 }

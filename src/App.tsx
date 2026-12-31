@@ -14,6 +14,7 @@ import {readingSize, readingSizes} from './roda-reading';
 import './roda-reading.css';
 import {orderRoda, recommendSongs, rodaCandidates, rodaDuration, type RodaOrder} from './roda-queue';
 import {RodaSetlist} from './RodaSetlist';
+import {SavedSetlists} from './SavedSetlists';
 import {SetlistShare} from './SetlistShare';
 import {dailySetlist, resolveSetlist} from './roda-setlist';
 import {analyzeGroupCsv, csvIdentity, prepareGroupCsvImport, type GroupCsvAnalysis} from './csv-group-import';
@@ -165,7 +166,7 @@ export default function App({showImport = false, initialLibrary = false, initial
   const [rodaNotice, setRodaNotice] = useState('');
   const [pedalEnabled, setPedalEnabled] = useState(false);
   useEffect(() => {if (!roda) setPedalEnabled(false);}, [roda]);
-  const [rodaConfig, setRodaConfig] = useState<{filters: typeof emptyFilters; order: RodaOrder; ids?: string[]}>();
+  const [rodaConfig, setRodaConfig] = useState<{filters: typeof emptyFilters; order: RodaOrder; ids?: string[]; name?: string}>();
   const rodaConfigDialog = useRef<HTMLDialogElement>(null);
   const rodaConfigTrigger = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -668,7 +669,7 @@ export default function App({showImport = false, initialLibrary = false, initial
     if (roda || !rodaConfig || !rodaPool.length) return;
     const groupNames = [...rodaConfig.filters.groupIds.map(groupNameById), ...(rodaConfig.filters.includeUngrouped ? ['Sem grupo'] : [])];
     if (!storeRoda({ids: rodaPool.map(song => song.id), index: 0,
-      label: groupNames.join(', ') || rodaConfig.filters.playlist || 'Repertório', sessionId: createRodaToken()})) return;
+      label: rodaConfig.name || groupNames.join(', ') || rodaConfig.filters.playlist || 'Repertório', sessionId: createRodaToken()})) return;
     rodaConfigTrigger.current = null;
     rodaConfigDialog.current?.close();
     setRodaConfig(undefined);
@@ -1463,16 +1464,19 @@ export default function App({showImport = false, initialLibrary = false, initial
             <option value="original">Ordem original</option><option value="varied">Variada</option><option value="least-recent">Menos recentemente praticadas</option>
           </select></label>
           {rodaConfig.order === 'smart' && <small>Alterna artistas e prioriza músicas que você domina ou tem cifra salva. No empate, prefere as que você não toca há mais tempo.</small>}
+          <SavedSetlists songs={rodaPool} candidates={() => rodaCandidates(songs, emptyFilters)}
+            onSaved={name => setRodaConfig({...rodaConfig, name})}
+            onApply={list => setRodaConfig({filters: emptyFilters, order: 'original', ...list})} />
           <SetlistShare songs={rodaPool} getCandidates={() => rodaCandidates(songs, emptyFilters)}
             onApply={ids => setRodaConfig({filters: emptyFilters, order: 'original', ids})} />
           <div className="rehearsal-actions">
             <button disabled={!orderedPool.some(song => !practicedToday.has(song.id))}
-              onClick={() => setRodaConfig({...rodaConfig, ids: dailySetlist(orderedPool, practicedToday, today)})}>Treino diário</button>
-            <button disabled={!orderedPool.length} onClick={() => setRodaConfig({...rodaConfig, ids: []})}>Montar do zero</button>
+              onClick={() => setRodaConfig({...rodaConfig, name: undefined, ids: dailySetlist(orderedPool, practicedToday, today)})}>Treino diário</button>
+            <button disabled={!orderedPool.length} onClick={() => setRodaConfig({...rodaConfig, name: undefined, ids: []})}>Montar do zero</button>
           </div>
           <small>O treino seleciona até 6 músicas dos filtros atuais, priorizando as que você está aprendendo e as que faz tempo que não toca. Exclui as já praticadas hoje.</small>
           {orderedPool.length > 0 && <RodaSetlist songs={rodaPool} pool={orderedPool} edited={Boolean(editedIds)}
-            onChange={ids => setRodaConfig({...rodaConfig, ids})} />}
+            onChange={ids => setRodaConfig({...rodaConfig, ids, name: ids ? rodaConfig.name : undefined})} />}
           {duration && <small role="status">{duration}</small>}
           <RodaPlanner songs={rodaPool} />
         </div>

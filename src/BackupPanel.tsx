@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {shareBackup} from './share-backup';
+import {mergeSetlists, readSetlists, restoreWithSetlists, type SavedSetlist} from './roda-setlist';
 import {maxBackupBytes, parseLibraryBackup, prepareLibraryBackupMerge, serializeBackup} from './backup';
 import {listRecoveryCopies, loadLibrary, readRecoveryCopy, type Library, type LibraryRead} from './storage';
 
@@ -24,7 +25,8 @@ function downloadJson(blob: Blob, filename: string) {
 
 export default function BackupPanel({library, onRestore}: Props) {
   const [pending, setPending] = useState<{
-    request: number; filename: string; backup: Library; reviewed: LibraryRead; merge?: ReturnType<typeof prepareLibraryBackupMerge>; mergeError?: string;
+    request: number; filename: string; backup: ReturnType<typeof parseLibraryBackup>; lists?: SavedSetlist[];
+    reviewed: LibraryRead; merge?: ReturnType<typeof prepareLibraryBackupMerge>; mergeError?: string;
   }>();
   const [copies, setCopies] = useState(listRecoveryCopies);
   const [favorites, setFavorites] = useState<Record<string, string>>({});
@@ -62,7 +64,7 @@ export default function BackupPanel({library, onRestore}: Props) {
       return;
     }
     try {
-      const blob = new Blob([serializeBackup(saved.songs, saved.events, saved.groups)], {type: 'application/json'});
+      const blob = new Blob([serializeBackup(saved.songs, saved.events, saved.groups, readSetlists())], {type: 'application/json'});
       if (blob.size > maxBackupBytes) throw new Error('O backup excede o limite de 20 MB.');
       const filename = `jamhub-backup-${new Date().toISOString().slice(0, 10)}.json`;
       if (action === 'share') {
@@ -111,7 +113,8 @@ export default function BackupPanel({library, onRestore}: Props) {
         try {merge = prepareLibraryBackupMerge(library, backup);}
         catch (error) {mergeError = error instanceof Error ? error.message : 'Não foi possível preparar a mesclagem dos grupos.';}
       }
-      setPending({request, filename: file.name, backup, reviewed: library, merge, mergeError});
+      const lists = backup.setlists ? readSetlists() : undefined;
+      setPending({request, filename: file.name, backup, lists, reviewed: library, merge, mergeError});
     } catch (error) {
       if (request === readRequest.current) {
         setFeedback({text: error instanceof Error ? error.message : 'Não foi possível ler o arquivo.', error: true});
@@ -134,7 +137,16 @@ export default function BackupPanel({library, onRestore}: Props) {
       favorites[song.id] ? {...song, favoriteUrl: favorites[song.id]} : song) : pending.backup.songs;
     const history = merge?.events ?? pending.backup.events;
     const groups = merge?.groups ?? pending.backup.groups;
-    const error = onRestore({songs: next, events: history, groups}, pending.reviewed);
+    const restore = () => onRestore({songs: next, events: history, groups}, pending.reviewed);
+    let error: string | undefined;
+    try {
+      const {lists, backup} = pending;
+      error = lists && backup.setlists
+        ? restoreWithSetlists(lists, merge ? mergeSetlists(lists, backup.setlists) : backup.setlists, restore)
+        : restore();
+    } catch {
+      error = 'Erro ao restaurar. Confira as setlists e o espaço disponível neste navegador.';
+    }
     if (pending.reviewed.status === 'corrupt') setCopies(listRecoveryCopies());
     clearSelection();
     if (error) fileInput.current?.focus();
@@ -146,7 +158,7 @@ export default function BackupPanel({library, onRestore}: Props) {
 
   return <section className="panel" id="repertoire-backup" tabIndex={-1} aria-labelledby="backup-heading">
     <h2 id="backup-heading">Backup do repertório</h2>
-    {library.status === 'ready' ? <p id="backup-privacy">O backup JSON contém dados pessoais, inclusive suas anotações, músicas, playlists, grupos, favoritos, progresso e histórico de prática. Compartilhe apenas com pessoas de confiança. Metas e coleções ficam fora do backup.</p>
+    {library.status === 'ready' ? <p id="backup-privacy">O backup JSON contém dados pessoais, inclusive suas anotações, músicas, playlists, setlists salvas, grupos, favoritos, progresso e histórico de prática. Compartilhe apenas com pessoas de confiança. Metas e coleções ficam fora do backup.</p>
       : <p id="backup-storage-state" role="alert">{library.error}</p>}
     <div className="backup-controls">
       {library.status === 'ready' && <>
@@ -170,6 +182,9 @@ export default function BackupPanel({library, onRestore}: Props) {
     {pending && <div className="backup-review" key={pending.request}>
       <h3 ref={reviewHeading} tabIndex={-1} aria-describedby="backup-file-name">Revise o backup</h3>
       <p id="backup-file-name">Arquivo escolhido <strong>{pending.filename}</strong></p>
+      <p>{pending.backup.setlists
+        ? `Setlists no arquivo: ${pending.backup.setlists.length}. A substituição troca todas as ${pending.lists?.length} listas locais. A mesclagem numera listas diferentes com o mesmo nome.`
+        : 'Este backup não inclui setlists. Suas listas locais serão mantidas.'}</p>
       <p id="backup-summary">Músicas no arquivo: <strong>{pending.backup.songs.length}</strong>. Grupos no arquivo: <strong>{pending.backup.groups.length}</strong>. Registros de atividade no arquivo: <strong>{pending.backup.events.length}</strong>.
         {pending.reviewed.status === 'ready' && <> Músicas na biblioteca atual: <strong>{pending.reviewed.songs.length}</strong>.</>}
       </p>

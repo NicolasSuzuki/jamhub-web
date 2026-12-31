@@ -1,3 +1,7 @@
+.saved-setlists, .saved-setlists label { display: grid; gap: 6px; min-width: 0; }
+.saved-setlists { padding: 12px; border: 1px solid var(--border); border-radius: 12px; }
+.saved-setlists :is(input, select) { min-width: 0; width: 100%; }
+.saved-setlists [role=status]:empty { display: none; }
 .roda-setlist { min-width: 0; }
 .roda-setlist > div, .roda-setlist li { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
 .roda-setlist ol { max-height: 36dvh; overflow: auto; margin: 8px 0 0; padding: 0; list-style: none; }

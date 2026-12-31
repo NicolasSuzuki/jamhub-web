@@ -4,6 +4,31 @@ import {parseBackup, parseLibraryBackup, prepareBackupMerge, prepareLibraryBacku
 import {legacyGroups, type CustomGroup} from '../src/groups.ts';
 import type {PracticeEvent} from '../src/practice.ts';
 import {newSong, type Song} from '../src/domain.ts';
+import {mergeSetlists, restoreWithSetlists} from '../src/roda-setlist.ts';
+
+test('backup preserva setlists e mescla conflitos sem duplicar na reimportação', () => {
+  const songs = ['A','B'].map(title => newSong(title, 'Banda', ''));
+  const ids = songs.map(s => s.id);
+  const local = [{name: 'Show', ids}];
+  const incoming = [{name: 'Show', ids: [...ids].reverse()}];
+  const json = serializeBackup(songs, [], [], incoming);
+  assert.deepEqual(parseLibraryBackup(json).setlists, incoming);
+  assert.equal(parseLibraryBackup(serializeBackup(songs, [], [])).setlists, undefined);
+  assert.deepEqual(parseLibraryBackup(serializeBackup(songs, [], [], [])).setlists, []);
+  const merged = mergeSetlists(local, incoming);
+  assert.deepEqual(merged, [...local, {...incoming[0], name: 'Show (2)'}]);
+  assert.deepEqual(mergeSetlists(merged, incoming), merged);
+  for (const setlists of [[...local, ...incoming], [{name:'X', ids:[1]}], null]) {
+    assert.throws(() => parseLibraryBackup(JSON.stringify({...JSON.parse(json), setlists})), /Setlists/);
+  }
+  let raw = JSON.stringify(local);
+  const storage = {getItem: () => raw, setItem: (_key: string, value: string) => {raw = value;}};
+  assert.equal(restoreWithSetlists(local, merged, () => 'falha', storage), 'falha');
+  assert.deepEqual(JSON.parse(raw), local);
+  assert.equal(restoreWithSetlists(local, incoming, () => undefined, storage), undefined);
+  assert.deepEqual(JSON.parse(raw), incoming);
+  assert.match(restoreWithSetlists(local, [], () => assert.fail(), storage)!, /mudaram/);
+});
 
 test('preparo sobrevive ao backup e protege a demo sem substituir anotações locais', () => {
   const song = newSong('Teste', 'Artista', 'Demo');

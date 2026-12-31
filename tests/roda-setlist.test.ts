@@ -2,9 +2,28 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {newSong} from '../src/domain.ts';
 import {orderRoda} from '../src/roda-queue.ts';
-import {dailySetlist, editSetlist, resolveSetlist} from '../src/roda-setlist.ts';
+import {dailySetlist, editSetlist, readSetlists, resolveSetlist, writeSetlist} from '../src/roda-setlist.ts';
 
 const library = ['a', 'b', 'c'].map(id => ({...newSong(id, 'Banda', ''), id}));
+
+test('setlists independentes mantêm a ordem e impedem sobrescrita por outra aba', () => {
+  let raw: string | null = null;
+  const storage = {getItem: () => raw, setItem: (_key: string, value: string) => {raw = value;}};
+  const first = {name: 'Ensaio', ids: ['c', 'a', 'b']};
+  const second = {name: 'Show', ids: ['b']};
+  writeSetlist(undefined, first, storage);
+  writeSetlist(undefined, second, storage);
+  assert.deepEqual(readSetlists(storage), [first, second]);
+  assert.deepEqual(resolveSetlist(library.slice(1), readSetlists(storage)[0].ids).map(s => s.id), ['c', 'b']);
+  assert.throws(() => writeSetlist(undefined, {...first, name: ' ensaio '}, storage));
+  writeSetlist(first, {...first, ids: ['a']}, storage);
+  assert.throws(() => writeSetlist(first, undefined, storage));
+  writeSetlist(readSetlists(storage)[0], undefined, storage);
+  assert.deepEqual(readSetlists(storage), [second]);
+  raw = '[{}]';
+  assert.throws(() => writeSetlist(undefined, first, storage));
+  assert.equal(raw, '[{}]');
+});
 
 test('treino intercala revisão antiga e aprendizado, sem repetir o dia', () => {
   const pool = library.map((song, i) => ({...song, status: 'Dominada' as const, lastPlayed: '2026-02-0' + (3-i)}));
